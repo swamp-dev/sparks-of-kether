@@ -1,5 +1,6 @@
+import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -7,21 +8,27 @@ import { describe, expect, it } from 'vitest';
  *
  * The filters are written twice: for hosted CI in the `detect changes`
  * job of `.github/workflows/ci.yml`, and for `pnpm ci:local` in
- * `scripts/ci-local.sh`. Both are deny-lists: a job runs unless every
- * changed file is on a short list of paths the job cannot read. This
- * test fails when
+ * `scripts/ci-path-filter.sh`. Both are deny-lists: a job runs unless
+ * every changed file is on a short list of paths the job cannot read.
+ * This test fails when
  *
- *   - the two copies disagree about any path,
+ *   - the two copies disagree about one of the sample paths below
+ *     (every top-level entry of the repo is among them),
  *   - a directory that a job's code imports from is on its skip list
- *     (derived from the `@/…` imports, not from a hand-kept list), or
- *   - a config file a job reads is on its skip list.
+ *     (derived from the imports, not from a hand-kept list),
+ *   - a config file a job reads is on its skip list, or
+ *   - a job in `ci.yml` is gated by the wrong filter.
+ *
+ * Not seen by the import walk: files read at run time (`fs`, CSS
+ * `url()`, `fetch`). `public` and `supabase` are added by hand for
+ * that reason.
  *
  * It runs in the `typecheck + lint + test` job, which no filter gates.
  */
 
 const ROOT = resolve(__dirname, '..', '..');
 const WORKFLOW = join(ROOT, '.github', 'workflows', 'ci.yml');
-const CI_LOCAL = join(ROOT, 'scripts', 'ci-local.sh');
+const LOCAL_FILTER = join(ROOT, 'scripts', 'ci-path-filter.sh');
 
 type Job = 'code' | 'integration';
 type Triggers = Record<Job, (path: string) => boolean>;
@@ -77,20 +84,18 @@ function hostedTriggers(): Triggers {
   return { code: build('code'), integration: build('integration') };
 }
 
-function readLocalRegex(name: string): RegExp {
-  const match = new RegExp(`^\\s*local ${name}='(.+)'$`, 'm').exec(readFileSync(CI_LOCAL, 'utf8'));
-  if (!match) throw new Error(`no \`local ${name}='…'\` in scripts/ci-local.sh`);
-  return new RegExp(match[1]!);
+/** The stages `scripts/ci-path-filter.sh` skips for a set of changed paths. */
+function localSkips(paths: string[]): string[] {
+  const out = execFileSync('bash', [LOCAL_FILTER], { input: paths.join('\n'), encoding: 'utf8' });
+  return out.split('\n').filter(Boolean).sort();
 }
 
-/** As `maybe_apply_path_filter` combines them: see the comment there. */
-function localTriggers(): Triggers {
-  const docs = readLocalRegex('docs_re');
-  const ui = readLocalRegex('ui_re');
-  return {
-    code: (path) => !docs.test(path),
-    integration: (path) => !docs.test(path) && !ui.test(path),
-  };
+/** The stages hosted CI skips: a job runs when any changed path counts for its filter. */
+function hostedSkips(hosted: Triggers, paths: string[]): string[] {
+  const skips: string[] = [];
+  if (!paths.some(hosted.code)) skips.push('build', 'e2e');
+  if (!paths.some(hosted.integration)) skips.push('integration');
+  return skips.sort();
 }
 
 function sourceFiles(dir: string): string[] {
@@ -101,7 +106,12 @@ function sourceFiles(dir: string): string[] {
   });
 }
 
-/** Top-level names reachable from `entry` through `@/…` imports, `entry` included. */
+/**
+ * Top-level names reachable from `entry` through imports, `entry`
+ * included: `@/name/…` in any form (`from`, side-effect `import`,
+ * `import()`, `require()`), and relative paths that leave the
+ * top-level directory.
+ */
 function importClosure(entry: string): string[] {
   const seen = new Set<string>();
   const queue = [entry];
@@ -112,10 +122,17 @@ function importClosure(entry: string): string[] {
     const dir = join(ROOT, name);
     if (!existsSync(dir) || !statSync(dir).isDirectory()) continue;
     for (const file of sourceFiles(dir)) {
-      const imports = readFileSync(file, 'utf8').matchAll(
-        /(?:from|import\()\s*['"]@\/([A-Za-z0-9_.-]+)/g,
+      const specifiers = readFileSync(file, 'utf8').matchAll(
+        /(?:\bfrom|\bimport|\bimport\(|\brequire\()\s*['"]([^'"]+)['"]/g,
       );
-      for (const found of imports) queue.push(found[1]!);
+      for (const [, specifier] of specifiers) {
+        if (specifier!.startsWith('@/')) {
+          queue.push(specifier!.slice(2).split('/')[0]!);
+        } else if (specifier!.startsWith('.')) {
+          const target = relative(ROOT, resolve(dirname(file), specifier!));
+          if (!target.startsWith('..')) queue.push(target.split('/')[0]!);
+        }
+      }
     }
   }
   return [...seen].sort();
@@ -141,7 +158,6 @@ const DOCS_ONLY = [
 
 describe('CI path filters', () => {
   const hosted = hostedTriggers();
-  const local = localTriggers();
 
   it('hosted CI evaluates the filters as deny-lists', () => {
     expect(readFileSync(WORKFLOW, 'utf8')).toMatch(/^\s+predicate-quantifier: 'every'$/m);
@@ -150,7 +166,7 @@ describe('CI path filters', () => {
     for (const list of Object.values(patterns)) expect(list[0]).toBe('**');
   });
 
-  it('ci.yml and ci-local.sh agree on every path', () => {
+  it('ci.yml and ci-path-filter.sh agree on every sample path', () => {
     const topLevel = readdirSync(ROOT)
       .filter((name) => !['node_modules', '.next', '.git', 'coverage'].includes(name))
       .map(sampleOf);
@@ -171,14 +187,64 @@ describe('CI path filters', () => {
       'a-new-root-file.ts',
       'docsx/file.ts',
       'lib/notes.mdx',
+      'lib/docs/file.ts',
+      'path with spaces/file.ts',
     ];
     for (const path of paths) {
-      expect({ path, code: local.code(path), integration: local.integration(path) }).toEqual({
+      expect({ path, skips: localSkips([path]) }).toEqual({
         path,
-        code: hosted.code(path),
-        integration: hosted.integration(path),
+        skips: hostedSkips(hosted, [path]),
       });
     }
+  });
+
+  it('ci-path-filter.sh decides on the whole change list', () => {
+    expect(localSkips([])).toEqual([]);
+    expect(localSkips(['', '  '])).toEqual([]);
+    expect(localSkips(DOCS_ONLY)).toEqual(['build', 'e2e', 'integration']);
+    expect(localSkips([...DOCS_ONLY, 'app/page.tsx'])).toEqual(['integration']);
+    expect(localSkips([...DOCS_ONLY, 'app/page.tsx', 'lib/rooms.ts'])).toEqual([]);
+    expect(localSkips(['docs/a.md', 'supabase/migrations/0001_init.sql'])).toEqual([]);
+  });
+
+  it('ci-path-filter.sh gives the same answer for a long change list, every time', () => {
+    // `grep -q` leaves at its first hit. Fed through a pipe under
+    // `pipefail`, that killed the writer on a long list and the 141
+    // read as "nothing to run".
+    const many = [
+      'lib/rooms.ts',
+      ...Array.from({ length: 5000 }, (_, i) => `docs/notes/page-${i}-${'x'.repeat(40)}.md`),
+    ];
+    for (let run = 0; run < 5; run += 1) expect(localSkips(many)).toEqual([]);
+  });
+
+  it('ci-local.sh takes its skips from ci-path-filter.sh and sees both ends of a rename', () => {
+    const script = readFileSync(join(ROOT, 'scripts', 'ci-local.sh'), 'utf8');
+    expect(script).toContain('ci-path-filter.sh');
+    const diffs = script.split('\n').filter((line) => /^\s*git diff /.test(line));
+    expect(diffs.length).toBeGreaterThan(0);
+    for (const line of diffs) expect(line).toContain('--no-renames');
+  });
+
+  it('each gated job in ci.yml waits for its own filter', () => {
+    const workflow = readFileSync(WORKFLOW, 'utf8');
+    const jobs = workflow.slice(workflow.indexOf('\njobs:\n'));
+    const body = (job: string) => {
+      const found = new RegExp(`\\n  ${job}:\\n([\\s\\S]*?)(?=\\n  [a-z0-9]+:\\n|$)`).exec(jobs);
+      if (!found) throw new Error(`no job \`${job}\` in ci.yml`);
+      return found[1]!.split('\n').filter((line) => /^ {4}(if|needs):/.test(line));
+    };
+    expect(body('verify')).toEqual([]);
+    for (const job of ['build', 'e2e']) {
+      expect({ job, gate: body(job) }).toEqual({
+        job,
+        gate: ['    needs: [changes]', "    if: needs.changes.outputs.code == 'true'"],
+      });
+    }
+    expect(body('integration')).toEqual([
+      '    needs: [changes]',
+      "    if: needs.changes.outputs.integration == 'true'",
+    ]);
   });
 
   it('build and e2e run for every directory the app imports from', () => {

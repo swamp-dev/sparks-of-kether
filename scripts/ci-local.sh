@@ -40,9 +40,9 @@ set -euo pipefail
 
 # Auto path-filter: set SKIP_BUILD / SKIP_E2E / SKIP_INTEGRATION based
 # on what the current branch touched relative to origin/main. The
-# lists here mirror the `changes` job filters in
-# `.github/workflows/ci.yml`. Drift breaks the local/hosted parity
-# guarantee — keep them in sync.
+# lists live in `scripts/ci-path-filter.sh` and mirror the `changes`
+# job filters in `.github/workflows/ci.yml`. Drift breaks the
+# local/hosted parity guarantee — keep them in sync.
 maybe_apply_path_filter() {
   if [[ "${SKIP_PATH_FILTER:-}" == "1" ]]; then
     return 0
@@ -57,42 +57,33 @@ maybe_apply_path_filter() {
   fi
 
   # Combine committed diff + dirty working tree so a pre-commit run
-  # gates on what's actually about to land. `--name-only` against the
-  # working tree picks up untracked + modified + renamed-destination
-  # consistently; `git status --porcelain` would emit `R old -> new`
-  # which a naive strip mishandles.
+  # gates on what's actually about to land. `--no-renames` lists both
+  # ends of a rename, as hosted CI counts them: without it a migration
+  # moved into `docs/` would show only its new path and skip the
+  # integration stage.
   local changed
   changed=$({
-    git diff --name-only "$base" HEAD
-    git diff --name-only HEAD
+    git diff --no-renames --name-only "$base" HEAD
+    git diff --no-renames --name-only HEAD
     git ls-files --others --exclude-standard
   } | sort -u)
-  if [[ -z "$changed" ]]; then
-    return 0
-  fi
 
-  # Returns 0 if any changed path does NOT match the ERE in $1.
-  any_outside() {
-    printf '%s\n' "$changed" | grep -Evq "$1"
-  }
+  # `scripts/ci-path-filter.sh` holds the lists (deny-lists, mirroring
+  # the `changes` job in `.github/workflows/ci.yml`) and prints the
+  # stages this change may skip. If it fails, `set -e` stops the run:
+  # a broken filter must not read as "skip".
+  local skips
+  skips=$(bash scripts/ci-path-filter.sh <<< "$changed")
 
-  # Deny-lists, as in the `changes` job of `.github/workflows/ci.yml`:
-  # a stage is skipped only when every changed path is on a list of
-  # paths the stage cannot read. Build and e2e skip for a docs-only
-  # change; integration skips for a change that is docs and UI only.
-  # A path on neither list runs everything. Keep the two regexes in
-  # step with the `!` patterns there: `tests/ci/path-filters.test.ts`
-  # reads both files and fails when they disagree.
-  local docs_re='(^(docs|journal|design|reference|\.claude)/|\.md$)'
-  local ui_re='^(app|components|assets|public|e2e)/'
-
-  if ! any_outside "$docs_re"; then
-    [[ -n "${SKIP_BUILD:-}" ]] || export SKIP_BUILD=1
-    [[ -n "${SKIP_E2E:-}" ]] || export SKIP_E2E=1
-  fi
-  if [[ -z "${SKIP_INTEGRATION:-}" ]] && ! any_outside "${docs_re}|${ui_re}"; then
-    export SKIP_INTEGRATION=1
-  fi
+  local stage
+  for stage in $skips; do
+    case "$stage" in
+      build) [[ -n "${SKIP_BUILD:-}" ]] || export SKIP_BUILD=1 ;;
+      e2e) [[ -n "${SKIP_E2E:-}" ]] || export SKIP_E2E=1 ;;
+      integration) [[ -n "${SKIP_INTEGRATION:-}" ]] || export SKIP_INTEGRATION=1 ;;
+      *) echo "ci-local: unknown stage from ci-path-filter.sh: $stage" >&2; exit 1 ;;
+    esac
+  done
 }
 
 maybe_apply_path_filter

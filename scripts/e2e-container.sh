@@ -42,6 +42,24 @@ if ! command -v docker > /dev/null 2>&1; then
   exit 1
 fi
 
+# The checkout is mounted at its own path, not at a fixed one, so that
+# a `node_modules` symlink still resolves inside the container.
+# `/start-ticket` links a worktree's `node_modules` to the main
+# checkout's (`../sparks-of-kether/node_modules`); that directory is
+# outside "$PWD" and gets its own read-only mount.
+mounts=(-v "$PWD":"$PWD")
+if [[ -L node_modules ]]; then
+  modules=$(readlink -f node_modules || true)
+  if [[ -z "$modules" || ! -d "$modules" ]]; then
+    echo "e2e-container: node_modules is a symlink to a missing directory: $(readlink node_modules)" >&2
+    exit 1
+  fi
+  mounts+=(-v "$modules":"$modules":ro)
+elif [[ ! -d node_modules ]]; then
+  echo "e2e-container: no node_modules here; run pnpm install first" >&2
+  exit 1
+fi
+
 version=$(node -p "require('@playwright/test/package.json').version")
 image="mcr.microsoft.com/playwright:v${version}-noble"
 
@@ -68,7 +86,7 @@ exec docker run --rm --init --ipc=host ${tty_flags[@]+"${tty_flags[@]}"} \
   -e PLAYWRIGHT_IN_CONTAINER=1 \
   -e NEXT_TELEMETRY_DISABLED=1 \
   -e PLAYWRIGHT_RUN_REVIEW \
-  -v "$PWD":/work \
-  -w /work \
+  "${mounts[@]}" \
+  -w "$PWD" \
   "$image" \
   node_modules/.bin/playwright test "$@"
