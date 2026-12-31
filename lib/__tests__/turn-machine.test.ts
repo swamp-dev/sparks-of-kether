@@ -3074,7 +3074,11 @@ describe('turnReducer — Yesod Dream-Peek seeding (#354)', () => {
       readonly initial: string | undefined;
       readonly afterRetry: string | undefined;
     } {
-      const player = makePlayer({ id: 'p1', position: 'yesod', hand: [21] /* #345: react-retry needs something to burn */ });
+      const player = makePlayer({
+        id: 'p1',
+        position: 'yesod',
+        hand: [21] /* #345: react-retry needs something to burn */,
+      });
       const failedOutcome: CheckOutcome = {
         rolled: 1,
         statContribution: 1,
@@ -3147,7 +3151,11 @@ describe('turnReducer — Yesod Dream-Peek seeding (#354)', () => {
     // accidentally changes the formula (e.g. uses just `seed` or
     // `seed * retryCount`) is caught.
     const seed = 1;
-    const player = makePlayer({ id: 'p1', position: 'yesod', hand: [21] /* #345: react-retry needs something to burn */ });
+    const player = makePlayer({
+      id: 'p1',
+      position: 'yesod',
+      hand: [21] /* #345: react-retry needs something to burn */,
+    });
     const failedOutcome: CheckOutcome = {
       rolled: 1,
       statContribution: 1,
@@ -3180,7 +3188,11 @@ describe('turnReducer — Yesod Dream-Peek seeding (#354)', () => {
     // Defensive: re-seeding is gated on `state.encounter.sefirah ===
     // 'yesod'`. A regression that re-derives unconditionally would
     // mint a Yesod-only field onto unrelated encounters.
-    const player = makePlayer({ id: 'p1', position: 'gevurah', hand: [21] /* #345: react-retry needs something to burn */ });
+    const player = makePlayer({
+      id: 'p1',
+      position: 'gevurah',
+      hand: [21] /* #345: react-retry needs something to burn */,
+    });
     const failedOutcome: CheckOutcome = {
       rolled: 1,
       statContribution: 1,
