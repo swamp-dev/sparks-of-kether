@@ -1,0 +1,112 @@
+import { test, expect } from '@playwright/test';
+import type { Page, TestInfo } from '@playwright/test';
+import { playthrough, setUpHotSeatGame } from './helpers/playthrough';
+import type { PlaythroughResult } from './helpers/playthrough';
+
+/**
+ * #375 — a complete hot-seat game through the real UI.
+ *
+ * `play-flow.spec.ts` and `solo-play.spec.ts` stop when the play screen
+ * renders; `final-threshold.spec.ts` uses a demo route. This spec plays a
+ * whole game on `/play?seed=N`, so the deal is the same every run: setup,
+ * the climb, encounters, the Final Threshold.
+ *
+ * The clicks are not scripted. `helpers/playthrough.ts` reads game facts
+ * from the DOM and decides each step, so the spec survives copy and
+ * layout changes; it asserts on facts (where players stand, phase, end
+ * screen), never on pixels or on a particular roll. A stall fails with
+ * the turn number, the phase and a screenshot attached to the report.
+ *
+ * Two tests, because of #394: after Confirm closure `/play` shows the
+ * pre-ritual hold view instead of the end screen, so the celebration and
+ * the journey summary cannot be reached. The first test proves everything
+ * up to that click. The second is the ticket's real goal and is `fixme`
+ * until #394 is fixed — then delete the `fixme` and fold the first test
+ * into it.
+ *
+ * `PLAYTHROUGH_SEED=<n>` overrides the seed, to reproduce a bug or to
+ * replace a seed that a rules change has broken.
+ */
+
+test.skip(
+  !process.env['PLAYWRIGHT_BROWSERS_INSTALLED'],
+  'Set PLAYWRIGHT_BROWSERS_INSTALLED=1 after `pnpm exec playwright install chromium`',
+);
+
+const PLAYER_COUNT = 2;
+const seedOverride = Number.parseInt(process.env['PLAYTHROUGH_SEED'] ?? '', 10);
+const SEED = Number.isFinite(seedOverride) ? seedOverride : 375;
+
+/** A whole game: far past the default 30 s. Set per test, not in
+ * `playwright.config.ts`, so every other spec keeps the tight default. */
+const GAME_TIMEOUT_MS = 240_000;
+
+async function play(
+  page: Page,
+  testInfo: TestInfo,
+  until: 'end-screen' | 'closure',
+): Promise<PlaythroughResult> {
+  await setUpHotSeatGame(page, { seed: SEED, playerCount: PLAYER_COUNT });
+  const started = Date.now();
+  const result = await playthrough(page, testInfo, { until });
+  testInfo.annotations.push({
+    type: 'playthrough',
+    description:
+      `seed ${SEED}: ${result.outcome} on turn ${result.turns}, ` +
+      `${Math.round((Date.now() - started) / 1000)} s of play, ` +
+      `${result.encounters.length} encounters, ${result.trialsRolled} trials`,
+  });
+  return result;
+}
+
+/** The facts of the climb, true of any finished game whatever the rolls. */
+function expectACompleteClimb(result: PlaythroughResult): void {
+  // Every player climbed from Malkuth to Kether.
+  const journeys = Object.values(result.journeys);
+  expect(journeys).toHaveLength(PLAYER_COUNT);
+  for (const journey of journeys) {
+    expect(journey[0]).toBe('malkuth');
+    expect(journey[journey.length - 1]).toBe('kether');
+  }
+
+  // The climb went through encounters, and at least one was passed.
+  expect(result.encounters.length).toBeGreaterThan(0);
+  expect(result.encounters.some((e) => e.result === 'pass')).toBe(true);
+
+  // The Final Threshold ran its trials and its closure was confirmed.
+  expect(result.trialsRolled).toBeGreaterThan(0);
+  expect(result.closure).not.toBeNull();
+}
+
+test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Final Threshold's closure`, async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(GAME_TIMEOUT_MS);
+  const result = await play(page, testInfo, 'closure');
+
+  expect(result.outcome).toBe('closure-confirmed');
+  expectACompleteClimb(result);
+  // Confirm closure ends the ritual: its screen is gone.
+  await expect(page.locator('[data-final-threshold-screen][data-sub-phase="close"]')).toHaveCount(
+    0,
+  );
+});
+
+// #394: after Confirm closure the hold view hides the win and loss
+// screens, so no hot-seat game can reach its end screen.
+test.fixme(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Kether end screen (#394)`, async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(GAME_TIMEOUT_MS);
+  const result = await play(page, testInfo, 'end-screen');
+
+  expectACompleteClimb(result);
+
+  // The end screen: the celebration, then the journey summary.
+  expect(result.outcome).toBe('won');
+  expect(result.sawCelebration, 'the Kether celebration was shown').toBe(true);
+  await expect(page.locator('[data-journey-summary]')).toHaveAttribute('data-status', 'won');
+
+  // The win is the rule, not a label: Illumination clears Separation by 5.
+  expect(result.finalIllumination).toBeGreaterThanOrEqual(result.finalSeparation + 5);
+});
