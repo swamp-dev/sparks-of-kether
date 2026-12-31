@@ -75,7 +75,8 @@ describe('checkEndgame — win', () => {
   });
 
   it('still ongoing when illumination is high but at least one player is below Kether', () => {
-    const lagger = makePlayer({ id: 'p2', position: 'tiferet', hand: [13] });
+    // Arcanum 2 is Tiferet ↔ Kether: the lagger can still arrive (#376).
+    const lagger = makePlayer({ id: 'p2', position: 'tiferet', hand: [2] });
     const ahead = makePlayer({ id: 'p1', position: 'kether', hand: [] });
     const state = makeState(
       {},
@@ -113,9 +114,10 @@ describe('canReachKether', () => {
   });
 
   it("returns true when a needed card is in another player's hand", () => {
-    // Cards are pooled team-wide for reachability — gifting fills any gap.
+    // Cards are pooled across every hand that is not frozen — gifting
+    // fills any gap. p2 is still climbing, so their hand counts (#376).
     const p1 = makePlayer({ id: 'p1', position: 'malkuth', hand: [21] });
-    const p2 = makePlayer({ id: 'p2', position: 'kether', hand: [14, 2] });
+    const p2 = makePlayer({ id: 'p2', position: 'tiferet', hand: [14, 2] });
     const state = makeState({}, { players: [p1, p2] });
     expect(canReachKether(state, 'malkuth')).toBe(true);
   });

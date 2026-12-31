@@ -2,6 +2,7 @@ import type { SefirahKey } from '@/data';
 import { paths } from '@/data';
 import { applyEvents } from './counters';
 import type { GameEvent } from './events';
+import { isKetherHeld } from './kether';
 import type { GameState, PlayerState, Result } from './types';
 
 /**
@@ -43,14 +44,18 @@ export interface EndgameStatus {
  *       The team must still resolve the Final Threshold ritual to bank
  *       the win — `resolveFinalThreshold` handles the case where they
  *       arrive short of margin.
- * Loss: separation ≥ 15, OR no cards exist anywhere (stranded — the
- *       deck, every hand, and the discard pile are all empty).
+ * Loss: separation ≥ 15, OR the team is stranded. Stranded has two
+ *       forms: no cards exist anywhere (the deck, every hand, and the
+ *       discard pile are all empty), or a player waits at Kether and
+ *       the cards outside the frozen hands no longer connect some
+ *       still-climbing player to Kether (#376, `canReachKether`).
  *
- * The "stranded" check is intentionally simple: if any card exists
- * somewhere, future plays / draws / gifts can in principle change the
- * picture. A stricter "no path-card chain to Kether" check is offered
- * separately as `canReachKether` for callers (e.g. UI hints, AI) that
- * need it.
+ * The reachability form runs only while a player is Kether-held. A
+ * held hand is the only place a card can leave play: every other card
+ * cycles through hands, deck and discard, so without a held player
+ * each path stays open in a real game. Temporary Shell blocks are
+ * ignored — a Shell passes, a frozen hand does not thaw before the
+ * ritual. See `design/final-threshold.md` § 2.1.
  */
 export function checkEndgame(state: GameState): EndgameStatus {
   // #335 mid-ritual guard. Without this, `checkEndgame` would already
@@ -100,6 +105,17 @@ export function checkEndgame(state: GameState): EndgameStatus {
     return { status: 'lost', reason: 'stranded' };
   }
 
+  // #376: a frozen hand can hold every card a climber needs. No held
+  // player means no frozen hand, and after the ritual every player is
+  // at Kether, so `climbers` is empty and this cannot fire.
+  const climbers = state.players.filter((p) => !isKetherHeld(state, p.id));
+  if (
+    climbers.length < state.players.length &&
+    climbers.some((p) => !canReachKether(state, p.position))
+  ) {
+    return { status: 'lost', reason: 'stranded' };
+  }
+
   const allAtKether = state.players.every((p) => p.position === 'kether');
   if (allAtKether && state.illumination >= state.separation + REQUIRED_ILLUMINATION_MARGIN) {
     return { status: 'won' };
@@ -114,8 +130,10 @@ export function checkEndgame(state: GameState): EndgameStatus {
 
 /**
  * Reachability over the Tree of Life graph using only edges whose
- * arcanum card is held *somewhere* on the team — hand, deck, or
- * discard. Each card-edge is treated as available (not consumed) for
+ * arcanum card is still in play — the deck, the discard pile, or the
+ * hand of a player who is not Kether-held. A held hand is frozen: it
+ * can neither be played nor given (#376), so its cards open no path.
+ * Each card-edge is treated as available (not consumed) for
  * the purposes of this check; we're answering "is Kether in the
  * connected component of `from`?", not "what's a concrete play
  * sequence?". Card consumption is a turn-level concern.
@@ -128,6 +146,7 @@ export function canReachKether(state: GameState, from: SefirahKey): boolean {
 
   const cardPool = new Set<number>();
   for (const player of state.players) {
+    if (isKetherHeld(state, player.id)) continue;
     for (const card of player.hand) cardPool.add(card);
   }
   for (const card of state.deck) cardPool.add(card);
