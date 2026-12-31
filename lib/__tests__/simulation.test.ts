@@ -164,25 +164,16 @@ describe('simulation — balance summary', () => {
 });
 
 /**
- * Seeds that deadlock on `main`: a player waiting at Kether holds, in
- * a frozen hand, every card the climber could leave on. Each is an
- * expected failure until its ticket lands. When the fix lands these go
- * red: delete the entry from `KNOWN_STALLS` then.
- *
- * Only a stall counts as the expected failure. Any other error is
- * swallowed, so the test "passes" and `it.fails` turns it red.
+ * Seeds that deadlocked before #376: a player waiting at Kether holds,
+ * in a frozen hand, every card the climber could leave on. The game
+ * now ends there as a `stranded` loss.
  */
-describe('simulation — known deadlocks (expected failures)', () => {
-  for (const { playerCount, policy, seed, ticket } of KNOWN_STALLS) {
-    it.fails(
-      `${playerCount} player(s), ${policy}, seed ${seed} ends (deadlocks today — #${ticket})`,
-      () => {
-        try {
-          playGame({ seed, playerCount, policy });
-        } catch (error) {
-          if (error instanceof SimulationStallError) throw error;
-        }
-      },
-    );
+describe('simulation — former deadlock seeds end as a stranded loss (#376)', () => {
+  for (const { playerCount, policy, seed } of KNOWN_STALLS) {
+    it(`${playerCount} player(s), ${policy}, seed ${seed}`, () => {
+      const result = playGame({ seed, playerCount, policy });
+      expect(result.status).toBe('lost');
+      expect(result.reason).toBe('stranded');
+    });
   }
 });

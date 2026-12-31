@@ -485,3 +485,47 @@ describe('useSpark — invariants across all abilities', () => {
     expect(result.value.spentSparks).toEqual([{ playerId: 'p1', sefirah: 'chesed' }]);
   });
 });
+
+// ──────────────── Kether-held hands stay frozen (#376) ────────────────
+
+describe('useSpark — a Kether-held hand takes no cards (#376)', () => {
+  it('kether-unity skips a held player and leaves their card in the deck', () => {
+    const p1 = playerWithSpark('kether', { id: 'p1', position: 'tiferet', hand: [] });
+    const held = makePlayer({ id: 'p2', position: 'kether', hand: [3] });
+    const p3 = makePlayer({ id: 'p3', position: 'yesod', hand: [] });
+    const state = makeState({}, { players: [p1, held, p3], deck: [7, 8, 9] });
+    const result = useSpark(state, 'p1', { kind: 'kether-unity' }, RNG());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const [np1, nHeld, np3] = result.value.players;
+    expect(np1?.hand).toEqual([7]);
+    expect(nHeld?.hand).toEqual([3]);
+    expect(np3?.hand).toEqual([8]);
+    expect(result.value.deck).toEqual([9]);
+  });
+
+  it('kether-unity draws for everyone once the ritual has begun', () => {
+    const p1 = playerWithSpark('kether', { id: 'p1', position: 'kether', hand: [] });
+    const p2 = makePlayer({ id: 'p2', position: 'kether', hand: [] });
+    const state = makeState({}, { players: [p1, p2], phase: 'kether', deck: [7, 8] });
+    const result = useSpark(state, 'p1', { kind: 'kether-unity' }, RNG());
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.players.map((p) => p.hand)).toEqual([[7], [8]]);
+  });
+
+  it('chesed-grace rejects a held receiver and keeps the Spark', () => {
+    const giver = playerWithSpark('chesed', { id: 'p1', position: 'tiferet', hand: [5] });
+    const held = makePlayer({ id: 'p2', position: 'kether', hand: [] });
+    const state = makeState({}, { players: [giver, held] });
+    const result = useSpark(
+      state,
+      'p1',
+      { kind: 'chesed-grace', toPlayerId: 'p2', arcanumNumber: 5 },
+      RNG(),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason.kind).toBe('payload-invalid');
+  });
+});

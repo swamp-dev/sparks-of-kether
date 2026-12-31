@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { checkEndgame } from '@/engine/endgame';
 import { seededRng } from '@/engine/rng';
 import {
   EMPTY_PENDING_MODIFIERS,
@@ -5540,5 +5541,96 @@ describe('turnReducer — #345 retry requires a new burn', () => {
       expect(parts.cardsConsumed).toEqual([3]);
       expect(parts.cardsToConsume).toEqual([]);
     });
+  });
+});
+
+// ──────────────── Kether-held hands (#376) ────────────────
+
+describe('turnReducer — a Kether-held hand takes no gifts (#376)', () => {
+  function heldRecipientState(recipientHand: number[] = []): GameState {
+    const giver = makePlayer({ id: 'p1', position: 'tiferet', hand: [1, 2] });
+    const held = makePlayer({ id: 'p2', position: 'kether', hand: recipientHand });
+    return makeState({}, { players: [giver, held], activePlayerId: 'p1', phase: 'move' });
+  }
+
+  it('rejects gift-turn to a held recipient', () => {
+    const result = turnReducer(
+      { state: heldRecipientState() },
+      { kind: 'gift-turn', arcanum: 1, recipientId: 'p2' },
+      RNG,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason.kind).toBe('gift-invalid-recipient');
+  });
+
+  it('rejects gift-turn-accept-over-cap to a held recipient', () => {
+    const result = turnReducer(
+      { state: heldRecipientState([10, 11, 12, 13, 14]) },
+      { kind: 'gift-turn-accept-over-cap', arcanum: 1, recipientId: 'p2', discardArcanum: 10 },
+      RNG,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason.kind).toBe('gift-invalid-recipient');
+  });
+
+  it('rejects staging a Chesed gift-card for a held recipient', () => {
+    const giver = makePlayer({ id: 'p1', position: 'chesed', hand: [5, 7, 11] });
+    const held = makePlayer({ id: 'p2', position: 'kether' });
+    const state = makeState({}, { players: [giver, held], activePlayerId: 'p1' });
+    const result = turnReducer(
+      { state: { ...state, phase: 'challenge', challengeSubPhase: 'prep' } },
+      {
+        kind: 'prep-add-modifier',
+        modifier: { kind: 'gift-card', arcanum: 5, recipientId: 'p2' },
+      },
+      RNG,
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason.kind).toBe('gift-invalid-recipient');
+  });
+});
+
+describe('turnReducer — stranded on a Kether arrival (#376)', () => {
+  it('the state after the arrival is a stranded loss when the frozen hand holds every way out', () => {
+    // Hand-built 2-player position. p1 climbs Tiferet → Kether on path
+    // 13 (arcanum 2) while holding arcana 18, 20 and 21 — the three
+    // paths out of Malkuth, where p2 stands. One deck, so no copies.
+    const arriving = makePlayer({ id: 'p1', position: 'tiferet', hand: [2, 18, 20, 21] });
+    const climber = makePlayer({ id: 'p2', position: 'malkuth', hand: [5] });
+    const state = makeState(
+      {},
+      { players: [arriving, climber], activePlayerId: 'p1', phase: 'move', deck: [6, 7] },
+    );
+    expect(checkEndgame(state).status).toBe('ongoing');
+
+    const result = turnReducer({ state }, { kind: 'move', pathNumber: 13 }, RNG);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const after = result.value.next.state;
+    expect(after.players.find((p) => p.id === 'p1')?.position).toBe('kether');
+    expect(after.phase).toBe('move');
+    expect(checkEndgame(after)).toEqual({ status: 'lost', reason: 'stranded' });
+  });
+
+  it('the same arrival is not a loss when the climber can still leave Malkuth', () => {
+    const arriving = makePlayer({ id: 'p1', position: 'tiferet', hand: [2, 18, 20] });
+    const climber = makePlayer({ id: 'p2', position: 'malkuth', hand: [5] });
+    const state = makeState(
+      {},
+      {
+        players: [arriving, climber],
+        activePlayerId: 'p1',
+        phase: 'move',
+        // Every card of the one deck that p1 does not hold.
+        deck: Array.from({ length: 22 }, (_, n) => n).filter((n) => ![2, 18, 20, 5].includes(n)),
+      },
+    );
+    const result = turnReducer({ state }, { kind: 'move', pathNumber: 13 }, RNG);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(checkEndgame(result.value.next.state).status).toBe('ongoing');
   });
 });

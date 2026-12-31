@@ -7,6 +7,7 @@ import {
   SEPARATION_LOSS_THRESHOLD,
 } from '../endgame';
 import { makePlayer, makeState } from '@/test/fixtures';
+import { EMPTY_SHELL_STATE } from '../types';
 import type { GameState } from '../types';
 
 // ──────────────── checkEndgame ────────────────
@@ -273,5 +274,115 @@ describe('resolveFinalThreshold', () => {
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.reason).toBe('spark-not-held');
+  });
+});
+
+// ──────────────── Kether-held hands (#376) ────────────────
+//
+// Arcana used below: 0, 1 and 2 are the three paths into Kether (from
+// Chokmah, Binah and Tiferet); 13 is Netzach ↔ Tiferet.
+
+describe('canReachKether — Kether-held hands (#376)', () => {
+  it('ignores a card that only a Kether-held player holds', () => {
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [2] });
+    const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [] });
+    const state = makeState({}, { players: [held, climber], deck: [], discardPile: [5] });
+    expect(canReachKether(state, 'tiferet')).toBe(false);
+  });
+
+  it('counts the hand of a player who is not held', () => {
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [] });
+    const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [2] });
+    const state = makeState({}, { players: [held, climber], deck: [], discardPile: [] });
+    expect(canReachKether(state, 'tiferet')).toBe(true);
+  });
+
+  it('counts every hand once the ritual has begun: nobody is held then', () => {
+    const p1 = makePlayer({ id: 'p1', position: 'kether', hand: [2] });
+    const p2 = makePlayer({ id: 'p2', position: 'kether', hand: [] });
+    const state = makeState({}, { players: [p1, p2], phase: 'kether', deck: [] });
+    expect(canReachKether(state, 'tiferet')).toBe(true);
+  });
+});
+
+describe('checkEndgame — stranded behind a Kether-held hand (#376)', () => {
+  it('is lost when the held player owns the only Kether-path cards', () => {
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [0, 1, 2] });
+    const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [5] });
+    const state = makeState({}, { players: [held, climber], deck: [6], discardPile: [7] });
+    expect(checkEndgame(state)).toEqual({ status: 'lost', reason: 'stranded' });
+  });
+
+  it('is ongoing while a Kether-path card is still in the deck', () => {
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [0, 1] });
+    const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [5] });
+    const state = makeState({}, { players: [held, climber], deck: [2] });
+    expect(checkEndgame(state).status).toBe('ongoing');
+  });
+
+  it('is ongoing while a Kether-path card is in the discard pile', () => {
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [0, 1] });
+    const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [5] });
+    const state = makeState({}, { players: [held, climber], deck: [], discardPile: [2] });
+    expect(checkEndgame(state).status).toBe('ongoing');
+  });
+
+  it('is lost when one of two climbers can never reach Kether', () => {
+    // Card 0 takes p2 up from Chokmah. p3 at Tiferet needs card 2
+    // (frozen in the held hand) or a card to another Sefirah (none).
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [2] });
+    const canArrive = makePlayer({ id: 'p2', position: 'chokmah', hand: [0] });
+    const cannot = makePlayer({ id: 'p3', position: 'tiferet', hand: [] });
+    const state = makeState({}, { players: [held, canArrive, cannot], deck: [] });
+    expect(canReachKether(state, 'chokmah')).toBe(true);
+    expect(checkEndgame(state)).toEqual({ status: 'lost', reason: 'stranded' });
+  });
+
+  it('does not treat a temporary Shell block as stranded (Obsession)', () => {
+    // Obsession burns cards played on Netzach's paths without moving,
+    // but the Shell passes; the cards to climb are still in play.
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [0] });
+    const climber = makePlayer({ id: 'p2', position: 'netzach', hand: [13, 2] });
+    const state = makeState(
+      {},
+      { players: [held, climber], deck: [], shells: { ...EMPTY_SHELL_STATE, netzach: 'active' } },
+    );
+    expect(checkEndgame(state).status).toBe('ongoing');
+  });
+
+  it('does not treat a temporary Shell block as stranded (Inertia, one card)', () => {
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [0] });
+    const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [2] });
+    const state = makeState(
+      {},
+      { players: [held, climber], deck: [], shells: { ...EMPTY_SHELL_STATE, malkuth: 'active' } },
+    );
+    expect(checkEndgame(state).status).toBe('ongoing');
+  });
+
+  it('applies the reachability check only when a player is held', () => {
+    // Nobody waits at Kether, so no hand is frozen: every card in a
+    // real game is still in play, and a sparse fixture stays ongoing.
+    const p1 = makePlayer({ id: 'p1', position: 'tiferet', hand: [5] });
+    const p2 = makePlayer({ id: 'p2', position: 'malkuth', hand: [6] });
+    const state = makeState({}, { players: [p1, p2], deck: [7] });
+    expect(checkEndgame(state).status).toBe('ongoing');
+  });
+
+  it('keeps separation-overflow ahead of stranded', () => {
+    const held = makePlayer({ id: 'p1', position: 'kether', hand: [0, 1, 2] });
+    const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [5] });
+    const state = makeState(
+      {},
+      { players: [held, climber], deck: [6], separation: SEPARATION_LOSS_THRESHOLD },
+    );
+    expect(checkEndgame(state).reason).toBe('separation-overflow');
+  });
+
+  it('stays ongoing during the ritual', () => {
+    const p1 = makePlayer({ id: 'p1', position: 'kether', hand: [5] });
+    const p2 = makePlayer({ id: 'p2', position: 'kether', hand: [6] });
+    const state = makeState({}, { players: [p1, p2], phase: 'kether', deck: [] });
+    expect(checkEndgame(state).status).toBe('ongoing');
   });
 });
