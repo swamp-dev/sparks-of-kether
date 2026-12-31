@@ -204,8 +204,7 @@ export interface UseTurnReturn {
    * to `'end'` and clear all challenge machinery. Wraps the reducer's
    * `react-continue` event. Rejected (`react-continue-on-fail`) if
    * the last roll failed — the fail path must route through
-   * `acceptChallengeSetback` for the Separation tick + shortcut
-   * rollback.
+   * `acceptChallengeSetback` for the Separation tick + push-back.
    */
   readonly reactContinue: () => Result<TurnReducerSuccess, TurnReducerError>;
   /**

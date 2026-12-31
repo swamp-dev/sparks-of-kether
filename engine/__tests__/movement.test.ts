@@ -94,10 +94,7 @@ describe('canTravelPath — retry next turn after a setback (#347)', () => {
   // along the path you just took. You may retry next turn." The Sun
   // (arcanum 19) = path 30 = Hod ↔ Yesod.
   it('rejects a move back onto the Sefirah the player was pushed off this turn', () => {
-    const state = makeState(
-      { position: 'hod', hand: [19] },
-      { setbackSefirotThisTurn: ['yesod'] },
-    );
+    const state = makeState({ position: 'hod', hand: [19] }, { setbackSefirotThisTurn: ['yesod'] });
     const result = canTravelPath(state, 'p1', 30);
     expect(result.ok).toBe(false);
     if (result.ok) return;
@@ -106,10 +103,7 @@ describe('canTravelPath — retry next turn after a setback (#347)', () => {
 
   it('still allows a move to any other Sefirah', () => {
     // The Tower (arcanum 16) = path 27 = Netzach ↔ Hod.
-    const state = makeState(
-      { position: 'hod', hand: [16] },
-      { setbackSefirotThisTurn: ['yesod'] },
-    );
+    const state = makeState({ position: 'hod', hand: [16] }, { setbackSefirotThisTurn: ['yesod'] });
     expect(canTravelPath(state, 'p1', 27).ok).toBe(true);
   });
 

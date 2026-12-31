@@ -223,8 +223,8 @@ export type TurnEvent =
        * phase → `'end'` and clear all challenge machinery
        * (`pendingModifiers`, `challengeSubPhase`, `lastOutcome`,
        * `encounter`). The fail path uses `accept-setback` (which
-       * additionally ticks Separation and rolls back position on a
-       * shortcut); the pass path has no extra cost — the win was
+       * additionally ticks Separation and pushes the player back one
+       * Sefirah); the pass path has no extra cost — the win was
        * recorded at `prep-confirm` (Sefirah cleared, +1 Illumination).
        *
        * Pre-#385 the engine had no event for this case: PlayScreen's
@@ -425,7 +425,7 @@ export type TurnReducerError =
       /**
        * #385: `react-continue` was dispatched on a non-pass `lastOutcome`.
        * Callers should route fail outcomes through `accept-setback`
-       * (which ticks Separation and handles shortcut rollback). This
+       * (which ticks Separation and pushes the player back). This
        * is also the rejection when `lastOutcome` is undefined — a
        * defensive guard against a misordered dispatch.
        */

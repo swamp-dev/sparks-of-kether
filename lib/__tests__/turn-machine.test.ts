@@ -1029,7 +1029,11 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
         },
       },
     );
-    const setback = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, seededRng(1));
+    const setback = turnReducer(
+      { state },
+      { kind: 'accept-setback', sefirah: 'yesod' },
+      seededRng(1),
+    );
     expect(setback.ok).toBe(true);
     if (!setback.ok) return;
     const after = setback.value.next.state;

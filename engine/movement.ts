@@ -265,6 +265,11 @@ export function applyMove(
  * Intersection of:
  *   - Paths touching the player's current Sefirah.
  *   - Paths whose arcanum the player holds.
+ *   - Not a path back onto a Sefirah the player was pushed off this
+ *     turn (#347) — that retry waits for their next turn.
+ *
+ * Shell restrictions (Inertia, Paralysis) are not applied here;
+ * `canTravelPath` is the full check.
  *
  * Unknown player id throws — this is a programmer error (bad id), not
  * a runtime-data issue. Contrast with `canTravelPath`, which returns a
@@ -277,10 +282,12 @@ export function adjacentPaths(state: GameState, playerId: string): readonly numb
   }
 
   const held = new Set(player.hand);
+  const setbacks = state.setbackSefirotThisTurn ?? [];
   const playable: number[] = [];
   for (const p of paths) {
     if (!pathTouches(p, player.position)) continue;
     if (!held.has(p.arcanumNumber)) continue;
+    if (setbacks.includes(p.from === player.position ? p.to : p.from)) continue;
     playable.push(p.number);
   }
   return playable;
