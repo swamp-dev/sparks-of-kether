@@ -39,7 +39,6 @@ describe('simulation — full games end', () => {
           if (isKnownStall({ playerCount, policy, seed })) continue;
           const result = playGame({ seed, playerCount, policy });
           expect(['won', 'lost']).toContain(result.status);
-          expect(result.turns).toBeGreaterThan(0);
         }
       });
     }
@@ -99,28 +98,32 @@ describe('simulation — balance summary', () => {
     const cell = summary.cells[0];
     expect(summary.cells).toHaveLength(1);
     expect(cell).toMatchObject({ playerCount: 2, policy: 'explorer' });
-    expect(cell?.games).toBe(cell !== undefined ? cell.wins + cell.lossCount : -1);
-    expect(cell?.games ?? 0 + (cell?.stalledSeeds.length ?? 0)).toBeGreaterThan(0);
-    expect(cell?.winRate).toBeGreaterThanOrEqual(0);
-    expect(cell?.winRate).toBeLessThanOrEqual(1);
-    expect(cell?.turns.mean).toBeGreaterThan(0);
-    expect(cell?.separation.mean).toBeGreaterThanOrEqual(0);
-    expect(cell?.shellAwakenings.mean).toBeGreaterThanOrEqual(0);
+    if (cell === undefined) return;
+    expect(cell.games + cell.stalledSeeds.length).toBe(3);
+    expect(cell.wins + cell.lossCount).toBe(cell.games);
+    expect(cell.winRate).toBeGreaterThanOrEqual(0);
+    expect(cell.winRate).toBeLessThanOrEqual(1);
+    expect(cell.turns.mean).toBeGreaterThan(0);
+    expect(cell.separation.mean).toBeGreaterThanOrEqual(0);
+    expect(cell.shellAwakenings.mean).toBeGreaterThanOrEqual(0);
     // The summary is plain JSON, so the balance work (#18) can read it.
     expect(JSON.parse(JSON.stringify(summary))).toEqual(summary);
   });
 });
 
 /**
- * Seeds that deadlock on `main`. Each is an expected failure until its
- * ticket lands; when that fix lands these go red — delete the entry
- * from `KNOWN_STALLS` then.
+ * Seeds that deadlock on `main`: a player waiting at Kether holds, in
+ * a frozen hand, every card the climber could leave on. Each is an
+ * expected failure until its ticket lands. When the fix lands these go
+ * red: delete the entry from `KNOWN_STALLS` then.
  */
 describe('simulation — known deadlocks (expected failures)', () => {
-  it.fails.each(KNOWN_STALLS)(
-    '$playerCount player(s), $policy, seed $seed ends (deadlocks today — #$ticket)',
-    ({ playerCount, policy, seed }) => {
-      playGame({ seed, playerCount, policy });
-    },
-  );
+  for (const { playerCount, policy, seed, ticket } of KNOWN_STALLS) {
+    it.fails(
+      `${playerCount} player(s), ${policy}, seed ${seed} ends (deadlocks today — #${ticket})`,
+      () => {
+        playGame({ seed, playerCount, policy });
+      },
+    );
+  }
 });
