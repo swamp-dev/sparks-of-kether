@@ -5409,4 +5409,136 @@ describe('turnReducer — #345 retry requires a new burn', () => {
     );
     expect(result.ok).toBe(true);
   });
+
+  // Review finding on PR #368: 3–6 player games shuffle 2–3 decks
+  // (`deckCountFor`), so a hand can hold two copies of one arcanum.
+  // "Still in hand" then stops meaning "not yet paid": the copy the
+  // failed attempt burned looks unpaid because its twin is in hand.
+  describe('duplicate arcana in hand', () => {
+    function failedAfterBurningOneOfTwoThrees(): TurnSnapshot {
+      const start = failedAtHod({ hand: [3, 3, 7] });
+      const prep: TurnSnapshot = {
+        state: { ...start.state, challengeSubPhase: 'prep', lastOutcome: undefined },
+      };
+      const add = turnReducer(
+        prep,
+        { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 3 } },
+        RNG,
+      );
+      if (!add.ok) throw new Error(`setup add failed: ${add.reason.kind}`);
+      const confirm = turnReducer(
+        add.value.next,
+        { kind: 'prep-confirm', sefirah: 'hod', outcome: FAIL },
+        RNG,
+      );
+      if (!confirm.ok) throw new Error(`setup confirm failed: ${confirm.reason.kind}`);
+      const retry = turnReducer(confirm.value.next, { kind: 'react-retry' }, RNG);
+      if (!retry.ok) throw new Error(`setup retry failed: ${retry.reason.kind}`);
+      return retry.value.next;
+    }
+
+    function activePlayer(snap: TurnSnapshot): GameState['players'][number] {
+      const player = snap.state.players.find((p) => p.id === 'p1');
+      if (!player) throw new Error('p1 missing');
+      return player;
+    }
+
+    it('treats the burned copy as paid even though its twin is still in hand', () => {
+      const snap = failedAfterBurningOneOfTwoThrees();
+      expect(activePlayer(snap).hand).toEqual([3, 7]);
+      const parts = partitionPendingBurns(snap.state, activePlayer(snap));
+      expect(parts.cardsConsumed).toEqual([3]);
+      expect(parts.cardsToConsume).toEqual([]);
+    });
+
+    it('rejects the retry confirm when only the paid copy is staged', () => {
+      const snap = failedAfterBurningOneOfTwoThrees();
+      const confirm = turnReducer(
+        snap,
+        { kind: 'prep-confirm', sefirah: 'hod', outcome: FAIL },
+        RNG,
+      );
+      expect(confirm.ok).toBe(false);
+      if (confirm.ok) return;
+      expect(confirm.reason.kind).toBe('retry-requires-new-burn');
+      // The twin was not silently eaten.
+      expect(activePlayer(snap).hand).toEqual([3, 7]);
+    });
+
+    it('lets the twin be staged as the new burn and credits both', () => {
+      const snap = failedAfterBurningOneOfTwoThrees();
+      const add = turnReducer(
+        snap,
+        { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 3 } },
+        RNG,
+      );
+      expect(add.ok).toBe(true);
+      if (!add.ok) return;
+      const parts = partitionPendingBurns(add.value.next.state, activePlayer(add.value.next));
+      expect(parts.cardsConsumed).toEqual([3]);
+      expect(parts.cardsToConsume).toEqual([3]);
+
+      const confirm = turnReducer(
+        add.value.next,
+        { kind: 'prep-confirm', sefirah: 'hod', outcome: FAIL },
+        RNG,
+      );
+      expect(confirm.ok).toBe(true);
+      if (!confirm.ok) return;
+      expect(activePlayer(confirm.value.next).hand).toEqual([7]);
+      expect(confirm.value.next.state.pendingModifiers.cardBurns).toEqual([3, 3]);
+    });
+
+    it('rejects staging a third copy when only one unpaid copy is held', () => {
+      const snap = failedAfterBurningOneOfTwoThrees();
+      const first = turnReducer(
+        snap,
+        { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 3 } },
+        RNG,
+      );
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      const second = turnReducer(
+        first.value.next,
+        { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 3 } },
+        RNG,
+      );
+      expect(second.ok).toBe(false);
+      if (second.ok) return;
+      expect(second.reason.kind).toBe('card-not-in-hand');
+    });
+
+    it('unstaging removes the new copy, never the paid one', () => {
+      const snap = failedAfterBurningOneOfTwoThrees();
+      const add = turnReducer(
+        snap,
+        { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 3 } },
+        RNG,
+      );
+      expect(add.ok).toBe(true);
+      if (!add.ok) return;
+      const remove = turnReducer(
+        add.value.next,
+        { kind: 'prep-remove-modifier', modifier: { kind: 'card-burn', arcanum: 3 } },
+        RNG,
+      );
+      expect(remove.ok).toBe(true);
+      if (!remove.ok) return;
+      expect(remove.value.next.state.pendingModifiers.cardBurns).toEqual([3]);
+
+      // A second remove has only the paid copy left: it must stay, or
+      // the cumulative +3 the player already paid for would vanish.
+      const again = turnReducer(
+        remove.value.next,
+        { kind: 'prep-remove-modifier', modifier: { kind: 'card-burn', arcanum: 3 } },
+        RNG,
+      );
+      expect(again.ok).toBe(true);
+      if (!again.ok) return;
+      expect(again.value.next.state.pendingModifiers.cardBurns).toEqual([3]);
+      const parts = partitionPendingBurns(again.value.next.state, activePlayer(again.value.next));
+      expect(parts.cardsConsumed).toEqual([3]);
+      expect(parts.cardsToConsume).toEqual([]);
+    });
+  });
 });
