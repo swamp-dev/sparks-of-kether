@@ -9,11 +9,8 @@ Thumbs.db
 *.swo
 *~
 
-# Per-PR checklist stamp files written by scripts/checklist-stamp.mjs
-# (the PostToolUse:Agent hook OR /finish-ticket's explicit invocation
-# of the script). Per-machine, per-branch state used by /ship-ticket
-# to verify the per-PR checklist actually ran for the current HEAD.
-# Never committed.
+# Per-machine agent state. Older checkouts still hold checklist stamp
+# files here from the stamp gate that #379 removed. Never committed.
 .claude/state/
 # Claude Code ephemeral runtime files (lock file + dynamically-loaded skills)
 .claude/scheduled_tasks.lock
