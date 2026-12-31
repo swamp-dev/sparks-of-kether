@@ -67,7 +67,7 @@ jobs:
           # Before adding an exclusion, show that the job reads nothing
           # under it. `tests/ci/path-filters.test.ts` fails when an
           # excluded directory is one the job's code imports from, and
-          # when `scripts/ci-local.sh` disagrees with this list.
+          # when `scripts/ci-path-filter.sh` disagrees with this list.
           predicate-quantifier: 'every'
           filters: |
             # Gates `production build` and `end-to-end (playwright)`.

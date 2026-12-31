@@ -35,7 +35,9 @@
 
 set -euo pipefail
 
-cd "$(dirname "$0")/.."
+# `-P`: the physical path, so that it and the `readlink -f` below agree
+# when the checkout is reached through a symlinked directory.
+cd -P "$(dirname "$0")/.."
 
 if ! command -v docker > /dev/null 2>&1; then
   echo "e2e-container: docker is not installed or not on PATH" >&2
