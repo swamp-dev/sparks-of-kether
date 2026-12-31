@@ -70,11 +70,8 @@ will thank you.
   the final pre-PR push included. Before that final push the agent
   backfills any entry that is missing
   ([`docs/workflow.md`](../docs/workflow.md) § Journal every push).
-- **`/ship-ticket`** does not read this file — the merge gate is
-  `ship-guard` ([`docs/workflow.md`](../docs/workflow.md) § Self-merge
-  authority). The per-ticket Journal is the human-readable record of
-  the pushes and reviews. After merge, the file moves with the PR's
-  history (no special action needed).
+- **After merge**, the file moves with the PR's history (no special
+  action needed). `/ship-ticket` does not read it.
 
 ## What about old `Journal.md`?
 

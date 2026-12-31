@@ -52,7 +52,8 @@ implement with TDD where it makes sense → `/finish-ticket` (local CI,
 code-review, fix, re-review on substantial fixes, push, open PR; the
 agent writes a Journal entry before every push, the skill does not) →
 wait for hosted CI green → `/ship-ticket <P>` (merge + cleanup, **one PR
-per invocation**). These are the user-level skills; this repo tracks
+per invocation**). Under an orchestrator, `/work-ticket` drives these
+steps and the worker never merges. These are the user-level skills; this repo tracks
 none of its own, and `docs/workflow.md` holds the project-only steps
 (§ Worktree setup, § Journal every push).
 
@@ -61,12 +62,13 @@ The five-step per-PR checklist (review → address → run all CI locally
 `~/.dotfiles/.claude/rules/local-ci-and-admin-merge.md`.
 
 Self-merge authority for this project is conditional. Every agent merge
-goes through `ship-guard` (called by `/ship-ticket`), which needs
+goes through `ship-guard` (called by `/ship-ticket`) and needs
 checklist evidence for the PR's head AND hosted CI green for that
 specific PR. In an interactive session the evidence is the user's
 attestation that review and full local CI ran; in an orchestrated
 session it is the worker's status-file evidence, and the orchestrator
-merges. See `docs/workflow.md` § Self-merge
+merges. `ship-guard` enforces only part of this; the agent checks the
+rest. See `docs/workflow.md` § Self-merge
 authority for the exact conditions, and `~/.dotfiles/.claude/rules/collaboration.md`
 for the cross-project default ("user always merges") this relaxes.
 
@@ -76,7 +78,7 @@ for the cross-project default ("user always merges") this relaxes.
 
 These are tripwires. If you find yourself about to do one, stop and ask.
 
-- **Never `gh pr merge` outside the conditions in [`docs/workflow.md`](docs/workflow.md) § Self-merge authority.** The conditions are tight: checklist evidence for this specific PR's head (attested by the user in an interactive session, or written by the worker in an orchestrated one) AND hosted CI green at the merge moment AND one PR per `/ship-ticket` invocation, merged through `ship-guard`. Never sweep multiple PRs in a single shot. Outside those conditions, the user merges.
+- **Never `gh pr merge` outside the conditions in [`docs/workflow.md`](docs/workflow.md) § Self-merge authority.** The conditions are tight: checklist evidence for this specific PR's head (attested by the user in an interactive session, or written by the worker in an orchestrated one) AND hosted CI green at the merge moment AND one PR per `/ship-ticket` invocation, merged through `ship-guard`, AND nothing reserves it for the owner (`needs-human-merge` label, gate-introducing PR). Never sweep multiple PRs in a single shot. Outside those conditions, the user merges.
 - **Never skip hooks** (`--no-verify`, `--no-gpg-sign`). If a hook fails, fix the underlying issue.
 - **Never force-push** to `main` or any shared branch.
 - **Never amend a pushed commit.** Create a new commit instead.

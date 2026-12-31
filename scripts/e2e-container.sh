@@ -46,8 +46,8 @@ fi
 
 # The checkout is mounted at its own path, not at a fixed one, so that
 # a `node_modules` symlink still resolves inside the container.
-# `/start-ticket` links a worktree's `node_modules` to the main
-# checkout's (`../sparks-of-kether/node_modules`); that directory is
+# Old worktrees may link `node_modules` to the main checkout's (see
+# docs/workflow.md § Worktree setup); that directory is
 # outside "$PWD" and gets its own read-only mount.
 mounts=(-v "$PWD":"$PWD")
 if [[ -L node_modules ]]; then
