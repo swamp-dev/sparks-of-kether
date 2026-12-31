@@ -622,6 +622,16 @@ function withRetryBumpedEnvelope(
 }
 
 /**
+ * How many leading `pendingModifiers.cardBurns` entries earlier
+ * confirms in this encounter consumed (#345). Clamped to the staged
+ * list so a stale envelope can never mark more burns paid than exist.
+ */
+function paidCardBurnCount(state: GameState): number {
+  const paid = state.encounter?.paidCardBurns ?? 0;
+  return Math.max(0, Math.min(paid, state.pendingModifiers.cardBurns.length));
+}
+
+/**
  * Split the burns staged on `state.pendingModifiers` into the ones this
  * `prep-confirm` will consume (card still in the challenger's hand /
  * Spark still held by its source) and the ones a prior failed attempt
@@ -645,16 +655,6 @@ function withRetryBumpedEnvelope(
  * (`useTurn.prepStageCardBurns`), and EncounterScreen's cumulative
  * burn display all derive from this.
  */
-/**
- * How many leading `pendingModifiers.cardBurns` entries earlier
- * confirms in this encounter consumed (#345). Clamped to the staged
- * list so a stale envelope can never mark more burns paid than exist.
- */
-function paidCardBurnCount(state: GameState): number {
-  const paid = state.encounter?.paidCardBurns ?? 0;
-  return Math.max(0, Math.min(paid, state.pendingModifiers.cardBurns.length));
-}
-
 export function partitionPendingBurns(
   state: GameState,
   challenger: GameState['players'][number],
