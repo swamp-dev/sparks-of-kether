@@ -10,12 +10,19 @@ import { defineConfig, devices } from '@playwright/test';
  * test out so the command exits 0 even with nothing executed.
  *
  * To run e2e tests locally:
- *   pnpm exec playwright install chromium
+ *   pnpm e2e:ci                                 # as hosted CI runs them
+ *   pnpm exec playwright install chromium       # or, on the host:
  *   PLAYWRIGHT_BROWSERS_INSTALLED=1 pnpm e2e
  *
- * In CI, this config will throw if the env var is missing — see the
- * guard below — so the green-wash mode (everything skipped, exit 0)
- * is impossible to reach by accident.
+ * `pnpm e2e:ci` (`scripts/e2e-container.sh`) runs the suite in the
+ * Playwright container image the hosted job uses, and is the only
+ * local run that includes the visual-regression comparison. A host run
+ * is for quick iteration: it skips that spec and reuses a dev server
+ * already listening on localhost:3000, whichever checkout started it.
+ *
+ * In CI, this config will throw if either env var is missing — see
+ * the guards below — so the green-wash mode (everything skipped, exit
+ * 0) is impossible to reach by accident.
  */
 const browsersEnabled = Boolean(process.env['PLAYWRIGHT_BROWSERS_INSTALLED']);
 
@@ -28,9 +35,22 @@ if (process.env['CI'] && !browsersEnabled) {
   throw new Error(
     '[playwright] CI is set but PLAYWRIGHT_BROWSERS_INSTALLED is not. ' +
       'The e2e suite would silently skip — refusing to run. The CI ' +
-      'workflow must run `pnpm exec playwright install --with-deps ' +
-      'chromium` AND export PLAYWRIGHT_BROWSERS_INSTALLED=1 before ' +
-      '`pnpm e2e`.',
+      'workflow must run in the Playwright container image (or run ' +
+      '`pnpm exec playwright install --with-deps chromium`) AND export ' +
+      'PLAYWRIGHT_BROWSERS_INSTALLED=1 before `pnpm e2e`.',
+  );
+}
+
+// Same guard for the visual-regression spec, which self-skips outside
+// the pinned Playwright image because only that image reproduces the
+// baselines. Without it a CI job on a bare runner would be green with
+// no visual comparison made.
+if (process.env['CI'] && !process.env['PLAYWRIGHT_IN_CONTAINER']) {
+  throw new Error(
+    '[playwright] CI is set but PLAYWRIGHT_IN_CONTAINER is not. The ' +
+      'visual-regression spec would silently skip — refusing to run. ' +
+      'Run the suite with `pnpm e2e:ci`, or in a job whose container ' +
+      'is the Playwright image and which exports PLAYWRIGHT_IN_CONTAINER=1.',
   );
 }
 
@@ -51,7 +71,9 @@ export default defineConfig({
   ...(browsersEnabled
     ? {
         webServer: {
-          command: 'pnpm dev',
+          // Not `pnpm dev`: the Playwright image has Node but no
+          // pnpm, and `pnpm e2e:ci` runs this inside it.
+          command: 'node_modules/.bin/next dev',
           url: 'http://localhost:3000',
           reuseExistingServer: !process.env['CI'],
           stdout: 'ignore' as const,

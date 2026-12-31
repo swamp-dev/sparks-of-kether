@@ -28,17 +28,20 @@ Open http://localhost:3000.
 
 ## Local CI
 
-Hosted CI on GitHub Actions runs the full four-job matrix on every PR
-to `main` and is the source of truth before merge. For local
+Hosted CI on GitHub Actions runs four jobs side by side on every PR
+to `main` (the build, e2e and integration jobs only when the PR touches
+their paths) and is the source of truth before merge. For local
 sanity-checking before you push:
 
 ```bash
-pnpm ci:local         # opt-in: typecheck + lint + test:coverage + build + e2e + integration
+pnpm ci:local         # opt-in: typecheck + lint + format:check + test:coverage + build + e2e + integration
 pnpm ci:local:fast    # opt-in: verify + build only
 ```
 
 `pnpm ci:local` mirrors every job in `.github/workflows/ci.yml` so a
-green local run predicts a green hosted run. Neither is auto-run on
+green local run predicts a green hosted run. The e2e stage runs in the
+Playwright container image the hosted job uses (it needs Docker); run
+it alone with `pnpm e2e:ci`. Neither is auto-run on
 push — hosted CI catches what you miss. [`CLAUDE.md`](CLAUDE.md) carries
 the operational details.
 

@@ -15,11 +15,20 @@ concurrency:
 permissions:
   contents: read
 
+# Job graph: `detect changes` (a few seconds) gates the three heavy
+# jobs by path; `typecheck + lint + test` always runs. Nothing waits
+# for `typecheck + lint + test`: the four jobs run side by side, so a
+# full run takes as long as its slowest job, not the sum of two (#382).
+# The cost is that a PR which fails typecheck still spends the heavy
+# jobs' minutes; `concurrency` above cancels them on the next push.
+#
+# `scripts/ci-local.sh` (`pnpm ci:local`) runs the same checks locally,
+# stage for job. Change the two files together.
 jobs:
   # Path-filter signal: which categories of file did this push touch?
   # Downstream jobs gate on these so docs-only / agent-config-only PRs
-  # skip the heavy jobs (build/e2e/integration) without sacrificing
-  # the verify safety net. `verify` always runs because typecheck and
+  # skip the heavy jobs (build/e2e/integration), and UI-only PRs skip
+  # integration, without sacrificing the verify safety net. `verify` always runs because typecheck and
   # the unit suite catch more than just runtime regressions and they
   # are cheap.
   #
@@ -36,8 +45,8 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
-      e2e: ${{ steps.filter.outputs.e2e }}
       integration: ${{ steps.filter.outputs.integration }}
+      playwright: ${{ steps.playwright.outputs.version }}
     steps:
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -46,49 +55,64 @@ jobs:
         uses: dorny/paths-filter@v3
         id: filter
         with:
+          # Deny-lists (#382). With `every`, a changed file counts for
+          # a filter only when it matches every pattern: `**` and none
+          # of the `!` exclusions. So a job is skipped only when every
+          # changed file is on a list of paths the job cannot read,
+          # and a path nobody thought of runs the job. The earlier
+          # allow-lists failed the other way: a directory missing from
+          # the list (`data`, `assets`, `test`, all of `lib`) let a
+          # change to it skip the job that tests it.
+          #
+          # Before adding an exclusion, show that the job reads nothing
+          # under it. `tests/ci/path-filters.test.ts` fails when an
+          # excluded directory is one the job's code imports from, and
+          # when `scripts/ci-path-filter.sh` disagrees with this list.
+          predicate-quantifier: 'every'
           filters: |
-            # Workflow + lockfile changes are self-validation triggers:
-            # any change to CI itself or to the dep graph should run
-            # every job as a safety net.
+            # Gates `production build` and `end-to-end (playwright)`.
+            # Excluded: prose and agent configuration. No page, spec
+            # or config imports or reads these; the tests that read
+            # Markdown (`tests/docs`) run in `typecheck + lint + test`.
             code:
-              - 'app/**'
-              - 'components/**'
-              - 'lib/**'
-              - 'engine/**'
-              - 'data/**'
-              - 'tests/**'
-              - 'test/**'
-              - '__tests__/**'
-              - 'next.config.*'
-              - 'tailwind.config.*'
-              - 'postcss.config.*'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - 'tsconfig*.json'
-              - 'vitest.config.*'
-              - 'playwright.config.*'
-              - '.github/workflows/**'
-            e2e:
-              - 'app/**'
-              - 'components/**'
-              - 'engine/**'
-              - 'lib/**'
-              - 'e2e/**'
-              - 'public/**'
-              - 'next.config.*'
-              - 'tailwind.config.*'
-              - 'postcss.config.*'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - 'playwright.config.*'
-              - '.github/workflows/**'
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!journal/**'
+              - '!design/**'
+              - '!reference/**'
+              - '!.claude/**'
+            # Gates `real-Supabase integration`. Excluded as well: the
+            # UI. `tests/integration` imports from `lib`, `engine`,
+            # `data` and `test` only, and none of those imports from
+            # these five directories.
             integration:
-              - 'lib/db/**'
-              - 'supabase/**'
-              - 'tests/integration/**'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/**'
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!journal/**'
+              - '!design/**'
+              - '!reference/**'
+              - '!.claude/**'
+              - '!app/**'
+              - '!components/**'
+              - '!assets/**'
+              - '!public/**'
+              - '!e2e/**'
+
+      - name: Read the Playwright version from the lockfile
+        # The e2e job runs in the Playwright container image of exactly
+        # this version. Reading it here keeps the image tag and the
+        # installed package from drifting apart: `pnpm-lock.yaml` is
+        # the only place the version is written.
+        id: playwright
+        run: |
+          version=$(sed -n "s/^  '@playwright\/test@\([0-9.]*\)':\$/\1/p" pnpm-lock.yaml | head -n 1)
+          if [ -z "$version" ]; then
+            echo "::error::no @playwright/test version found in pnpm-lock.yaml"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   verify:
     name: typecheck + lint + test
@@ -153,10 +177,12 @@ jobs:
     name: production build
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [verify, changes]
-    # Skip when no runtime/build files changed. `verify` already
-    # typechecks; `next build` would only re-discover what tsc + lint
-    # covered.
+    needs: [changes]
+    # Skipped only for a docs-only change (see `detect changes`).
+    #
+    # Vercel also builds every PR, but that check belongs to another
+    # app: it can be switched off or skipped without a change to this
+    # repo, so it does not replace this job.
     if: needs.changes.outputs.code == 'true'
 
     steps:
@@ -176,6 +202,18 @@ jobs:
           node-version: '20'
           cache: pnpm
 
+      - name: Restore the Next.js build cache
+        # Before the install, so `hashFiles` does not walk
+        # `node_modules`. An exact hit needs identical sources; any
+        # other run restores the newest cache for this lockfile and
+        # Next.js rebuilds only what changed.
+        uses: actions/cache@v4
+        with:
+          path: .next/cache
+          key: nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('**/*.ts', '**/*.tsx', '**/*.js', '**/*.mjs', '**/*.css') }}
+          restore-keys: |
+            nextjs-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -184,23 +222,38 @@ jobs:
 
   e2e:
     name: end-to-end (playwright)
-    # Pinned, not `ubuntu-latest`: Playwright ships system-dependency
-    # sets per Ubuntu release, and 1.59.1 has none for 26.04, so
-    # `playwright install --with-deps` fails there (#381). Move this
-    # pin together with a Playwright bump that supports the new image.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    # The job runs inside Playwright's own image for the installed
+    # version. The image fixes Chromium, its system libraries and the
+    # system fonts, and `pnpm e2e:ci` runs the suite in the same image
+    # locally. So the visual-regression baselines, a local run and this
+    # job render the same pixels, and a red check means the change
+    # moved them (#382). It also means nothing is installed per run:
+    # no `playwright install --with-deps`, and no dependence on which
+    # Ubuntu release the runner image is (#381).
+    #
+    # One input stays outside the image: the dev server downloads the
+    # app's web fonts from Google Fonts (`next/font/google`). If that
+    # download fails, text falls back to a system font and the text
+    # baselines fail.
+    container:
+      image: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
+      # Playwright's recommendation for Chromium in Docker: the default
+      # 64 MB /dev/shm makes it crash on large pages.
+      options: --ipc=host
     timeout-minutes: 15
-    needs: [verify, changes]
-    # Skip when nothing user-facing changed. Routes/components/styles
-    # are the only surfaces Playwright actually exercises.
-    if: needs.changes.outputs.e2e == 'true'
-    # Without this env var, every spec self-skips (see
-    # `playwright.config.ts`). The runner installs chromium below so
-    # the suite actually executes; previously CI ran no e2e at all
-    # and `pnpm e2e` exited green with "2 skipped" — a silent gap
-    # that masked PR breakage in the integration layer.
+    needs: [changes]
+    # Same filter as the build job: the dev server compiles what the
+    # build compiles. Skipped only for a docs-only change.
+    if: needs.changes.outputs.code == 'true'
+    # Without these, `playwright.config.ts` refuses to start in CI:
+    # every spec would self-skip without the first, and the
+    # visual-regression spec without the second, and the job would be
+    # green with nothing checked.
     env:
       PLAYWRIGHT_BROWSERS_INSTALLED: '1'
+      PLAYWRIGHT_IN_CONTAINER: '1'
+      NEXT_TELEMETRY_DISABLED: '1'
 
     steps:
       - name: Check out the repository
@@ -221,11 +274,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Install Playwright browsers
-        # `--with-deps` pulls the system libs chromium needs on the
-        # ubuntu-24.04 runner. Without it, the browser launch fails
-        # with a libnss/libdrm error.
-        run: pnpm exec playwright install --with-deps chromium
+      - name: Check the image matches the installed Playwright
+        # The image only holds the browser build of its own version.
+        run: test "$(pnpm exec playwright --version)" = "Version ${{ needs.changes.outputs.playwright }}"
 
       - name: Run end-to-end tests
         run: pnpm e2e
@@ -242,10 +293,10 @@ jobs:
     name: real-Supabase integration
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    needs: [verify, changes]
-    # Skip when nothing touches the DB layer or migrations. Booting
-    # Supabase is the most expensive job; gating it on actual db
-    # changes is the highest single per-PR savings.
+    needs: [changes]
+    # Skipped for a docs-only or UI-only change (see `detect changes`).
+    # Everything else can reach the database layer: the tests import
+    # room logic from `lib`, which imports `engine` and `data`.
     if: needs.changes.outputs.integration == 'true'
 
     steps:

@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
-# scripts/ci-local.sh — run every CI job locally, in the same order
-# as `.github/workflows/ci.yml`. Fails fast: any job that exits
-# non-zero stops the script and the overall run is red.
+# scripts/ci-local.sh — run every CI job locally. Fails fast: any job
+# that exits non-zero stops the script and the overall run is red.
+#
+# Stage here            Job in `.github/workflows/ci.yml`
+#   path filter           detect changes
+#   1. verify             typecheck + lint + test
+#   2. build              production build
+#   3. e2e                end-to-end (playwright)
+#   4. integration        real-Supabase integration
+#
+# Each stage runs the same commands as its job; change the two files
+# together. Hosted CI runs the jobs side by side, this script one
+# after another. The e2e stage runs in the same container image as
+# the hosted job (`scripts/e2e-container.sh`), so it needs Docker, as
+# the integration stage does.
 #
 # Used by `pnpm ci:local`. The point is the per-PR checklist in
 # `~/.claude/rules/local-ci-and-admin-merge.md` — every PR runs this
@@ -27,10 +39,10 @@
 set -euo pipefail
 
 # Auto path-filter: set SKIP_BUILD / SKIP_E2E / SKIP_INTEGRATION based
-# on what the current branch touched relative to origin/main. The path
-# globs here mirror the `changes` job filters in
-# `.github/workflows/ci.yml`. Drift breaks the local/hosted parity
-# guarantee — keep them in sync.
+# on what the current branch touched relative to origin/main. The
+# lists live in `scripts/ci-path-filter.sh` and mirror the `changes`
+# job filters in `.github/workflows/ci.yml`. Drift breaks the
+# local/hosted parity guarantee — keep them in sync.
 maybe_apply_path_filter() {
   if [[ "${SKIP_PATH_FILTER:-}" == "1" ]]; then
     return 0
@@ -45,43 +57,33 @@ maybe_apply_path_filter() {
   fi
 
   # Combine committed diff + dirty working tree so a pre-commit run
-  # gates on what's actually about to land. `--name-only` against the
-  # working tree picks up untracked + modified + renamed-destination
-  # consistently; `git status --porcelain` would emit `R old -> new`
-  # which a naive strip mishandles.
+  # gates on what's actually about to land. `--no-renames` lists both
+  # ends of a rename, as hosted CI counts them: without it a migration
+  # moved into `docs/` would show only its new path and skip the
+  # integration stage.
   local changed
   changed=$({
-    git diff --name-only "$base" HEAD
-    git diff --name-only HEAD
+    git diff --no-renames --name-only "$base" HEAD
+    git diff --no-renames --name-only HEAD
     git ls-files --others --exclude-standard
   } | sort -u)
-  if [[ -z "$changed" ]]; then
-    return 0
-  fi
 
-  # Returns 0 (match) if any line in $changed matches one of the
-  # ERE alternation patterns passed as args.
-  matches() {
-    local pattern="$1"
-    printf '%s\n' "$changed" | grep -Eq "$pattern"
-  }
+  # `scripts/ci-path-filter.sh` holds the lists (deny-lists, mirroring
+  # the `changes` job in `.github/workflows/ci.yml`) and prints the
+  # stages this change may skip. If it fails, `set -e` stops the run:
+  # a broken filter must not read as "skip".
+  local skips
+  skips=$(bash scripts/ci-path-filter.sh <<< "$changed")
 
-  # Keep these globs in lock-step with the `changes` job filters in
-  # `.github/workflows/ci.yml`. Workflow-file edits trigger every
-  # category so CI changes self-validate.
-  local code_re='^(app/|components/|lib/|engine/|data/|tests/|test/|__tests__/|next\.config\.|tailwind\.config\.|postcss\.config\.|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|vitest\.config\.|playwright\.config\.|\.github/workflows/)'
-  local e2e_re='^(app/|components/|engine/|lib/|e2e/|public/|next\.config\.|tailwind\.config\.|postcss\.config\.|package\.json$|pnpm-lock\.yaml$|playwright\.config\.|\.github/workflows/)'
-  local integration_re='^(lib/db/|supabase/|tests/integration/|package\.json$|pnpm-lock\.yaml$|\.github/workflows/)'
-
-  if [[ -z "${SKIP_BUILD:-}" ]] && ! matches "$code_re"; then
-    export SKIP_BUILD=1
-  fi
-  if [[ -z "${SKIP_E2E:-}" ]] && ! matches "$e2e_re"; then
-    export SKIP_E2E=1
-  fi
-  if [[ -z "${SKIP_INTEGRATION:-}" ]] && ! matches "$integration_re"; then
-    export SKIP_INTEGRATION=1
-  fi
+  local stage
+  for stage in $skips; do
+    case "$stage" in
+      build) [[ -n "${SKIP_BUILD:-}" ]] || export SKIP_BUILD=1 ;;
+      e2e) [[ -n "${SKIP_E2E:-}" ]] || export SKIP_E2E=1 ;;
+      integration) [[ -n "${SKIP_INTEGRATION:-}" ]] || export SKIP_INTEGRATION=1 ;;
+      *) echo "ci-local: unknown stage from ci-path-filter.sh: $stage" >&2; exit 1 ;;
+    esac
+  done
 }
 
 maybe_apply_path_filter
@@ -99,16 +101,20 @@ step() {
 ok() { printf "%s✓ %s%s\n" "$green" "$1" "$reset"; }
 fail() { printf "%s✗ %s%s\n" "$red" "$1" "$reset"; exit 1; }
 
-# 1. verify — typecheck + lint + test:coverage
-step "verify (typecheck + lint + test:coverage)"
+# 1. verify — typecheck + lint + format check + voice drift + test:coverage
+step "verify (typecheck + lint + format:check + test:coverage)"
 pnpm typecheck || fail "typecheck"
 pnpm lint || fail "lint"
+pnpm format:check || fail "format:check"
+# Soft gate, as in the hosted job (`continue-on-error`): report drift,
+# don't fail on it. See the note on that step in `ci.yml`.
+pnpm voice:check-drift || printf "%svoice drift check failed (soft gate, not blocking)%s\n" "$red" "$reset"
 pnpm test:coverage || fail "test:coverage"
 ok "verify passed"
 
 # 2. build — production Next.js build (skip via SKIP_BUILD=1)
 if [[ "${SKIP_BUILD:-}" == "1" ]]; then
-  step "build — SKIPPED (no code-path changes since origin/main)"
+  step "build — SKIPPED (docs-only change since origin/main, or SKIP_BUILD=1)"
 else
   step "build (next build)"
   pnpm build || fail "build"
@@ -117,21 +123,20 @@ fi
 
 # 3. e2e — Playwright (skip via SKIP_E2E=1)
 if [[ "${SKIP_E2E:-}" == "1" ]]; then
-  step "e2e — SKIPPED (no e2e-relevant paths changed, or SKIP_E2E=1)"
+  step "e2e — SKIPPED (docs-only change since origin/main, or SKIP_E2E=1)"
 else
   step "e2e (Playwright)"
-  # Install browsers idempotently. `--with-deps` needs sudo, which
-  # the agent can't run; the user is expected to have run that
-  # once locally. Without `--with-deps`, the binary install is
-  # idempotent and quick.
-  PLAYWRIGHT_BROWSERS_INSTALLED=1 pnpm exec playwright install chromium > /dev/null 2>&1 || true
-  PLAYWRIGHT_BROWSERS_INSTALLED=1 pnpm e2e || fail "e2e"
+  # Runs in the Playwright container image the hosted job uses, with
+  # its own dev server: it cannot pick up a server another worktree
+  # left on localhost:3000 (#390), and the visual-regression
+  # comparison renders as it does on hosted CI.
+  bash scripts/e2e-container.sh || fail "e2e"
   ok "e2e passed"
 fi
 
 # 4. integration — real-Supabase (skip via SKIP_INTEGRATION=1)
 if [[ "${SKIP_INTEGRATION:-}" == "1" ]]; then
-  step "integration — SKIPPED (no integration-relevant paths changed, or SKIP_INTEGRATION=1)"
+  step "integration — SKIPPED (docs-only or UI-only change, or SKIP_INTEGRATION=1)"
 else
   step "integration (real-Supabase via local stack)"
   # Boot the full Supabase stack — Postgres + GoTrue + PostgREST +
