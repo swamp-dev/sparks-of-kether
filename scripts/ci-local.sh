@@ -39,8 +39,8 @@
 set -euo pipefail
 
 # Auto path-filter: set SKIP_BUILD / SKIP_E2E / SKIP_INTEGRATION based
-# on what the current branch touched relative to origin/main. The path
-# globs here mirror the `changes` job filters in
+# on what the current branch touched relative to origin/main. The
+# lists here mirror the `changes` job filters in
 # `.github/workflows/ci.yml`. Drift breaks the local/hosted parity
 # guarantee — keep them in sync.
 maybe_apply_path_filter() {
@@ -71,27 +71,26 @@ maybe_apply_path_filter() {
     return 0
   fi
 
-  # Returns 0 (match) if any line in $changed matches one of the
-  # ERE alternation patterns passed as args.
-  matches() {
-    local pattern="$1"
-    printf '%s\n' "$changed" | grep -Eq "$pattern"
+  # Returns 0 if any changed path does NOT match the ERE in $1.
+  any_outside() {
+    printf '%s\n' "$changed" | grep -Evq "$1"
   }
 
-  # Keep these globs in lock-step with the `changes` job filters in
-  # `.github/workflows/ci.yml`. Workflow-file edits trigger every
-  # category so CI changes self-validate.
-  local code_re='^(app/|components/|lib/|engine/|data/|assets/|tests/|test/|__tests__/|next\.config\.|tailwind\.config\.|postcss\.config\.|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|vitest\.config\.|playwright\.config\.|\.github/workflows/)'
-  local e2e_re='^(app/|components/|engine/|lib/|data/|assets/|test/|e2e/|public/|scripts/e2e-container\.sh$|next\.config\.|tailwind\.config\.|postcss\.config\.|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|playwright\.config\.|\.github/workflows/)'
-  local integration_re='^(lib/db/|supabase/|tests/integration/|package\.json$|pnpm-lock\.yaml$|\.github/workflows/)'
+  # Deny-lists, as in the `changes` job of `.github/workflows/ci.yml`:
+  # a stage is skipped only when every changed path is on a list of
+  # paths the stage cannot read. Build and e2e skip for a docs-only
+  # change; integration skips for a change that is docs and UI only.
+  # A path on neither list runs everything. Keep the two regexes in
+  # step with the `!` patterns there: `tests/ci/path-filters.test.ts`
+  # reads both files and fails when they disagree.
+  local docs_re='(^(docs|journal|design|reference|\.claude)/|\.md$)'
+  local ui_re='^(app|components|assets|public|e2e)/'
 
-  if [[ -z "${SKIP_BUILD:-}" ]] && ! matches "$code_re"; then
-    export SKIP_BUILD=1
+  if ! any_outside "$docs_re"; then
+    [[ -n "${SKIP_BUILD:-}" ]] || export SKIP_BUILD=1
+    [[ -n "${SKIP_E2E:-}" ]] || export SKIP_E2E=1
   fi
-  if [[ -z "${SKIP_E2E:-}" ]] && ! matches "$e2e_re"; then
-    export SKIP_E2E=1
-  fi
-  if [[ -z "${SKIP_INTEGRATION:-}" ]] && ! matches "$integration_re"; then
+  if [[ -z "${SKIP_INTEGRATION:-}" ]] && ! any_outside "${docs_re}|${ui_re}"; then
     export SKIP_INTEGRATION=1
   fi
 }
@@ -124,7 +123,7 @@ ok "verify passed"
 
 # 2. build — production Next.js build (skip via SKIP_BUILD=1)
 if [[ "${SKIP_BUILD:-}" == "1" ]]; then
-  step "build — SKIPPED (no code-path changes since origin/main)"
+  step "build — SKIPPED (docs-only change since origin/main, or SKIP_BUILD=1)"
 else
   step "build (next build)"
   pnpm build || fail "build"
@@ -133,7 +132,7 @@ fi
 
 # 3. e2e — Playwright (skip via SKIP_E2E=1)
 if [[ "${SKIP_E2E:-}" == "1" ]]; then
-  step "e2e — SKIPPED (no e2e-relevant paths changed, or SKIP_E2E=1)"
+  step "e2e — SKIPPED (docs-only change since origin/main, or SKIP_E2E=1)"
 else
   step "e2e (Playwright)"
   # Runs in the Playwright container image the hosted job uses, with
@@ -146,7 +145,7 @@ fi
 
 # 4. integration — real-Supabase (skip via SKIP_INTEGRATION=1)
 if [[ "${SKIP_INTEGRATION:-}" == "1" ]]; then
-  step "integration — SKIPPED (no integration-relevant paths changed, or SKIP_INTEGRATION=1)"
+  step "integration — SKIPPED (docs-only or UI-only change, or SKIP_INTEGRATION=1)"
 else
   step "integration (real-Supabase via local stack)"
   # Boot the full Supabase stack — Postgres + GoTrue + PostgREST +

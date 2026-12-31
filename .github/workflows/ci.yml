@@ -27,8 +27,8 @@ permissions:
 jobs:
   # Path-filter signal: which categories of file did this push touch?
   # Downstream jobs gate on these so docs-only / agent-config-only PRs
-  # skip the heavy jobs (build/e2e/integration) without sacrificing
-  # the verify safety net. `verify` always runs because typecheck and
+  # skip the heavy jobs (build/e2e/integration), and UI-only PRs skip
+  # integration, without sacrificing the verify safety net. `verify` always runs because typecheck and
   # the unit suite catch more than just runtime regressions and they
   # are cheap.
   #
@@ -45,7 +45,6 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ steps.filter.outputs.code }}
-      e2e: ${{ steps.filter.outputs.e2e }}
       integration: ${{ steps.filter.outputs.integration }}
       playwright: ${{ steps.playwright.outputs.version }}
     steps:
@@ -56,64 +55,50 @@ jobs:
         uses: dorny/paths-filter@v3
         id: filter
         with:
+          # Deny-lists (#382). With `every`, a changed file counts for
+          # a filter only when it matches every pattern: `**` and none
+          # of the `!` exclusions. So a job is skipped only when every
+          # changed file is on a list of paths the job cannot read,
+          # and a path nobody thought of runs the job. The earlier
+          # allow-lists failed the other way: a directory missing from
+          # the list (`data`, `assets`, `test`, all of `lib`) let a
+          # change to it skip the job that tests it.
+          #
+          # Before adding an exclusion, show that the job reads nothing
+          # under it. `tests/ci/path-filters.test.ts` fails when an
+          # excluded directory is one the job's code imports from, and
+          # when `scripts/ci-local.sh` disagrees with this list.
+          predicate-quantifier: 'every'
           filters: |
-            # Workflow + lockfile changes are self-validation triggers:
-            # any change to CI itself or to the dep graph should run
-            # every job as a safety net.
-            #
-            # `code` and `e2e` must list every directory the app
-            # imports from: `app`, `components`, `lib`, `engine`,
-            # `data`, `assets` (marketing images on `/` and `/about`)
-            # and `test` (fixtures the `/demo` pages render). List them
-            # with: git grep -hoE "from '@/[a-z]+" -- app components lib engine data
+            # Gates `production build` and `end-to-end (playwright)`.
+            # Excluded: prose and agent configuration. No page, spec
+            # or config imports or reads these; the tests that read
+            # Markdown (`tests/docs`) run in `typecheck + lint + test`.
             code:
-              - 'app/**'
-              - 'components/**'
-              - 'lib/**'
-              - 'engine/**'
-              - 'data/**'
-              - 'assets/**'
-              - 'tests/**'
-              - 'test/**'
-              - '__tests__/**'
-              - 'next.config.*'
-              - 'tailwind.config.*'
-              - 'postcss.config.*'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - 'tsconfig*.json'
-              - 'vitest.config.*'
-              - 'playwright.config.*'
-              - '.github/workflows/**'
-            # A change to anything a page renders moves the visual
-            # baselines and can break a flow, so `data`, `assets` and
-            # `test` are here as well as the UI directories.
-            e2e:
-              - 'app/**'
-              - 'components/**'
-              - 'engine/**'
-              - 'lib/**'
-              - 'data/**'
-              - 'assets/**'
-              - 'test/**'
-              - 'e2e/**'
-              - 'public/**'
-              - 'scripts/e2e-container.sh'
-              - 'next.config.*'
-              - 'tailwind.config.*'
-              - 'postcss.config.*'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - 'tsconfig*.json'
-              - 'playwright.config.*'
-              - '.github/workflows/**'
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!journal/**'
+              - '!design/**'
+              - '!reference/**'
+              - '!.claude/**'
+            # Gates `real-Supabase integration`. Excluded as well: the
+            # UI. `tests/integration` imports from `lib`, `engine`,
+            # `data` and `test` only, and none of those imports from
+            # these five directories.
             integration:
-              - 'lib/db/**'
-              - 'supabase/**'
-              - 'tests/integration/**'
-              - 'package.json'
-              - 'pnpm-lock.yaml'
-              - '.github/workflows/**'
+              - '**'
+              - '!**/*.md'
+              - '!docs/**'
+              - '!journal/**'
+              - '!design/**'
+              - '!reference/**'
+              - '!.claude/**'
+              - '!app/**'
+              - '!components/**'
+              - '!assets/**'
+              - '!public/**'
+              - '!e2e/**'
 
       - name: Read the Playwright version from the lockfile
         # The e2e job runs in the Playwright container image of exactly
@@ -193,9 +178,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     needs: [changes]
-    # Skip when no runtime/build files changed. `verify` already
-    # typechecks; `next build` would only re-discover what tsc + lint
-    # covered.
+    # Skipped only for a docs-only change (see `detect changes`).
     #
     # Vercel also builds every PR, but that check belongs to another
     # app: it can be switched off or skipped without a change to this
@@ -260,9 +243,9 @@ jobs:
       options: --ipc=host
     timeout-minutes: 15
     needs: [changes]
-    # Skip when nothing user-facing changed. Routes/components/styles
-    # are the only surfaces Playwright actually exercises.
-    if: needs.changes.outputs.e2e == 'true'
+    # Same filter as the build job: the dev server compiles what the
+    # build compiles. Skipped only for a docs-only change.
+    if: needs.changes.outputs.code == 'true'
     # Without these, `playwright.config.ts` refuses to start in CI:
     # every spec would self-skip without the first, and the
     # visual-regression spec without the second, and the job would be
@@ -311,9 +294,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     needs: [changes]
-    # Skip when nothing touches the DB layer or migrations. Booting
-    # Supabase is the most expensive job; gating it on actual db
-    # changes is the highest single per-PR savings.
+    # Skipped for a docs-only or UI-only change (see `detect changes`).
+    # Everything else can reach the database layer: the tests import
+    # room logic from `lib`, which imports `engine` and `data`.
     if: needs.changes.outputs.integration == 'true'
 
     steps:
