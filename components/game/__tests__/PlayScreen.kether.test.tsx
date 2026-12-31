@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
-import { PlayScreen } from '../PlayScreen';
+import { AUTO_ADVANCE_DELAY_MS, PlayScreen } from '../PlayScreen';
 import { initKetherRitual } from '@/engine/kether';
 import { seededRng } from '@/engine/rng';
 import { makePlayer, makeState } from '@/test/fixtures';
@@ -108,6 +108,10 @@ function buildPostClosureState(overrides: Partial<GameState>): GameState {
 }
 
 describe('PlayScreen — end screens after Confirm closure (#394)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('shows the Kether celebration after closure on a won game', () => {
     const won = buildPostClosureState({ illumination: 10, separation: 0 });
     render(<PlayScreen initialState={won} rng={seededRng(1)} />);
@@ -131,6 +135,25 @@ describe('PlayScreen — end screens after Confirm closure (#394)', () => {
 
     const screen = document.querySelector('[data-play-screen][data-status="lost"]');
     expect(screen?.textContent).toMatch(/Separation overflowed/);
+  });
+
+  // `phase: 'end'` arms the hot-seat auto-advance timer, which ends the
+  // turn and moves the phase on to 'move' with every player still at
+  // Kether. The end screen must survive that, so the gate cannot be the
+  // phase.
+  it.each([
+    ['won', { illumination: 10, separation: 0 }, '[data-kether-celebration]'],
+    ['lost', { illumination: 4, separation: 0 }, '[data-play-screen][data-status="lost"]'],
+  ] as const)('stays on the %s end screen after the turn auto-advances', (_, meters, selector) => {
+    vi.useFakeTimers();
+    render(<PlayScreen initialState={buildPostClosureState(meters)} rng={seededRng(1)} />);
+
+    act(() => {
+      vi.advanceTimersByTime(AUTO_ADVANCE_DELAY_MS * 3);
+    });
+
+    expect(document.querySelector(selector)).not.toBeNull();
+    expect(document.querySelector('[data-final-threshold-screen]')).toBeNull();
   });
 
   it('keeps the hold view for a player at Kether while the game is ongoing', () => {
