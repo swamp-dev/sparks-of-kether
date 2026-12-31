@@ -1,6 +1,7 @@
 import type { SefirahKey } from '@/data';
 import { applyEvent } from './counters';
 import { recycleDiscardIntoDeck } from './draws';
+import { isKetherHeld } from './kether';
 import type { Rng } from './rng';
 import { HAND_CAP } from './setup';
 import { isHoardingActive, isVanityActive } from './shells';
@@ -241,6 +242,14 @@ function applyChesedGrace(
       reason: { kind: 'payload-invalid', detail: 'cannot gift to self' },
     };
   }
+  // #376: a Kether-held hand is frozen (`design/final-threshold.md`
+  // § 2.1). A card given into it could never be played or passed on.
+  if (isKetherHeld(state, receiver.id)) {
+    return {
+      ok: false,
+      reason: { kind: 'payload-invalid', detail: `receiver ${toPlayerId} is held at Kether` },
+    };
+  }
   // #56: HAND_CAP — receiver at cap rejects with a distinct kind so
   // the orchestrator can re-prompt the giver to pick a different
   // target rather than treating it as an invalid payload.
@@ -325,7 +334,9 @@ function applyYesodIntuition(
 function applyKetherUnity(state: GameState, rng: Rng): Result<GameState, SparkRejection> {
   // Draw one card for each player from the top of the deck. Players
   // already at HAND_CAP are skipped — their slot doesn't burn a card,
-  // it just rolls forward to the next under-cap player (#56). If the
+  // it just rolls forward to the next under-cap player (#56). Players
+  // held at Kether are skipped the same way: their hand is frozen
+  // (#376, `design/final-threshold.md` § 2.1). If the
   // deck empties mid-distribution AND the discard pile has cards, the
   // discard pile is shuffled (via `recycleDiscardIntoDeck`) and
   // becomes the new deck. Shuffle is required: an order-preserving
@@ -338,7 +349,7 @@ function applyKetherUnity(state: GameState, rng: Rng): Result<GameState, SparkRe
   let deck: readonly number[] = state.deck;
   let discard: readonly number[] = state.discardPile;
   const nextPlayers = state.players.map((p) => {
-    if (p.hand.length >= HAND_CAP) return p;
+    if (p.hand.length >= HAND_CAP || isKetherHeld(state, p.id)) return p;
     const recycled = recycleDiscardIntoDeck(deck, discard, rng);
     deck = recycled.deck;
     discard = recycled.discard;

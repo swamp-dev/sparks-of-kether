@@ -889,6 +889,10 @@ function applyChesedGiftTransfers(
     const active = players.find((p) => p.id === activeId);
     const recipient = players.find((p) => p.id === gift.recipientId);
     if (!active || !recipient) continue;
+    // #376: staging already rejects a held recipient; a gift that
+    // reaches here anyway is dropped the same way, and the giver
+    // keeps the card.
+    if (isKetherHeld(state, recipient.id)) continue;
     const idx = active.hand.indexOf(gift.arcanum);
     if (idx < 0) continue;
     const activeHand = [...active.hand];
@@ -1242,6 +1246,10 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
               ok: false,
               reason: { kind: 'chesed-shell-blocks-gift' },
             };
+          }
+          // #376: a Kether-held hand is frozen and takes no gifts.
+          if (isKetherHeld(state, event.modifier.recipientId)) {
+            return { ok: false, reason: { kind: 'gift-invalid-recipient' } };
           }
           nextPending = {
             ...pending,
@@ -1883,7 +1891,8 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
         return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
       }
       const recipient = state.players.find((p) => p.id === event.recipientId && p.id !== player.id);
-      if (!recipient) {
+      // #376: a Kether-held hand is frozen and takes no gifts.
+      if (!recipient || isKetherHeld(state, recipient.id)) {
         return { ok: false, reason: { kind: 'gift-invalid-recipient' } };
       }
       if (recipient.hand.length >= HAND_CAP) {
@@ -1923,7 +1932,8 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
         return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
       }
       const recipient = state.players.find((p) => p.id === event.recipientId && p.id !== player.id);
-      if (!recipient) {
+      // #376: a Kether-held hand is frozen and takes no gifts.
+      if (!recipient || isKetherHeld(state, recipient.id)) {
         return { ok: false, reason: { kind: 'gift-invalid-recipient' } };
       }
       if (!recipient.hand.includes(event.discardArcanum)) {

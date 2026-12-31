@@ -5,10 +5,8 @@ import type { GameState } from '@/engine/types';
 import type { GameResult, SimulationKey } from './test-helpers/simulation-runner';
 import { BOT_POLICIES } from './test-helpers/simulation-bot';
 import {
-  KNOWN_STALLS,
   PLAYER_COUNTS,
   SimulationStallError,
-  isKnownStall,
   makePlayerSetups,
   playGame,
   runBatch,
@@ -44,7 +42,6 @@ describe('simulation — full games end', () => {
         `${playerCount} player(s), ${policy}: ${SEED_COUNT} seeded games reach an end state`,
         () => {
           for (const seed of seeds) {
-            if (isKnownStall({ playerCount, policy, seed })) continue;
             const result = playGame({ seed, playerCount, policy });
             expect(['won', 'lost']).toContain(result.status);
           }
@@ -164,25 +161,26 @@ describe('simulation — balance summary', () => {
 });
 
 /**
- * Seeds that deadlock on `main`: a player waiting at Kether holds, in
- * a frozen hand, every card the climber could leave on. Each is an
- * expected failure until its ticket lands. When the fix lands these go
- * red: delete the entry from `KNOWN_STALLS` then.
- *
- * Only a stall counts as the expected failure. Any other error is
- * swallowed, so the test "passes" and `it.fails` turns it red.
+ * Seeds that deadlocked before #376: a player waiting at Kether holds,
+ * in a frozen hand, every card the climber could leave on. The game
+ * now ends there as a `stranded` loss. These were all nine stalls in
+ * 6,000 two-player games (seeds 1–3000, both policies).
  */
-describe('simulation — known deadlocks (expected failures)', () => {
-  for (const { playerCount, policy, seed, ticket } of KNOWN_STALLS) {
-    it.fails(
-      `${playerCount} player(s), ${policy}, seed ${seed} ends (deadlocks today — #${ticket})`,
-      () => {
-        try {
-          playGame({ seed, playerCount, policy });
-        } catch (error) {
-          if (error instanceof SimulationStallError) throw error;
-        }
-      },
-    );
+const FORMER_DEADLOCKS: readonly SimulationKey[] = [
+  ...[218, 775, 1050, 1167, 1244, 1280, 2593].map((seed) => ({
+    playerCount: 2,
+    policy: 'greedy' as const,
+    seed,
+  })),
+  ...[1473, 1579].map((seed) => ({ playerCount: 2, policy: 'explorer' as const, seed })),
+];
+
+describe('simulation — former deadlock seeds end as a stranded loss (#376)', () => {
+  for (const { playerCount, policy, seed } of FORMER_DEADLOCKS) {
+    it(`${playerCount} player(s), ${policy}, seed ${seed}`, () => {
+      const result = playGame({ seed, playerCount, policy });
+      expect(result.status).toBe('lost');
+      expect(result.reason).toBe('stranded');
+    });
   }
 });

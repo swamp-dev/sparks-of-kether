@@ -106,6 +106,34 @@ derived predicate is preferred — no new field, the truth is the
 "skip held seats" step. UI implication: K3 renders a held-player view
 distinct from the active turn UI.
 
+#### Stranded behind a frozen hand
+
+A held hand stays frozen until the ritual begins, so its cards are out
+of play: they cannot be played, given, or discarded, and no card can
+enter it (a gift or a Kether Unity draw aimed at a held player is
+refused). Every other card cycles through the deck, the discard pile
+and the hands of the players still climbing.
+
+The game is lost as **`stranded`** when at least one player is
+Kether-held and some player still climbing cannot reach Kether using
+only the cards in play — the deck, the discard pile and the hands of
+the players who are not held. Each such card opens its path in both
+directions, however many times it is needed; the question is whether
+Kether is connected to where the climber stands, not whether a
+particular sequence of plays exists.
+
+- **Shell effects are ignored.** A Shell that blocks a path or a play
+  is temporary; a frozen hand does not thaw before the ritual.
+- **The loss can fire at the moment of arrival.** A player who steps
+  into Kether holding the last card a teammate needs ends the game
+  with that move.
+- **It cannot fire once the ritual begins.** At `phase === 'kether'`
+  nobody is held.
+
+`checkEndgame` reports it (`engine/endgame.ts`, via `canReachKether`),
+after `separation-overflow` and beside the older form of `stranded`
+(no card left anywhere).
+
 ### 2.2 Gather
 
 When the last player arrives:
@@ -597,9 +625,9 @@ empty, at which point the gap check decides). `stranded` is a
 pre-Kether loss only.
 
 > **Pre-Kether dependency note (`canReachKether`):** the existing
-> `engine/endgame.ts:canReachKether` predicate is used by the UI to
-> show ascent hints during normal play, and a future ticket may
-> consult it for AI / nudge logic. It is **not** consulted by the
+> `engine/endgame.ts:canReachKether` predicate decides the `stranded`
+> loss behind a frozen hand (§ 2.1) during normal play. It is **not**
+> consulted by the
 > Final Threshold ritual itself — once `phase === 'kether'`, the team
 > *is* at Kether and the predicate is trivially true for every
 > player. Callers branching on the ritual phase should skip
