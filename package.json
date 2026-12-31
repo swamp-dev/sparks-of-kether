@@ -15,6 +15,7 @@
     "test:integration": "vitest run --config vitest.integration.config.ts",
     "mutation": "stryker run",
     "e2e": "playwright test",
+    "e2e:ci": "bash scripts/e2e-container.sh",
     "e2e:screenshots": "playwright test screenshots.spec.ts",
     "screenshots": "PLAYWRIGHT_BROWSERS_INSTALLED=1 PLAYWRIGHT_RUN_REVIEW=1 playwright test screenshots.review.spec.ts",
     "format": "prettier --write .",

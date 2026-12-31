@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# scripts/e2e-container.sh — run the Playwright suite inside the same
+# container image the hosted `end-to-end (playwright)` job uses.
+#
+# Used by `pnpm e2e:ci` and by the e2e stage of `pnpm ci:local`.
+#
+# Why a container:
+#   - Visual-regression baselines only mean something when the render
+#     that produced them can be reproduced. The image pins Chromium,
+#     its system libraries and the fonts, so a local run and a hosted
+#     run compare against the same pixels.
+#   - The container has its own network namespace, so the suite starts
+#     its own dev server on its own `localhost:3000`. It cannot reuse a
+#     dev server that another worktree left running (#390).
+#
+# The image tag follows the installed `@playwright/test` version, the
+# same version the hosted job reads from `pnpm-lock.yaml`.
+#
+# Arguments pass through to `playwright test`:
+#   pnpm e2e:ci                                         # whole suite
+#   pnpm e2e:ci visual-regression --update-snapshots    # new baselines
+
+set -euo pipefail
+
+cd "$(dirname "$0")/.."
+
+if ! command -v docker > /dev/null 2>&1; then
+  echo "e2e-container: docker is not installed or not on PATH" >&2
+  exit 1
+fi
+
+version=$(node -p "require('@playwright/test/package.json').version")
+image="mcr.microsoft.com/playwright:v${version}-noble"
+
+tty_flags=()
+if [[ -t 0 && -t 1 ]]; then
+  tty_flags=(-it)
+fi
+
+# `--user` keeps the files the run writes into the mounted checkout
+# (`.next/`, `test-results/`, `playwright-report/`, new baselines)
+# owned by the caller. HOME must then point somewhere writable.
+# `--ipc=host` is Playwright's recommendation for Chromium in Docker:
+# the default 64 MB /dev/shm makes it crash on large pages.
+# `CI=1` selects the same Playwright settings the hosted job runs with
+# (one worker, one retry, no `test.only`).
+exec docker run --rm --init --ipc=host "${tty_flags[@]}" \
+  --user "$(id -u):$(id -g)" \
+  -e HOME=/tmp \
+  -e CI=1 \
+  -e PLAYWRIGHT_BROWSERS_INSTALLED=1 \
+  -e PLAYWRIGHT_IN_CONTAINER=1 \
+  -e NEXT_TELEMETRY_DISABLED=1 \
+  -v "$PWD":/work \
+  -w /work \
+  "$image" \
+  node_modules/.bin/playwright test "$@"
