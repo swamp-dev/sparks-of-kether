@@ -22,7 +22,7 @@ import { test, expect, type Page } from '@playwright/test';
  *
  * Platform note: Playwright auto-suffixes baseline filenames with
  * `{browserName}-{platform}` (e.g. `home-desktop-chromium-linux.png`).
- * CI runs `ubuntu-latest`, so only the `-linux.png` baselines are
+ * CI runs `ubuntu-24.04`, so only the `-linux.png` baselines are
  * checked. Contributors on macOS / Windows generate `-darwin.png` /
  * `-win32.png` files locally; those are gitignored at the snapshot
  * directory level and must NOT be committed (CI will never check
@@ -212,7 +212,7 @@ for (const viewport of VIEWPORTS) {
           // Allow a few percent of pixel variance — anti-aliasing
           // on font glyphs and SVG strokes is real and the diff
           // between local Linux and the GitHub Actions
-          // ubuntu-latest runner is consistently ~1–2% per page on
+          // ubuntu-24.04 runner is consistently ~1–2% per page on
           // text-heavy routes (codex / sefirah / about / tokens).
           // The previous 0.005 (0.5%) threshold was tight enough
           // to fail roughly every PR on hosted CI for reasons
@@ -220,7 +220,7 @@ for (const viewport of VIEWPORTS) {
           // and the `project_hosted_ci_billing_blocked` memory.
           //
           // 0.035 (3.5%) absorbs two stacked rendering deltas between
-          // local Linux and ubuntu-latest CI:
+          // local Linux and ubuntu-24.04 CI:
           //   1. Font-AA (freetype version divergence): ~2.1% max,
           //      observed consistently since #381.
           //   2. Decorative-element pixel noise added by the
