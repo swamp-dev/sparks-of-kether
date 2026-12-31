@@ -42,14 +42,16 @@ const seedOverride = Number.parseInt(process.env['PLAYTHROUGH_SEED'] ?? '', 10);
 const SEED = Number.isFinite(seedOverride) ? seedOverride : 375;
 
 /** A whole game: far past the default 30 s. Set per test, not in
- * `playwright.config.ts`, so every other spec keeps the tight default. */
-const GAME_TIMEOUT_MS = 240_000;
+ * `playwright.config.ts`, so every other spec keeps the tight default.
+ * Covers a cold-start setup (up to 120 s) plus the driver's 180 s play
+ * budget, so a stall is reported by the driver, not cut off by this. */
+const GAME_TIMEOUT_MS = 360_000;
 
 async function play(
   page: Page,
   testInfo: TestInfo,
   until: 'end-screen' | 'closure',
-): Promise<PlaythroughResult> {
+): Promise<{ result: PlaythroughResult; pageErrors: readonly string[] }> {
   // A render that throws leaves an error overlay, which the driver would
   // read as "the screen changed". No game step may throw.
   const pageErrors: string[] = [];
@@ -64,10 +66,16 @@ async function play(
       `${Math.round((Date.now() - started) / 1000)} s of play, ` +
       `${result.encounters.length} encounters, ${result.trialsRolled} trials, ` +
       `${result.retryRefusals.length} refused retries` +
-      result.retryRefusals.map((r) => ` (${r.player} at ${r.sefirah}, turn ${r.turn})`).join(''),
+      result.retryRefusals.map((r) => ` (${r.player} at ${r.sefirah}, turn ${r.turn})`).join('') +
+      `, ${result.refusedMoves.length} refused moves` +
+      result.refusedMoves
+        .map((m) => ` (${m.player} on path ${m.pathNumber} to ${m.to}, turn ${m.turn})`)
+        .join(''),
   });
   expect(pageErrors, 'uncaught errors in the page').toEqual([]);
-  return result;
+  // The same array keeps filling: each test checks it again once its own
+  // last wait is over.
+  return { result, pageErrors };
 }
 
 /** The facts of the climb, true of any finished game whatever the rolls. */
@@ -84,8 +92,15 @@ function expectACompleteClimb(result: PlaythroughResult): void {
   expect(result.encounters.length).toBeGreaterThan(0);
   expect(result.encounters.some((e) => e.result === 'pass')).toBe(true);
 
-  // The Final Threshold ran its trials and its closure was confirmed.
-  expect(result.trialsRolled).toBeGreaterThan(0);
+  // The only refused Retry the game is known for is Chesed's (#396). One
+  // anywhere else is a Retry that does nothing, which a won game would hide.
+  expect(result.retryRefusals.filter((r) => r.sefirah !== 'chesed')).toEqual([]);
+  // Every path the Tree offered could be walked.
+  expect(result.refusedMoves).toEqual([]);
+
+  // The Final Threshold ran one trial per player (`initKetherRitual`) and
+  // its closure was confirmed.
+  expect(result.trialsRolled).toBe(PLAYER_COUNT);
   // The read-out at Confirm closure: Illumination, with the staged Sparks,
   // had reached its target — the game was won on the rules. Seed 375 is
   // chosen for that; a seed that loses here needs replacing.
@@ -97,7 +112,7 @@ test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Final
   page,
 }, testInfo) => {
   test.setTimeout(GAME_TIMEOUT_MS);
-  const result = await play(page, testInfo, 'closure');
+  const { result, pageErrors } = await play(page, testInfo, 'closure');
 
   expect(result.outcome).toBe('closure-confirmed');
   expectACompleteClimb(result);
@@ -107,6 +122,7 @@ test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Final
   await expect(
     page.locator('[data-final-threshold-screen][data-sub-phase="hold"], [data-kether-celebration]'),
   ).toBeVisible();
+  expect(pageErrors, 'uncaught errors after Confirm closure').toEqual([]);
 });
 
 // #394: after Confirm closure the hold view hides the win and loss
@@ -115,7 +131,7 @@ test.fixme(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the
   page,
 }, testInfo) => {
   test.setTimeout(GAME_TIMEOUT_MS);
-  const result = await play(page, testInfo, 'end-screen');
+  const { result, pageErrors } = await play(page, testInfo, 'end-screen');
 
   expectACompleteClimb(result);
 
@@ -126,4 +142,5 @@ test.fixme(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the
 
   // The win is the rule, not a label: Illumination clears Separation by 5.
   expect(result.finalIllumination).toBeGreaterThanOrEqual(result.finalSeparation + 5);
+  expect(pageErrors, 'uncaught errors on the end screen').toEqual([]);
 });

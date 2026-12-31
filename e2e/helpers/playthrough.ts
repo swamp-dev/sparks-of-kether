@@ -325,6 +325,14 @@ export interface RetryRefusal {
   readonly sefirah: string;
 }
 
+/** A move the Tree offered and the game then refused: nothing on screen changed. */
+export interface RefusedMove {
+  readonly turn: number;
+  readonly player: string;
+  readonly pathNumber: number;
+  readonly to: SefirahKey;
+}
+
 export interface PlaythroughResult {
   /** `closure-confirmed` only when asked to stop there (`until: 'closure'`). */
   readonly outcome: 'won' | 'lost' | 'closure-confirmed';
@@ -333,6 +341,7 @@ export interface PlaythroughResult {
   readonly journeys: Readonly<Record<string, readonly SefirahKey[]>>;
   readonly encounters: readonly EncounterRecord[];
   readonly retryRefusals: readonly RetryRefusal[];
+  readonly refusedMoves: readonly RefusedMove[];
   readonly trialsRolled: number;
   /** The closure read-out at the moment Confirm closure was clicked. */
   readonly closure: { readonly projected: number; readonly target: number } | null;
@@ -412,6 +421,7 @@ export async function playthrough(
   const encounters: EncounterRecord[] = [];
   let retries = 0;
   const refusals: RetryRefusal[] = [];
+  const refusedMoves: RefusedMove[] = [];
   let trialsRolled = 0;
   let closure: PlaythroughResult['closure'] = null;
   let sawCelebration = false;
@@ -437,6 +447,7 @@ export async function playthrough(
           journeys,
           encounters,
           refusals,
+          refusedMoves,
           trialsRolled,
           closure,
           lastSteps: steps.slice(-25),
@@ -475,7 +486,11 @@ export async function playthrough(
   ): Promise<boolean> => {
     const before = JSON.stringify(view);
     steps.push(`turn ${turn}: ${what}`);
-    await click();
+    try {
+      await click();
+    } catch (error) {
+      await fail(await readView(page), `"${what}" could not be clicked (${firstLine(error)})`);
+    }
     return expect
       .poll(async () => JSON.stringify(await readView(page)), { timeout: 3_000 })
       .not.toBe(before)
@@ -518,6 +533,7 @@ export async function playthrough(
         journeys,
         encounters,
         retryRefusals: refusals,
+        refusedMoves,
         trialsRolled,
         closure,
         sawCelebration,
@@ -532,6 +548,7 @@ export async function playthrough(
         journeys,
         encounters,
         retryRefusals: refusals,
+        refusedMoves,
         trialsRolled,
         closure,
         sawCelebration,
@@ -541,7 +558,14 @@ export async function playthrough(
     }
 
     if (view.screen === 'turn-banner') {
-      await act(view, 'dismiss turn banner', () => page.getByTestId('turn-banner').click());
+      // The banner dismisses itself after a moment: if it goes before the
+      // click lands, that is the change `act` waits for, not a stall.
+      await act(view, 'dismiss turn banner', () =>
+        page
+          .getByTestId('turn-banner')
+          .click({ timeout: 2_000 })
+          .catch(() => undefined),
+      );
       continue;
     }
 
@@ -581,6 +605,7 @@ export async function playthrough(
               journeys,
               encounters,
               retryRefusals: refusals,
+              refusedMoves,
               trialsRolled,
               closure,
               sawCelebration,
@@ -806,11 +831,19 @@ export async function playthrough(
           // Tree: record the arrival here, where it is known.
           const journey = (journeys[player] ??= []);
           if (journey[journey.length - 1] !== move.to) journey.push(move.to);
-        } else if (JSON.stringify(await readView(page)) === before) {
-          // Refused (a Shell holds the path, say): try something else.
-          steps.push(`turn ${turn}: refused`);
-          blocked.add(move.pathNumber);
+          continue;
         }
+        const after = await readView(page);
+        if (JSON.stringify(after) !== before) {
+          // A card spent without a step, or a token on the wrong Sefirah:
+          // the game went on, but not where the Tree said it would.
+          await fail(after, `"${what}" changed the screen but the token is not at ${move.to}`);
+        }
+        // Refused: the Tree offered a path the game will not take. Try
+        // something else; the spec asserts on what was refused.
+        steps.push(`turn ${turn}: refused`);
+        refusedMoves.push({ turn, player, pathNumber: move.pathNumber, to: move.to });
+        blocked.add(move.pathNumber);
         continue;
       }
       if (view.canMeditate) {
