@@ -129,10 +129,15 @@ pnpm ci:local:fast      # verify + build only.
 
 Hosted CI is the merge gate — the four jobs in
 `.github/workflows/ci.yml` (verify, build, e2e, real-Supabase
-integration) run side by side on every PR to `main`, the last three
-only when the PR touches their paths, and that green check is the
-source of truth. `pnpm ci:local` runs the same four as stages, one
-after another, with the same path filter. It is not auto-run.
+integration) run side by side on every PR to `main`, and that green
+check is the source of truth. A path filter skips build and e2e for a
+docs-only PR (Markdown, `docs/`, `journal/`, `design/`, `reference/`,
+`.claude/`) and skips integration for a PR that touches only those and
+the UI (`app/`, `components/`, `assets/`, `public/`, `e2e/`); any other
+path runs every job. `pnpm ci:local` runs the same four as stages, one
+after another, with the same path filter
+(`tests/ci/path-filters.test.ts` holds the two in step). It is not
+auto-run.
 
 - **verify** is typecheck, lint, format check, the voice drift check
   (reported, not blocking) and the unit suite with coverage thresholds.
