@@ -10,13 +10,18 @@ import type { SefirahKey } from '@/data';
  * step, clicks, and looks again. Nothing here is a scripted click list —
  * `readView` turns the DOM into game facts (whose turn, where they stand,
  * what they hold, which encounter step is open) and `playthrough` picks
- * the next click from those facts. The selectors are `data-*` hooks and
- * the Tree's own data (`@/data`), so copy and layout can change freely.
+ * the next click from those facts. In the game itself the selectors are
+ * `data-*` hooks and the Tree's own data (`@/data`), so copy and layout
+ * can change freely. Two things do read copy: setup finds its buttons by
+ * name (Confirm, Roll 3d6, Next, Continue, Begin), and `positionOf`
+ * reads a token's "<name> at <Sefirah>" label — change those and this
+ * file changes with them.
  *
  * Policy, kept deliberately small (it mirrors the `greedy` bot of the
  * headless simulation, `lib/__tests__/test-helpers/simulation-bot.ts`):
- *   - Move: play a held card that brings the active player closer to
- *     Kether; otherwise Meditate once, then end the turn. A player with
+ *   - Move: play held cards that bring the active player closer to
+ *     Kether, as many as the turn allows; then Meditate once and, if
+ *     that draws no further step, end the turn. A player with
  *     no way forward for two turns takes a sideways step to change hands.
  *   - Encounter: stage the burn a Sefirah or a retry demands, give a card
  *     at Chesed, take every ally's assist, pay for one retry after a
@@ -53,12 +58,14 @@ const GIFT_RECIPIENT_BUTTON = 'button:not([data-action]):not([data-card-slot])';
 const MAX_RETRIES = 1;
 /** A game that needs more turns than this is a stall, not a slow game. */
 const MAX_TURNS = 150;
+/** Play time after which the game is a stall. Under the spec's own timeout, so the stall report gets written. */
+const PLAY_BUDGET_MS = 180_000;
 /** How long one click may take to change what is on screen. */
 const STEP_TIMEOUT_MS = 15_000;
 /** Turns without a move before a player takes a sideways step. */
 const STUCK_TURNS_BEFORE_SIDESTEP = 2;
 
-export type Screen =
+type Screen =
   | 'turn-banner'
   | 'celebration'
   | 'summary'
@@ -111,7 +118,7 @@ interface ThresholdView {
 }
 
 /** Everything the driver knows, read from the DOM in one pass. */
-export interface View {
+interface View {
   readonly screen: Screen;
   readonly phase: string;
   readonly activePlayer: string;
@@ -129,10 +136,12 @@ export interface View {
   readonly threshold: ThresholdView | null;
   readonly celebrationStage: string;
   readonly summaryStatus: string;
+  readonly summaryIllumination: string;
+  readonly summarySeparation: string;
 }
 
-export async function readView(page: Page): Promise<View> {
-  return page.evaluate((): View => {
+async function readView(page: Page): Promise<View> {
+  return page.evaluate((giftRecipientSelector): View => {
     const one = (sel: string, root: ParentNode = document): Element | null =>
       root.querySelector(sel);
     const all = (sel: string, root: ParentNode = document): Element[] =>
@@ -142,9 +151,6 @@ export async function readView(page: Page): Promise<View> {
       el !== null && !(el as HTMLButtonElement).disabled;
     const arcana = (els: Element[]): number[] => els.map((el) => Number(attr(el, 'data-arcanum')));
 
-    // The recipient buttons carry no hook of their own: they are the gift
-    // fieldset's buttons that are neither an action nor a card.
-    const GIFT_RECIPIENT = 'button:not([data-action]):not([data-card-slot])';
     const play = one('main[data-play-screen]');
     const encounterEl = one('[data-encounter-screen]');
     const thresholdEl = one('[data-final-threshold-screen]');
@@ -183,7 +189,7 @@ export async function readView(page: Page): Promise<View> {
         pickerSelected: one('[data-action="confirm-burn-discard"]', encounterEl) !== null,
         canStartGift: one('[data-action="add-gift"]', encounterEl) !== null,
         giftCards: gift ? arcana(all('[data-card-slot][data-arcanum]', gift)) : [],
-        giftRecipients: gift ? all(GIFT_RECIPIENT, gift).length : 0,
+        giftRecipients: gift ? all(giftRecipientSelector, gift).length : 0,
         giftsStaged: one('[data-dc-preview]', encounterEl) !== null ? 1 : 0,
         uncheckedAllies: all('[data-ally]', encounterEl)
           .filter((el) => !(one('input', el) as HTMLInputElement | null)?.checked)
@@ -242,12 +248,14 @@ export async function readView(page: Page): Promise<View> {
       threshold,
       celebrationStage: attr(celebration, 'data-stage'),
       summaryStatus: attr(summary, 'data-status'),
+      summaryIllumination: one('[data-final-illumination]')?.textContent ?? '',
+      summarySeparation: one('[data-final-separation]')?.textContent ?? '',
     };
-  });
+  }, GIFT_RECIPIENT_BUTTON);
 }
 
 /** The Sefirah a player's token stands on, from the Tree's label. */
-export function positionOf(view: View, playerId: string): SefirahKey | undefined {
+function positionOf(view: View, playerId: string): SefirahKey | undefined {
   const label = view.tokens.find((t) => t.id === playerId)?.label ?? '';
   const at = label.lastIndexOf(' at ');
   if (at < 0) return undefined;
@@ -267,7 +275,7 @@ interface MoveOption {
 }
 
 /** Moves the active player holds the card for, best first. */
-export function moveOptions(
+function moveOptions(
   view: View,
   position: SefirahKey,
   blocked: ReadonlySet<number>,
@@ -286,7 +294,7 @@ export function moveOptions(
 }
 
 /** The card the player can best spare: one that opens no step toward Kether. */
-export function spareCard(cards: readonly number[], position: SefirahKey | undefined): number {
+function spareCard(cards: readonly number[], position: SefirahKey | undefined): number {
   const here = position === undefined ? Infinity : (STEPS_TO_KETHER.get(position) ?? Infinity);
   const useful = new Set(
     paths
@@ -310,6 +318,13 @@ export interface EncounterRecord {
   readonly retries: number;
 }
 
+/** A Retry button that did nothing when clicked. */
+export interface RetryRefusal {
+  readonly turn: number;
+  readonly player: string;
+  readonly sefirah: string;
+}
+
 export interface PlaythroughResult {
   /** `closure-confirmed` only when asked to stop there (`until: 'closure'`). */
   readonly outcome: 'won' | 'lost' | 'closure-confirmed';
@@ -317,6 +332,7 @@ export interface PlaythroughResult {
   /** Sefirot each player stood on, in order, starting at Malkuth. */
   readonly journeys: Readonly<Record<string, readonly SefirahKey[]>>;
   readonly encounters: readonly EncounterRecord[];
+  readonly retryRefusals: readonly RetryRefusal[];
   readonly trialsRolled: number;
   /** The closure read-out at the moment Confirm closure was clicked. */
   readonly closure: { readonly projected: number; readonly target: number } | null;
@@ -372,6 +388,10 @@ export async function setUpHotSeatGame(
 
 class Stall extends Error {}
 
+function firstLine(error: unknown): string {
+  return error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error);
+}
+
 /**
  * Play from the first turn to an end screen. Throws — with the turn,
  * the phase and a screenshot attached to the report — when a click
@@ -391,12 +411,14 @@ export async function playthrough(
   const journeys: Record<string, SefirahKey[]> = {};
   const encounters: EncounterRecord[] = [];
   let retries = 0;
+  const refusals: RetryRefusal[] = [];
   let trialsRolled = 0;
   let closure: PlaythroughResult['closure'] = null;
   let sawCelebration = false;
   let lastMeters = { illumination: 0, separation: 0 };
   /** Every click, newest last: the story a stall report tells. */
   const steps: string[] = [];
+  const started = Date.now();
 
   const fail = async (view: View, why: string): Promise<never> => {
     const where =
@@ -410,7 +432,15 @@ export async function playthrough(
     await testInfo.attach('stall', { path: screenshot, contentType: 'image/png' });
     await testInfo.attach('stall-facts', {
       body: JSON.stringify(
-        { view, journeys, encounters, trialsRolled, closure, lastSteps: steps.slice(-25) },
+        {
+          view,
+          journeys,
+          encounters,
+          refusals,
+          trialsRolled,
+          closure,
+          lastSteps: steps.slice(-25),
+        },
         null,
         2,
       ),
@@ -433,9 +463,26 @@ export async function playthrough(
         .not.toBe(before);
     } catch (error) {
       if (error instanceof Stall) throw error;
-      const reason = error instanceof Error ? (error.message.split('\n')[0] ?? '') : String(error);
-      await fail(await readView(page), `"${what}" changed nothing (${reason})`);
+      await fail(await readView(page), `"${what}" changed nothing (${firstLine(error)})`);
     }
+  };
+
+  /** Like `act`, for a click that may be refused: false when nothing changed. */
+  const tryAct = async (
+    view: View,
+    what: string,
+    click: () => Promise<unknown>,
+  ): Promise<boolean> => {
+    const before = JSON.stringify(view);
+    steps.push(`turn ${turn}: ${what}`);
+    await click();
+    return expect
+      .poll(async () => JSON.stringify(await readView(page)), { timeout: 3_000 })
+      .not.toBe(before)
+      .then(
+        () => true,
+        () => false,
+      );
   };
 
   const recordPositions = (view: View): void => {
@@ -460,20 +507,22 @@ export async function playthrough(
     const view = await readView(page);
     recordPositions(view);
     recordMeters(view);
+    if (Date.now() - started > PLAY_BUDGET_MS) {
+      await fail(view, `no end screen after ${PLAY_BUDGET_MS / 1000} s of play`);
+    }
 
     if (view.screen === 'summary') {
-      const number = async (testId: string): Promise<number> =>
-        Number.parseInt((await page.getByTestId(testId).textContent()) ?? '', 10);
       return {
         outcome: view.summaryStatus === 'won' ? 'won' : 'lost',
         turns: turn,
         journeys,
         encounters,
+        retryRefusals: refusals,
         trialsRolled,
         closure,
         sawCelebration,
-        finalIllumination: await number('final-illumination'),
-        finalSeparation: await number('final-separation'),
+        finalIllumination: Number.parseInt(view.summaryIllumination, 10),
+        finalSeparation: Number.parseInt(view.summarySeparation, 10),
       };
     }
     if (view.screen === 'lost') {
@@ -482,6 +531,7 @@ export async function playthrough(
         turns: turn,
         journeys,
         encounters,
+        retryRefusals: refusals,
         trialsRolled,
         closure,
         sawCelebration,
@@ -530,6 +580,7 @@ export async function playthrough(
               turns: turn,
               journeys,
               encounters,
+              retryRefusals: refusals,
               trialsRolled,
               closure,
               sawCelebration,
@@ -567,7 +618,16 @@ export async function playthrough(
           );
         } else if (encounter.result === 'fail' && encounter.canRetry && retries < MAX_RETRIES) {
           retries += 1;
-          await act(view, 'retry', () => dialog.locator('[data-fail-choice="retry"]').click());
+          const retried = await tryAct(view, 'retry', () =>
+            dialog.locator('[data-fail-choice="retry"]').click(),
+          );
+          if (!retried) {
+            // The dialog offers a retry the game refuses. Note it and take
+            // the other button; the spec reports what was noted.
+            refusals.push({ turn, player: view.activePlayer, sefirah: encounter.sefirah });
+            steps.push(`turn ${turn}: retry refused`);
+            retries = MAX_RETRIES;
+          }
         } else if (encounter.result === 'fail') {
           encounters.push({
             turn,
@@ -600,7 +660,10 @@ export async function playthrough(
         } else {
           const card = spareCard(encounter.pickerCards, position);
           await act(view, `pick card ${card} to release`, () =>
-            dialog.locator(`[data-burn-discard-picker] [data-arcanum="${card}"]`).first().click(),
+            dialog
+              .locator(`[data-burn-discard-picker] [data-arcanum="${card}"]`)
+              .first()
+              .press('Enter'),
           );
         }
         continue;
@@ -634,7 +697,7 @@ export async function playthrough(
       if (encounter.giftsStaged === 0 && encounter.giftCards.length > 0) {
         const card = spareCard(encounter.giftCards, position);
         await act(view, `pick card ${card} to give`, () =>
-          gift.locator(`[data-arcanum="${card}"]`).first().click(),
+          gift.locator(`[data-arcanum="${card}"]`).first().press('Enter'),
         );
         continue;
       }
@@ -664,6 +727,9 @@ export async function playthrough(
 
     // ── The play surface ────────────────────────────────────────────
     const player = view.activePlayer;
+    // A new turn: another player, or the same one again after their turn
+    // ended (the other is held at Kether). A move alone does not end a
+    // turn: the player stays in `move` and may move again (#298).
     if (view.phase === 'move' && (player !== turnOwner || turnOver)) {
       if (turnOwner !== '') {
         turn += 1;
@@ -693,25 +759,32 @@ export async function playthrough(
     if (view.discardPending) {
       const card = spareCard(view.hand, position);
       await act(view, `discard card ${card}`, () =>
-        page.locator(`[data-discard-icon="${card}"]`).first().click(),
+        page.locator(`[data-discard-icon="${card}"]`).first().press('Enter'),
       );
       continue;
     }
 
     if (view.phase === 'move') {
-      const options = moveOptions(view, position, blocked);
+      const candidates = moveOptions(view, position, blocked);
       const sidestep = (stuckTurns.get(player) ?? 0) >= STUCK_TURNS_BEFORE_SIDESTEP;
-      const move = options.find((o) => o.gain > 0) ?? (sidestep ? options[0] : undefined);
-      if (move !== undefined && !movedThisTurn) {
+      const move = candidates.find((o) => o.gain > 0) ?? (sidestep ? candidates[0] : undefined);
+      if (move !== undefined) {
         const board = page.locator('main[data-play-screen]');
         const card = board.locator(`[data-hand] [data-arcanum="${move.arcanum}"]`).first();
-        // Cards and paths are played by keyboard. Both are real buttons;
-        // a mouse click would have to aim at whatever strip of the card
-        // the fan leaves uncovered, which is layout, not game.
-        await card.press('Enter');
-        await expect(card).toHaveAttribute('data-selected', 'true');
+        const what = `${player} plays card ${move.arcanum} along path ${move.pathNumber} to ${move.to}`;
+        steps.push(`turn ${turn}: ${what}`);
         const before = JSON.stringify(view);
-        await board.locator(`[data-path="${move.pathNumber}"]`).press('Enter');
+        // Every card in a fan is played by keyboard, here and in the
+        // encounter's pickers. Cards and paths are real buttons; a mouse
+        // click would have to aim at whatever strip of the card its
+        // neighbour leaves uncovered, which is layout, not game.
+        try {
+          await card.press('Enter');
+          await expect(card).toHaveAttribute('data-selected', 'true');
+          await board.locator(`[data-path="${move.pathNumber}"]`).press('Enter');
+        } catch (error) {
+          await fail(await readView(page), `"${what}" could not be played (${firstLine(error)})`);
+        }
         const moved = await expect
           .poll(
             async () => {
@@ -729,13 +802,13 @@ export async function playthrough(
           );
         if (moved) {
           movedThisTurn = true;
-          steps.push(`turn ${turn}: ${player} plays card ${move.arcanum} to ${move.to}`);
           // The last step into Kether opens the ritual, which hides the
           // Tree: record the arrival here, where it is known.
           const journey = (journeys[player] ??= []);
           if (journey[journey.length - 1] !== move.to) journey.push(move.to);
         } else if (JSON.stringify(await readView(page)) === before) {
           // Refused (a Shell holds the path, say): try something else.
+          steps.push(`turn ${turn}: refused`);
           blocked.add(move.pathNumber);
         }
         continue;

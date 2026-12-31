@@ -21,8 +21,12 @@ import type { PlaythroughResult } from './helpers/playthrough';
  * pre-ritual hold view instead of the end screen, so the celebration and
  * the journey summary cannot be reached. The first test proves everything
  * up to that click. The second is the ticket's real goal and is `fixme`
- * until #394 is fixed — then delete the `fixme` and fold the first test
- * into it.
+ * until #394 is fixed — then delete the `fixme`, and the first test with
+ * it: the second covers everything the first does.
+ *
+ * Bugs the game passes on the way are not asserted, only reported: the
+ * `playthrough` annotation in the report counts the Retry buttons that
+ * did nothing (#396 — seed 375 meets one at Chesed).
  *
  * `PLAYTHROUGH_SEED=<n>` overrides the seed, to reproduce a bug or to
  * replace a seed that a rules change has broken.
@@ -46,6 +50,10 @@ async function play(
   testInfo: TestInfo,
   until: 'end-screen' | 'closure',
 ): Promise<PlaythroughResult> {
+  // A render that throws leaves an error overlay, which the driver would
+  // read as "the screen changed". No game step may throw.
+  const pageErrors: string[] = [];
+  page.on('pageerror', (error) => pageErrors.push(error.message));
   await setUpHotSeatGame(page, { seed: SEED, playerCount: PLAYER_COUNT });
   const started = Date.now();
   const result = await playthrough(page, testInfo, { until });
@@ -54,8 +62,11 @@ async function play(
     description:
       `seed ${SEED}: ${result.outcome} on turn ${result.turns}, ` +
       `${Math.round((Date.now() - started) / 1000)} s of play, ` +
-      `${result.encounters.length} encounters, ${result.trialsRolled} trials`,
+      `${result.encounters.length} encounters, ${result.trialsRolled} trials, ` +
+      `${result.retryRefusals.length} refused retries` +
+      result.retryRefusals.map((r) => ` (${r.player} at ${r.sefirah}, turn ${r.turn})`).join(''),
   });
+  expect(pageErrors, 'uncaught errors in the page').toEqual([]);
   return result;
 }
 
@@ -75,7 +86,11 @@ function expectACompleteClimb(result: PlaythroughResult): void {
 
   // The Final Threshold ran its trials and its closure was confirmed.
   expect(result.trialsRolled).toBeGreaterThan(0);
-  expect(result.closure).not.toBeNull();
+  // The read-out at Confirm closure: Illumination, with the staged Sparks,
+  // had reached its target — the game was won on the rules. Seed 375 is
+  // chosen for that; a seed that loses here needs replacing.
+  expect(Number.isFinite(result.closure?.target)).toBe(true);
+  expect(result.closure?.projected).toBeGreaterThanOrEqual(result.closure?.target ?? Infinity);
 }
 
 test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Final Threshold's closure`, async ({
@@ -86,10 +101,12 @@ test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Final
 
   expect(result.outcome).toBe('closure-confirmed');
   expectACompleteClimb(result);
-  // Confirm closure ends the ritual: its screen is gone.
-  await expect(page.locator('[data-final-threshold-screen][data-sub-phase="close"]')).toHaveCount(
-    0,
-  );
+  // Confirm closure ends the ritual: the closure panel gives way to a
+  // screen of the game. Today that is the hold view (#394); once fixed,
+  // the celebration.
+  await expect(
+    page.locator('[data-final-threshold-screen][data-sub-phase="hold"], [data-kether-celebration]'),
+  ).toBeVisible();
 });
 
 // #394: after Confirm closure the hold view hides the win and loss
