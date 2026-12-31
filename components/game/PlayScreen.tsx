@@ -460,7 +460,15 @@ export function PlayScreen({
   // hand frozen — and they see a "waiting for the team" surface
   // instead of the normal turn UI. The active player (still climbing)
   // sees their normal play surface; only held seats route here.
-  if (activePlayer !== undefined && isKetherHeld(turn.state, activePlayer.id)) {
+  //
+  // Only while the game is ongoing (#394): after Confirm closure the
+  // phase is 'end' and every player is still at Kether, so `isKetherHeld`
+  // stays true. A finished game goes to its win or loss screen below.
+  if (
+    activePlayer !== undefined &&
+    endgame.status === 'ongoing' &&
+    isKetherHeld(turn.state, activePlayer.id)
+  ) {
     return (
       <FinalThresholdScreen
         state={turn.state}
