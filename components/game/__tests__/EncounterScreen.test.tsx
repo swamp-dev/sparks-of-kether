@@ -2421,6 +2421,51 @@ describe('EncounterScreen — retry must stage a new burn (#345)', () => {
     }
   });
 
+  it('labels the retry "Burn another card to retry" once a burn has been paid', () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = renderEncounter({
+        mode: 'hot-seat',
+        initialState: makeHodChallengeState([9, 4]),
+        context: hodContext,
+        seed: 7,
+      });
+      act(() => {
+        fireEvent.click(
+          document.querySelector(
+            '[data-stepper="cardBurns"] button:last-of-type',
+          ) as HTMLButtonElement,
+        );
+      });
+      rerender();
+      // Two cards, one burn → the release picker asks which card pays.
+      act(() => {
+        fireEvent.click(screen.getByRole('button', { name: /^Roll$/ }));
+      });
+      rerender();
+      act(() => {
+        fireEvent.click(
+          document.querySelector(
+            '[data-burn-discard-picker] [data-arcanum="9"]',
+          ) as HTMLButtonElement,
+        );
+      });
+      rerender();
+      act(() => {
+        fireEvent.click(screen.getByRole('button', { name: /Release this card/ }));
+      });
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+      rerender();
+      expect(document.querySelector('[data-result="fail"]')).not.toBeNull();
+      const retryBtn = document.querySelector('[data-fail-choice="retry"]');
+      expect(retryBtn?.textContent).toBe('Burn another card to retry');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('disables Roll after a retry until a new burn is staged', () => {
     vi.useFakeTimers();
     try {
