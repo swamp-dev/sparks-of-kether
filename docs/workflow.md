@@ -34,8 +34,12 @@ restated here so this doc is self-contained.
 1. **Code review** — invoke the `code-reviewer` subagent on the diff.
 2. **Address findings** — fix every critical and significant item; defer
    minor items to the PR body.
-3. **Run all CI jobs locally** — `pnpm ci:local` mirrors the four
-   hosted-CI jobs (verify, build, e2e, integration). All must pass.
+3. **Run all CI jobs locally** — `pnpm ci:local` runs the four
+   hosted-CI jobs (verify, build, e2e, integration) as stages, with the
+   same commands and the same path filter. All must pass. The e2e stage
+   runs in the Playwright container image the hosted job uses, so it
+   needs Docker and gives the same visual-regression result as hosted
+   CI. `CLAUDE.md` § Test commands lists what each stage checks.
 4. **Apply fixes** for anything that fails. If a fix touches behaviour
    outside the original review's scope, restart the checklist.
 5. **Re-review on low confidence** — if step 4 was non-trivial, run
