@@ -47,5 +47,8 @@ absorbed the difference between two machines.
   network renders fallback fonts; never commit baselines from one.
 - Review round 1 (code-reviewer): fix. The e2e filter lacked `data/**`;
   the 0.1% ratio was too loose on tall pages. Both fixed in `56d4bec`.
+- Review round 2: fix. The e2e filter also lacked `assets/**` and
+  `test/**`, and the build filter `assets/**`: all three are imported by
+  rendered pages. Added; `ci.yml` now says how to list the import roots.
 
-**Commit(s):** `a912165..56d4bec`
+**Commit(s):** `a912165..HEAD` of this push (walker fix `bea7917`, filter fix after it)

@@ -5,8 +5,9 @@ import { test, expect, type Page } from '@playwright/test';
 /**
  * Visual regression — pixel-diff every public route at three viewport
  * sizes against committed baselines. A future "tighten this padding by
- * 4 px" or "swap a gold for a different gold" that breaks the wave-3
- * polish established by Epic #118 fails this test.
+ * 4 px" that breaks the wave-3 polish established by Epic #118 fails
+ * this test. A swap between two close colours may not: see the limit
+ * noted at `maxDiffPixels` below.
  *
  * Routes mirror `screenshots.review.spec.ts`. Viewports mirror that
  * file's desktop / tablet / mobile triple. Baselines live under
