@@ -118,6 +118,7 @@ pnpm e2e                # playwright test (mirrors CI e2e)
 pnpm e2e:screenshots    # capture-only screenshots spec
 pnpm screenshots        # multi-viewport review captures (PLAYWRIGHT_RUN_REVIEW=1)
 pnpm mutation           # stryker mutation testing pilot
+pnpm sim                # headless balance sweep, JSON summary (SIM_SEEDS=N, --out <file>)
 pnpm format             # prettier --write
 pnpm format:check       # prettier --check (no fixing)
 
