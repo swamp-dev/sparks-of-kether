@@ -252,7 +252,8 @@ function choosePrep(state: GameState, player: PlayerState, policy: BotPolicy): B
   }
 
   // 2. Chesed: give one card away, or the failure counts as hoarding.
-  const ally = state.players.find((p) => p.id !== player.id);
+  //    A player held at Kether cannot receive: their hand is frozen.
+  const ally = state.players.find((p) => p.id !== player.id && p.position !== 'kether');
   if (
     sefirah === 'chesed' &&
     ally !== undefined &&

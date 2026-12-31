@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { initializeGame } from '@/engine/setup';
 import { seededRng } from '@/engine/rng';
 import type { GameState } from '@/engine/types';
+import type { GameResult, SimulationKey } from './test-helpers/simulation-runner';
 import { BOT_POLICIES } from './test-helpers/simulation-bot';
 import {
   KNOWN_STALLS,
@@ -92,21 +93,63 @@ describe('simulation — stall detection', () => {
 });
 
 describe('simulation — balance summary', () => {
-  it('reports win rate, turns, Separation and Shell awakenings per player count', () => {
-    const batch = runBatch({ playerCounts: [2], policies: ['explorer'], seeds: [1, 2, 3] });
+  const game = (
+    key: SimulationKey,
+    outcome: Pick<GameResult, 'status' | 'reason' | 'turns' | 'separation' | 'shellAwakenings'>,
+  ): GameResult => ({ ...key, illumination: 10, ...outcome });
+
+  it('folds games into one cell per player count and policy', () => {
+    const p2 = { playerCount: 2, policy: 'explorer' } as const;
+    const p3 = { playerCount: 3, policy: 'greedy' } as const;
+    const summary = summarize({
+      seedCount: 4,
+      maxTurns: 600,
+      results: [
+        game({ ...p2, seed: 1 }, { status: 'won', turns: 40, separation: 2, shellAwakenings: 0 }),
+        game({ ...p2, seed: 2 }, { status: 'won', turns: 60, separation: 4, shellAwakenings: 2 }),
+        game(
+          { ...p2, seed: 3 },
+          {
+            status: 'lost',
+            reason: 'separation-overflow',
+            turns: 20,
+            separation: 15,
+            shellAwakenings: 4,
+          },
+        ),
+        game({ ...p3, seed: 1 }, { status: 'won', turns: 30, separation: 0, shellAwakenings: 0 }),
+      ],
+      stalls: [{ ...p2, seed: 4 }],
+    });
+
+    expect(summary.cells.map((c) => [c.playerCount, c.policy])).toEqual([
+      [2, 'explorer'],
+      [3, 'greedy'],
+    ]);
+    expect(summary.cells[0]).toEqual({
+      playerCount: 2,
+      policy: 'explorer',
+      games: 3,
+      wins: 2,
+      lossCount: 1,
+      losses: { 'separation-overflow': 1 },
+      winRate: 0.667,
+      turns: { mean: 40, min: 20, max: 60 },
+      illumination: { mean: 10, min: 10, max: 10 },
+      separation: { mean: 7, min: 2, max: 15, distribution: { '2': 1, '4': 1, '15': 1 } },
+      shellAwakenings: { mean: 2, min: 0, max: 4 },
+      stalledSeeds: [4],
+    });
+  });
+
+  it('summarizes real games as plain JSON, a cell per player count', () => {
+    const batch = runBatch({ playerCounts: PLAYER_COUNTS, policies: ['explorer'], seeds: [1, 2] });
     const summary = summarize(batch);
-    const cell = summary.cells[0];
-    expect(summary.cells).toHaveLength(1);
-    expect(cell).toMatchObject({ playerCount: 2, policy: 'explorer' });
-    if (cell === undefined) return;
-    expect(cell.games + cell.stalledSeeds.length).toBe(3);
-    expect(cell.wins + cell.lossCount).toBe(cell.games);
-    expect(cell.winRate).toBeGreaterThanOrEqual(0);
-    expect(cell.winRate).toBeLessThanOrEqual(1);
-    expect(cell.turns.mean).toBeGreaterThan(0);
-    expect(cell.separation.mean).toBeGreaterThanOrEqual(0);
-    expect(cell.shellAwakenings.mean).toBeGreaterThanOrEqual(0);
-    // The summary is plain JSON, so the balance work (#18) can read it.
+    expect(summary.cells.map((c) => c.playerCount)).toEqual([...PLAYER_COUNTS]);
+    for (const cell of summary.cells) {
+      expect(cell.games + cell.stalledSeeds.length).toBe(2);
+    }
+    // Plain JSON, so the balance work (#18) can read it.
     expect(JSON.parse(JSON.stringify(summary))).toEqual(summary);
   });
 });
@@ -116,13 +159,20 @@ describe('simulation — balance summary', () => {
  * a frozen hand, every card the climber could leave on. Each is an
  * expected failure until its ticket lands. When the fix lands these go
  * red: delete the entry from `KNOWN_STALLS` then.
+ *
+ * Only a stall counts as the expected failure. Any other error is
+ * swallowed, so the test "passes" and `it.fails` turns it red.
  */
 describe('simulation — known deadlocks (expected failures)', () => {
   for (const { playerCount, policy, seed, ticket } of KNOWN_STALLS) {
     it.fails(
       `${playerCount} player(s), ${policy}, seed ${seed} ends (deadlocks today — #${ticket})`,
       () => {
-        playGame({ seed, playerCount, policy });
+        try {
+          playGame({ seed, playerCount, policy });
+        } catch (error) {
+          if (error instanceof SimulationStallError) throw error;
+        }
       },
     );
   }
