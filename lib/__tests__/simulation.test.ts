@@ -31,17 +31,26 @@ import {
 
 const SEED_COUNT = seedCountFromEnv(process.env, 5);
 const seeds = Array.from({ length: SEED_COUNT }, (_, i) => i + 1);
+/**
+ * One test plays every seed of its cell, so its timeout grows with the
+ * seed count (a 4-player explorer game takes about 15 ms).
+ */
+const CELL_TIMEOUT_MS = Math.max(15_000, SEED_COUNT * 100);
 
 describe('simulation — full games end', () => {
   for (const playerCount of PLAYER_COUNTS) {
     for (const policy of BOT_POLICIES) {
-      it(`${playerCount} player(s), ${policy}: ${SEED_COUNT} seeded games reach an end state`, () => {
-        for (const seed of seeds) {
-          if (isKnownStall({ playerCount, policy, seed })) continue;
-          const result = playGame({ seed, playerCount, policy });
-          expect(['won', 'lost']).toContain(result.status);
-        }
-      });
+      it(
+        `${playerCount} player(s), ${policy}: ${SEED_COUNT} seeded games reach an end state`,
+        () => {
+          for (const seed of seeds) {
+            if (isKnownStall({ playerCount, policy, seed })) continue;
+            const result = playGame({ seed, playerCount, policy });
+            expect(['won', 'lost']).toContain(result.status);
+          }
+        },
+        CELL_TIMEOUT_MS,
+      );
     }
   }
 

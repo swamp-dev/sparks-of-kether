@@ -49,7 +49,7 @@ export interface SimulationKey {
  * every card the climber could leave on, the game spins forever. Found
  * by `pnpm sim` (`stalledSeeds`): 9 of 6,000 two-player games (seeds
  * 1–3000, both policies), none in 2,000 seeds at 1, 3 or 4 players.
- * All nine are listed, so `SIM_SEEDS` up to 3000 stays green.
+ * All nine are listed: seeds 1–3000 hold no unlisted stall.
  */
 export const KNOWN_STALLS: readonly (SimulationKey & { readonly ticket: number })[] = [
   ...[218, 775, 1050, 1167, 1244, 1280, 2593].map((seed) => ({
