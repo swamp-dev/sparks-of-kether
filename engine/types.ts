@@ -666,6 +666,16 @@ export interface EncounterEnvelope {
    */
   readonly retryCount: number;
   /**
+   * #345 — how many leading entries of `pendingModifiers.cardBurns`
+   * earlier confirms in this encounter already consumed. Written by
+   * the reducer at each failed `prep-confirm`; absent before the first
+   * confirm. Needed because multi-deck hands can hold two copies of
+   * one arcanum, so "still in hand" cannot tell a paid burn from its
+   * unpaid twin. Sparks need no counterpart: a (sefirah, holder) slot
+   * is unique, so a burned Spark can never look held.
+   */
+  readonly paidCardBurns?: number;
+  /**
    * Yesod Dream-Peek (§ 3.6). The dream pillar derived from `seed`
    * + `retryCount` at envelope init / retry. Optional because only
    * Yesod sets it; the downstream Yesod ticket fills this in.

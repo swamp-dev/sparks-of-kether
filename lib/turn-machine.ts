@@ -388,6 +388,30 @@ export type TurnReducerError =
     }
   | {
       /**
+       * #345 — design § Stat checks → On failure: "Burn a card for +3
+       * and re-roll." A retry *is* a burn-and-re-roll, so once
+       * `encounter.retryCount > 0` a `prep-confirm` must stage at least
+       * one burn the engine can still consume (a card in hand or a
+       * Spark still held). Burns the failed attempt already consumed
+       * persist on `pendingModifiers` for the cumulative modifier but
+       * do not satisfy this gate — otherwise react-retry → prep-confirm
+       * is a free re-roll until the d20 passes. The UI disables Roll
+       * until a new burn is staged; this closes the wire-level bypass.
+       */
+      readonly kind: 'retry-requires-new-burn';
+    }
+  | {
+      /**
+       * #345 — `react-retry` when the player holds no cards and no
+       * Sparks. Nothing could satisfy `retry-requires-new-burn`, and
+       * `accept-setback` is react-only (#389), so the retry would strand
+       * the player in prep. The UI hides the Retry button in this case;
+       * the reducer rejects so only Accept setback remains.
+       */
+      readonly kind: 'retry-nothing-to-burn';
+    }
+  | {
+      /**
        * #503: a `meditate` event fired while `state.meditatedThisTurn`
        * is already true. Meditate is capped at one per turn; the UI
        * disables the Meditate button when the flag is set, so a
@@ -598,6 +622,16 @@ function withRetryBumpedEnvelope(
 }
 
 /**
+ * How many leading `pendingModifiers.cardBurns` entries earlier
+ * confirms in this encounter consumed (#345). Clamped to the staged
+ * list so a stale envelope can never mark more burns paid than exist.
+ */
+function paidCardBurnCount(state: GameState): number {
+  const paid = state.encounter?.paidCardBurns ?? 0;
+  return Math.max(0, Math.min(paid, state.pendingModifiers.cardBurns.length));
+}
+
+/**
  * Split the burns staged on `state.pendingModifiers` into the ones this
  * `prep-confirm` will consume (card still in the challenger's hand /
  * Spark still held by its source) and the ones a prior failed attempt
@@ -605,11 +639,16 @@ function withRetryBumpedEnvelope(
  * staged copies of one arcanum consume two hand slots only if the hand
  * holds two.
  *
- * "Still in hand" stands in for "not yet consumed": a burned arcanum
- * can't re-enter the hand between a failed roll and its retry — draws
- * occur only on seat rotation and Meditate, both outside
- * `phase: 'challenge'` — so the two never diverge while
- * `pendingModifiers` is populated.
+ * The first `encounter.paidCardBurns` entries are the ones earlier
+ * confirms consumed (#345): burns are appended in order and a confirm
+ * consumes every live one, so the paid burns are always a prefix. The
+ * count is needed because a multi-deck hand can hold a twin of a
+ * burned arcanum, which would otherwise make the paid burn look live.
+ *
+ * Past that prefix (and for states with no envelope), "still in hand"
+ * stands in for "not yet consumed": a burned arcanum can't re-enter
+ * the hand between a failed roll and its retry — draws occur only on
+ * seat rotation and Meditate, both outside `phase: 'challenge'`.
  *
  * One owner for "which pending burns are still live" (#344): the
  * confirm-time translation below, the hook's picker staging
@@ -633,7 +672,12 @@ export function partitionPendingBurns(
   for (const card of challenger.hand) {
     handByArcanum.set(card, (handByArcanum.get(card) ?? 0) + 1);
   }
-  for (const arcanum of pending.cardBurns) {
+  const paid = paidCardBurnCount(state);
+  pending.cardBurns.forEach((arcanum, index) => {
+    if (index < paid) {
+      cardsConsumed.push(arcanum);
+      return;
+    }
     const remaining = handByArcanum.get(arcanum) ?? 0;
     if (remaining > 0) {
       cardsToConsume.push(arcanum);
@@ -641,7 +685,7 @@ export function partitionPendingBurns(
     } else {
       cardsConsumed.push(arcanum);
     }
-  }
+  });
 
   const sparksToConsume: PendingModifiers['sparkBurns'][number][] = [];
   const sparksConsumed: PendingModifiers['sparkBurns'][number][] = [];
@@ -1083,7 +1127,12 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           // retry inference and silently inflate the d20 modifier.
           const arcanum = event.modifier.arcanum;
           const heldCount = player.hand.filter((c) => c === arcanum).length;
-          const alreadyStaged = pending.cardBurns.filter((c) => c === arcanum).length;
+          // #345: only this round's staged copies count against the
+          // hand. A paid copy left the hand when it was consumed, so
+          // counting it would lock out its twin in a multi-deck game.
+          const alreadyStaged = pending.cardBurns
+            .slice(paidCardBurnCount(state))
+            .filter((c) => c === arcanum).length;
           if (alreadyStaged >= heldCount) {
             return {
               ok: false,
@@ -1279,8 +1328,10 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       let nextPending: PendingModifiers = pending;
       switch (target.kind) {
         case 'card-burn': {
-          const idx = pending.cardBurns.findIndex((arcanum) => arcanum === target.arcanum);
-          if (idx >= 0) {
+          // #345: unstage the newest copy, and never a paid one — the
+          // paid burns are the leading entries and keep their bonus.
+          const idx = pending.cardBurns.lastIndexOf(target.arcanum);
+          if (idx >= paidCardBurnCount(state)) {
             nextPending = {
               ...pending,
               cardBurns: [...pending.cardBurns.slice(0, idx), ...pending.cardBurns.slice(idx + 1)],
@@ -1432,6 +1483,17 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
         cardsToConsume,
         sparksToConsume,
       } = translatePendingModifiers(state, player, event.sefirah);
+      // #345 — a retry must pay for its re-roll. `cardsToConsume` /
+      // `sparksToConsume` are exactly the staged burns the failed
+      // attempt did NOT already consume (see `partitionPendingBurns`),
+      // so an empty pair on a retried attempt means no new sacrifice.
+      if (
+        (state.encounter?.retryCount ?? 0) > 0 &&
+        cardsToConsume.length === 0 &&
+        sparksToConsume.length === 0
+      ) {
+        return { ok: false, reason: { kind: 'retry-requires-new-burn' } };
+      }
       // Hot-seat override (#229 / E4). When `directAssistStats` is
       // supplied, replace the translated assistStats wholesale —
       // staged `assist-request`s are silently dropped from the
@@ -1588,7 +1650,17 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
             pendingModifiers: EMPTY_PENDING_MODIFIERS,
             encounter: undefined,
           }
-        : consumedWithGifts;
+        : consumedWithGifts.encounter !== undefined
+          ? {
+              ...consumedWithGifts,
+              // #345: every staged card burn is consumed by now, so
+              // the whole list is the paid prefix for the next retry.
+              encounter: {
+                ...consumedWithGifts.encounter,
+                paidCardBurns: consumedWithGifts.pendingModifiers.cardBurns.length,
+              },
+            }
+          : consumedWithGifts;
       const stateAfter: GameState = {
         ...baseState,
         phase: 'challenge',
@@ -1626,6 +1698,14 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // dispatcher reads truth from the persisted snapshot.
       if (state.encounter?.hoardingFail) {
         return { ok: false, reason: { kind: 'chesed-hoarding-blocks-retry' } };
+      }
+      // #345 — with nothing left to burn, the retried prep could never
+      // confirm (`retry-requires-new-burn`) and accept-setback is
+      // react-only, so refuse the retry here while Accept is still
+      // available. Mirrors PlayScreen's `availableCardBurns` /
+      // `availableSparkBurns` (own hand, own Sparks).
+      if (player.hand.length === 0 && player.sparksHeld.size === 0) {
+        return { ok: false, reason: { kind: 'retry-nothing-to-burn' } };
       }
       // Loop back to prep. `pendingModifiers` is preserved because
       // the fail path of `prep-confirm` left the cumulative stacks
