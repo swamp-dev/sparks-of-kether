@@ -40,38 +40,6 @@ export interface SimulationKey {
   readonly seed: number;
 }
 
-/**
- * Seeds that deadlock on `main`, with the ticket that fixes each. The
- * suite skips them in its hard assertions and runs them as expected
- * failures instead. Remove an entry when its ticket lands.
- *
- * #376 — a player held at Kether freezes their hand; when it holds
- * every card the climber could leave on, the game spins forever. Found
- * by `pnpm sim` (`stalledSeeds`): 9 of 6,000 two-player games (seeds
- * 1–3000, both policies), none in 2,000 seeds at 1, 3 or 4 players.
- * All nine are listed: seeds 1–3000 hold no unlisted stall.
- */
-export const KNOWN_STALLS: readonly (SimulationKey & { readonly ticket: number })[] = [
-  ...[218, 775, 1050, 1167, 1244, 1280, 2593].map((seed) => ({
-    playerCount: 2,
-    policy: 'greedy' as const,
-    seed,
-    ticket: 376,
-  })),
-  ...[1473, 1579].map((seed) => ({
-    playerCount: 2,
-    policy: 'explorer' as const,
-    seed,
-    ticket: 376,
-  })),
-];
-
-export function isKnownStall(key: SimulationKey): boolean {
-  return KNOWN_STALLS.some(
-    (k) => k.playerCount === key.playerCount && k.policy === key.policy && k.seed === key.seed,
-  );
-}
-
 function describeGame(key: SimulationKey): string {
   return `seed ${key.seed}, ${key.playerCount} player(s), ${key.policy}`;
 }
