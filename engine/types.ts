@@ -528,6 +528,13 @@ export interface GameState {
    * field treat it as `undefined` (no restriction).
    */
   readonly drawnThisTurn?: readonly number[] | undefined;
+  /**
+   * #347 — Sefirot the active player was pushed off by an accepted
+   * setback this turn. `design/mechanics.md` § On failure: "You may
+   * retry next turn" — `canTravelPath` rejects a move back onto one of
+   * these until `endTurn` clears the list on seat rotation.
+   */
+  readonly setbackSefirotThisTurn?: readonly SefirahKey[] | undefined;
 }
 
 /**
@@ -887,6 +894,9 @@ export type MoveRejection =
   | { readonly kind: 'inertia-one-card' }
   // #17 — Shell of Chokmah (Paralysis): the path-card was drawn this
   // turn and cannot be played until next turn while Paralysis is active.
-  | { readonly kind: 'paralysis-drawn-this-turn'; readonly arcanumNumber: number };
+  | { readonly kind: 'paralysis-drawn-this-turn'; readonly arcanumNumber: number }
+  // #347 — the player accepted a setback at this Sefirah this turn and
+  // was pushed back; the retry waits for their next turn.
+  | { readonly kind: 'setback-retry-next-turn'; readonly sefirah: SefirahKey };
 
 export type MoveResult = Result<GameState, MoveRejection>;

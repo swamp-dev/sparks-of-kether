@@ -108,6 +108,9 @@ export function endTurn(state: GameState): GameState {
     // #17: Paralysis (Shell of Chokmah) — clear per-turn draw log on
     // seat rotation so the restriction resets for the next player.
     drawnThisTurn: undefined,
+    // #347: a Sefirah the outgoing player was pushed off may be
+    // retried from their next turn on.
+    setbackSefirotThisTurn: undefined,
   };
 }
 

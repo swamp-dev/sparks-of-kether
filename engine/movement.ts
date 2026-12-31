@@ -88,6 +88,13 @@ export function canTravelPath(
     };
   }
 
+  // #347: an accepted setback pushes the player back and the retry
+  // waits for their next turn (`design/mechanics.md` § On failure).
+  const destination = path.from === player.position ? path.to : path.from;
+  if ((state.setbackSefirotThisTurn ?? []).includes(destination)) {
+    return { ok: false, reason: { kind: 'setback-retry-next-turn', sefirah: destination } };
+  }
+
   // #17: Shell of Malkuth (Inertia) — movement costs two cards. If the
   // player holds only the path-card, they cannot move (must Meditate).
   if (isInertiaActive(state) && player.hand.length === 1) {
