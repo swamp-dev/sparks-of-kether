@@ -13,25 +13,26 @@ import { test, expect, type Page } from '@playwright/test';
  * `e2e/__screenshots__/visual-regression.spec.ts-snapshots/` (Playwright's
  * default location keyed off the spec filename) and are committed.
  *
+ * The comparison only runs inside the pinned Playwright container
+ * image (`pnpm e2e:ci` locally, the `end-to-end (playwright)` job on
+ * hosted CI). The image fixes Chromium, its system libraries and the
+ * fonts, so the baselines, a local run and a hosted run all render the
+ * same pixels. A plain `pnpm e2e` on the host skips this spec: the
+ * host's fonts differ, and a diff there says nothing about the change.
+ *
  * Update workflow when an intentional UI change ships:
  *
  *   1. Make the change.
- *   2. Run `PLAYWRIGHT_BROWSERS_INSTALLED=1 pnpm e2e visual-regression --update-snapshots`.
+ *   2. Run `pnpm e2e:ci visual-regression --update-snapshots`.
  *   3. Inspect the new baselines visually.
  *   4. Commit them as part of the same PR as the UI change.
  *
  * Platform note: Playwright auto-suffixes baseline filenames with
  * `{browserName}-{platform}` (e.g. `home-desktop-chromium-linux.png`).
- * CI runs `ubuntu-24.04`, so only the `-linux.png` baselines are
- * checked. Contributors on macOS / Windows generate `-darwin.png` /
- * `-win32.png` files locally; those are gitignored at the snapshot
- * directory level and must NOT be committed (CI will never check
- * them and they'd add silent dead weight).
+ * The container is Linux, so only the `-linux.png` baselines exist.
  *
  * Test assertions use `animations: 'disabled'` so CSS transitions don't
- * cause spurious diffs. `maxDiffPixelRatio: 0.005` allows for the
- * fraction of a percent of anti-aliasing variance Playwright permits
- * by default.
+ * cause spurious diffs.
  *
  * Pages with realtime / long-poll connections may flake on
  * `waitForLoadState('networkidle')` (the connection never goes idle).
@@ -43,6 +44,13 @@ import { test, expect, type Page } from '@playwright/test';
 test.skip(
   !process.env['PLAYWRIGHT_BROWSERS_INSTALLED'],
   'Set PLAYWRIGHT_BROWSERS_INSTALLED=1 after `pnpm exec playwright install chromium`',
+);
+
+// `playwright.config.ts` refuses to start in CI without this variable,
+// so the skip can never hide the comparison on hosted CI.
+test.skip(
+  !process.env['PLAYWRIGHT_IN_CONTAINER'],
+  'Visual comparison only runs in the pinned Playwright image: use `pnpm e2e:ci`',
 );
 
 // Walk the full setup pipeline (#255 sign-picker → ritual → lobby →
@@ -90,6 +98,12 @@ async function walkToPlayScreen(page: Page): Promise<void> {
   // we want to baseline. Moving the pointer to (0, 0) clears any
   // active card hover and makes the capture position-independent.
   await page.mouse.move(0, 0);
+
+  // A hovered hand card lights its path on the Tree, and the light
+  // can outlive the hover by a moment. Capturing in that window put a
+  // lit path into one run in three (#382), which the old 3.5%
+  // threshold hid. Wait until no path is lit.
+  await expect(page.locator('[data-card-lit="true"]')).toHaveCount(0);
 }
 
 interface Route {
@@ -209,30 +223,15 @@ for (const viewport of VIEWPORTS) {
         await expect(page).toHaveScreenshot(`${route.slug}-${viewport.name}.png`, {
           fullPage: true,
           animations: 'disabled',
-          // Allow a few percent of pixel variance — anti-aliasing
-          // on font glyphs and SVG strokes is real and the diff
-          // between local Linux and the GitHub Actions
-          // ubuntu-24.04 runner is consistently ~1–2% per page on
-          // text-heavy routes (codex / sefirah / about / tokens).
-          // The previous 0.005 (0.5%) threshold was tight enough
-          // to fail roughly every PR on hosted CI for reasons
-          // unrelated to the diff — see Journal entries for #366
-          // and the `project_hosted_ci_billing_blocked` memory.
-          //
-          // 0.035 (3.5%) absorbs two stacked rendering deltas between
-          // local Linux and ubuntu-24.04 CI:
-          //   1. Font-AA (freetype version divergence): ~2.1% max,
-          //      observed consistently since #381.
-          //   2. Decorative-element pixel noise added by the
-          //      BlessingRitual atmosphere pass (#73): small Hebrew
-          //      watermark glyph, particle dots, and the stat-label
-          //      span all sub-pixel-render slightly differently on CI,
-          //      adding ~0.7% on the demo-ritual-tablet baseline.
-          // Combined ceiling: ~2.8%; 3.5% leaves headroom without
-          // masking real regressions (a 4 px padding shift or a colour
-          // swap diffs ≥ 5% easily). If CI starts exceeding 3.5%,
-          // root-cause the new source rather than bumping further.
-          maxDiffPixelRatio: 0.035,
+          // Baselines and every comparison come from the same
+          // container image, so the render is reproducible and the
+          // threshold only has to absorb residual noise (see the PR
+          // for #382 for the measured figure). 0.1% still lets a
+          // real change through as a failure: a colour swap on one
+          // button is already larger than that. If a run exceeds it
+          // with no UI change, find the new source of noise instead
+          // of raising the threshold.
+          maxDiffPixelRatio: 0.001,
         });
       });
     }
