@@ -629,17 +629,32 @@ function withRetryBumpedEnvelope(
  * staged copies of one arcanum consume two hand slots only if the hand
  * holds two.
  *
- * "Still in hand" stands in for "not yet consumed": a burned arcanum
- * can't re-enter the hand between a failed roll and its retry — draws
- * occur only on seat rotation and Meditate, both outside
- * `phase: 'challenge'` — so the two never diverge while
- * `pendingModifiers` is populated.
+ * The first `encounter.paidCardBurns` entries are the ones earlier
+ * confirms consumed (#345): burns are appended in order and a confirm
+ * consumes every live one, so the paid burns are always a prefix. The
+ * count is needed because a multi-deck hand can hold a twin of a
+ * burned arcanum, which would otherwise make the paid burn look live.
+ *
+ * Past that prefix (and for states with no envelope), "still in hand"
+ * stands in for "not yet consumed": a burned arcanum can't re-enter
+ * the hand between a failed roll and its retry — draws occur only on
+ * seat rotation and Meditate, both outside `phase: 'challenge'`.
  *
  * One owner for "which pending burns are still live" (#344): the
  * confirm-time translation below, the hook's picker staging
  * (`useTurn.prepStageCardBurns`), and EncounterScreen's cumulative
  * burn display all derive from this.
  */
+/**
+ * How many leading `pendingModifiers.cardBurns` entries earlier
+ * confirms in this encounter consumed (#345). Clamped to the staged
+ * list so a stale envelope can never mark more burns paid than exist.
+ */
+function paidCardBurnCount(state: GameState): number {
+  const paid = state.encounter?.paidCardBurns ?? 0;
+  return Math.max(0, Math.min(paid, state.pendingModifiers.cardBurns.length));
+}
+
 export function partitionPendingBurns(
   state: GameState,
   challenger: GameState['players'][number],
@@ -657,7 +672,12 @@ export function partitionPendingBurns(
   for (const card of challenger.hand) {
     handByArcanum.set(card, (handByArcanum.get(card) ?? 0) + 1);
   }
-  for (const arcanum of pending.cardBurns) {
+  const paid = paidCardBurnCount(state);
+  pending.cardBurns.forEach((arcanum, index) => {
+    if (index < paid) {
+      cardsConsumed.push(arcanum);
+      return;
+    }
     const remaining = handByArcanum.get(arcanum) ?? 0;
     if (remaining > 0) {
       cardsToConsume.push(arcanum);
@@ -665,7 +685,7 @@ export function partitionPendingBurns(
     } else {
       cardsConsumed.push(arcanum);
     }
-  }
+  });
 
   const sparksToConsume: PendingModifiers['sparkBurns'][number][] = [];
   const sparksConsumed: PendingModifiers['sparkBurns'][number][] = [];
@@ -1107,7 +1127,12 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           // retry inference and silently inflate the d20 modifier.
           const arcanum = event.modifier.arcanum;
           const heldCount = player.hand.filter((c) => c === arcanum).length;
-          const alreadyStaged = pending.cardBurns.filter((c) => c === arcanum).length;
+          // #345: only this round's staged copies count against the
+          // hand. A paid copy left the hand when it was consumed, so
+          // counting it would lock out its twin in a multi-deck game.
+          const alreadyStaged = pending.cardBurns
+            .slice(paidCardBurnCount(state))
+            .filter((c) => c === arcanum).length;
           if (alreadyStaged >= heldCount) {
             return {
               ok: false,
@@ -1303,8 +1328,10 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       let nextPending: PendingModifiers = pending;
       switch (target.kind) {
         case 'card-burn': {
-          const idx = pending.cardBurns.findIndex((arcanum) => arcanum === target.arcanum);
-          if (idx >= 0) {
+          // #345: unstage the newest copy, and never a paid one — the
+          // paid burns are the leading entries and keep their bonus.
+          const idx = pending.cardBurns.lastIndexOf(target.arcanum);
+          if (idx >= paidCardBurnCount(state)) {
             nextPending = {
               ...pending,
               cardBurns: [...pending.cardBurns.slice(0, idx), ...pending.cardBurns.slice(idx + 1)],
@@ -1623,7 +1650,17 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
             pendingModifiers: EMPTY_PENDING_MODIFIERS,
             encounter: undefined,
           }
-        : consumedWithGifts;
+        : consumedWithGifts.encounter !== undefined
+          ? {
+              ...consumedWithGifts,
+              // #345: every staged card burn is consumed by now, so
+              // the whole list is the paid prefix for the next retry.
+              encounter: {
+                ...consumedWithGifts.encounter,
+                paidCardBurns: consumedWithGifts.pendingModifiers.cardBurns.length,
+              },
+            }
+          : consumedWithGifts;
       const stateAfter: GameState = {
         ...baseState,
         phase: 'challenge',
