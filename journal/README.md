@@ -63,16 +63,18 @@ will thank you.
 
 ## Where the workflow writes
 
-- **`/start-ticket`** creates the file with the header + first push
-  placeholder when it sets up the branch. (Or the agent writes it on
-  first push if `/start-ticket` was run before B2 landed.)
-- **`/finish-ticket`** appends the final pre-PR push's entry; reminds
-  the agent to journal intermediate pushes as they happen.
-- **`/ship-ticket`** does not read this file — the merge gate is the
-  stamp at `.claude/state/checklist-<sanitized-branch>.json`, written
-  by `/finish-ticket` step 8.5. The per-ticket Journal remains the
-  human-readable audit record of the re-review. After merge, the file
-  moves with the PR's history (no special action needed).
+- **Worktree setup** creates the file with the header, right after
+  `/start-ticket` makes the worktree
+  ([`docs/workflow.md`](../docs/workflow.md) § Worktree setup).
+- **Every push** gets an entry that the agent appends before pushing,
+  the final pre-PR push included. Before that final push the agent
+  backfills any entry that is missing
+  ([`docs/workflow.md`](../docs/workflow.md) § Journal every push).
+- **`/ship-ticket`** does not read this file — the merge gate is
+  `ship-guard` ([`docs/workflow.md`](../docs/workflow.md) § Self-merge
+  authority). The per-ticket Journal is the human-readable record of
+  the pushes and reviews. After merge, the file moves with the PR's
+  history (no special action needed).
 
 ## What about old `Journal.md`?
 

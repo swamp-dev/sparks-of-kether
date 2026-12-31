@@ -2,8 +2,10 @@
 
 The canonical 8-step process for any change to this repo. **Source of truth.**
 `CLAUDE.md`, the global rules under `~/.dotfiles/.claude/rules/`, and the
-skills under `.claude/skills/` all reference this doc. If you change the
-workflow, change it here first.
+user-level workflow skills (`/start-ticket`, `/finish-ticket`,
+`/ship-ticket`, under `~/.claude/skills/`) all defer to this doc on
+project specifics. This repo tracks no skills of its own. If you change
+the workflow, change it here first.
 
 ---
 
@@ -66,33 +68,56 @@ If none of these hold, treat the fix as minor and skip re-review.
 ## Self-merge authority
 
 By default in `~/.dotfiles/.claude/rules/collaboration.md`, agents do not
-`gh pr merge` — the user merges. **For this project, that default is
-relaxed under explicit conditions.** The agent may `gh pr merge` (via
-`/ship-ticket`) when **all** of the following hold:
+merge — the user merges. **For this project, that default is relaxed
+under explicit conditions.** Every agent merge goes through
+`~/.claude/tools/ship/ship-guard`, which `/ship-ticket` calls; an agent
+never runs `gh pr merge` directly. `ship-guard` checks one PR against
+its evidence, its base, `main` and hosted CI, then squash-merges it
+pinned to the head it checked. It merges only when **all** of the
+following hold:
 
-- A **checklist stamp** at `.claude/state/checklist-<sanitized-branch>.json`
-  exists with `verdict=ship` AND `head_sha` matching the PR's current
-  HEAD (per #428's mechanical gate). The stamp is written by the agent
-  in `/finish-ticket` step 8.5 immediately after each `code-reviewer`
-  call. Missing / stale-SHA / non-ship stamp → `/ship-ticket` fails
-  closed.
-- Hosted CI is green at the merge moment — `gh pr checks <P>` shows
-  every job passing or legitimately skipped (filter-skip per #425), none
-  in-flight, none stale.
+- **Checklist evidence** names the PR's current head. There are two
+  modes, one per kind of session:
+  - **Interactive session** (`ship-guard <P> --attested`).
+    `/ship-ticket` asks the user to attest, in that session, that
+    `code-reviewer` ran on this branch, that every critical and
+    significant finding was addressed, and that the full local CI
+    (`pnpm ci:local` — every stage the path filter runs, not only
+    typecheck, lint and unit tests) passed on the current head. "No"
+    or an unclear answer means no merge. `ship-guard` refuses this
+    mode in a worker session that an orchestrator started.
+  - **Orchestrated session** (`ship-guard <P> --orchestrated <worker
+    status file>`). The worker that ran `/work-ticket` writes evidence
+    to its status file: `verdict: ship`, a `head_sha` equal to the PR
+    head, `reviewers` naming `code-reviewer`, and `ci_commands` listing
+    each local CI job with exit 0. The orchestrator checks that
+    evidence and merges. The worker never merges. The conditions are in
+    `collaboration.md` § "Orchestrator merge authority".
+- Hosted CI is green on the PR head at the merge moment: every job
+  passed, none in flight, none from an older commit. A job the path
+  filter skipped (`.github/workflows/ci.yml`, job `changes`) counts as
+  passed, as long as the workflow itself ran on that head.
 - One PR per `/ship-ticket` invocation. The skill refuses a list of PRs.
   The agent never sweeps "all green PRs" or anything resembling the
   2026-04 11-PR autonomous-merge incident.
 - The PR's title and body match what `/finish-ticket` produced — no
   silent edits between checklist completion and merge.
+- Nothing reserves the merge for the owner. The owner merges a PR whose
+  ticket carries the `needs-human-merge` label, and any
+  **gate-introducing PR**: one that changes how the checklist or the
+  merge gate works (this section, `.claude/settings.json` hooks,
+  `.claude/agents/code-reviewer.md`, the CI workflow's job set). An
+  agent that satisfies a gate it has just changed cannot be told apart
+  from one that bypassed it (#437, reverted).
 
 If any condition fails, `/ship-ticket` stops and reports. The user
-merges manually from there. The stamp is the load-bearing mechanical
-gate; the per-ticket Journal entry remains the human-readable audit
-record but is no longer the gate. **Adversarial limit:** an agent
-with Write access can forge the stamp file. The gate is robust
-against accidental skip / context compaction / config-not-loaded —
-not against deliberate bypass. See `/ship-ticket` step 3 for the full
-discussion.
+merges manually from there.
+
+**Adversarial limit:** agents write the evidence themselves. The gate
+catches stale or mistaken evidence — a skipped review, a head that
+moved, a fast-gate-only CI run — not evidence an agent forged on
+purpose. Never write evidence for a review or a CI run that did not
+happen.
 
 **This is not the admin-merge bypass** in
 `~/.dotfiles/.claude/rules/local-ci-and-admin-merge.md`. That bypass is
@@ -103,7 +128,8 @@ decision.
 
 ## Cleanup
 
-After merge, `/ship-ticket` does:
+After merge, `/ship-ticket` does the following (in an orchestrated
+session the orchestrator runs it, not the worker):
 
 1. For every ticket the PR closes (`gh pr view <P> --json
    closingIssuesReferences`), `gh issue comment <N>` with a one-paragraph
@@ -112,6 +138,7 @@ After merge, `/ship-ticket` does:
    comment is just the human-readable record.
 2. `git worktree remove ../sok-<N>-<slug>` from the main repo. Never
    `--force` — if the worktree has uncommitted changes, stop and report.
+   The worktree's `node_modules` is ignored by git and goes with it.
 3. `git branch -d <type>/<N>-<slug>` to drop the local branch.
 
 Cleanup runs in the same session as the merge. There is no longer a
@@ -136,6 +163,34 @@ Cleanup runs in the same session as the merge. There is no longer a
 
 ---
 
+## Worktree setup
+
+`/start-ticket` creates the worktree and the branch. Two more steps are
+specific to this project. Do both before any code.
+
+1. **Install dependencies in the worktree.** A new worktree has no
+   `node_modules`:
+
+   ```bash
+   cd ../sok-<N>-<slug> && pnpm install --frozen-lockfile
+   ```
+
+   With a warm pnpm store this takes seconds. Do **not** symlink
+   `node_modules` from the main checkout, as the retired project
+   `/start-ticket` did (its step 6a). An install inside a linked
+   worktree writes through the link and repoints the main checkout's
+   packages at that worktree's `.pnpm` directory; when the worktree is
+   removed, the main checkout and every other linked worktree break. If
+   you meet a `node_modules` symlink in an old worktree, remove the
+   link (`rm`, no trailing slash) and install.
+
+2. **Create the Journal file** `journal/<N>-<slug>.md` with the header
+   template from [`../journal/README.md`](../journal/README.md). If the
+   file already exists, stop and report: it is left over from an
+   earlier attempt.
+
+---
+
 ## Journal every push
 
 Every `git push` on a feature branch — initial, review fixes, doc
@@ -150,26 +205,30 @@ The per-ticket layout (#429 / B2) replaced the legacy monolithic
 concurrent PR fought for the bottom of one file. `Journal.md` at the
 repo root is **frozen** — read-only history; never write to it.
 
-`/finish-ticket` handles the entry for the final pre-PR push;
-intermediate pushes journal themselves as they happen. `/start-ticket`
-should create `journal/<NN>-<slug>.md` with the header template; if
-the file is missing on first journal write, the agent creates it
-inline using the template in [`../journal/README.md`](../journal/README.md).
+The agent writes every entry, the one for the final pre-PR push
+included: `/finish-ticket` has no Journal step of its own and defers
+to this section. The file is created during § Worktree setup; if it is
+missing at the first journal write, the agent creates it inline using
+the template in [`../journal/README.md`](../journal/README.md).
 
-`/ship-ticket` does not read the per-ticket Journal — the merge gate
-is the stamp at `.claude/state/checklist-<sanitized-branch>.json`,
-written by `/finish-ticket` step 8.5 after each `code-reviewer` pass.
-The Journal remains the **human-readable audit record** of why the
-verdict was what it was, but it's no longer the gate. The skill
-enforces the structural parts (one PR per invocation, hosted CI green,
-mergeable state, branch matches, stamp matches PR HEAD with verdict
-`ship`); the human-judgment part (did the review actually happen)
-still lives with the agent — the stamp is robust against accidental
-skip / context compaction / honor-system markers, but a determined
-agent could still forge it (see `/ship-ticket` § 3 "Adversarial
-limit"). Cutting corners on the Journal makes that audit record
-useless to future readers, but the load-bearing safety is the
-mechanical stamp plus the agent's own discipline.
+**Backfill before the final push.** Before the push that opens the PR,
+walk `git log origin/main..HEAD` and check that every earlier push has
+its entry. For a push without one, add the entry instead of stopping:
+
+- Take push boundaries from `git reflog show --date=iso <branch>`
+  where it has them; otherwise write one entry per commit.
+- Fill **Pushed** from the commit subject, **Why** from the first line
+  of the commit body (or the commit's type and scope), **Notes** with
+  `none`, **Commit(s)** with the SHA range, and the heading with the
+  commit's authored timestamp.
+- Append the backfilled entries oldest first, and say in the session
+  which entries were backfilled.
+
+`/ship-ticket` does not read the per-ticket Journal. The merge gate is
+`ship-guard` (§ Self-merge authority). The Journal is the
+**human-readable record** of what each push held and why, and of what
+each review found. Cutting corners on it makes that record useless to
+future readers.
 
 ---
 

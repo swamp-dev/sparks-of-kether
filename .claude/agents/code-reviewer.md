@@ -129,11 +129,10 @@ Verdict semantics:
 - **rework** — design or approach is wrong; fixes won't be small.
 - **block** — must not merge as-is (security, data-loss, gate-bypass).
 
-The verdict line is read by `/finish-ticket` step 8.5 (word-boundary
-match; precedence block > rework > fix > ship). Keep the line clean —
-one verb, then a short reason. Don't write "no blockers" inside a
-fix/block verdict line; word-boundary matching still trips on ambiguous
-prose.
+The agent that called you records the verdict line as merge evidence
+(`docs/workflow.md` § Self-merge authority). Keep the line clean — one
+verb, then a short reason, so it cannot be misread. Don't write "no
+blockers" inside a fix/block verdict line.
 
 # Handling incomplete context
 
