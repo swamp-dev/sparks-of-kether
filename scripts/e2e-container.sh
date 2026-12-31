@@ -7,8 +7,8 @@
 # Why a container:
 #   - Visual-regression baselines only mean something when the render
 #     that produced them can be reproduced. The image pins Chromium,
-#     its system libraries and the fonts, so a local run and a hosted
-#     run compare against the same pixels.
+#     its system libraries and the system fonts, so a local run and a
+#     hosted run compare against the same pixels.
 #   - The container has its own network namespace, so the suite starts
 #     its own dev server on its own `localhost:3000`. It cannot reuse a
 #     dev server that another worktree left running (#390).
@@ -19,6 +19,19 @@
 # Arguments pass through to `playwright test`:
 #   pnpm e2e:ci                                         # whole suite
 #   pnpm e2e:ci visual-regression --update-snapshots    # new baselines
+#
+# Limits:
+#   - Linux hosts only: the checkout's `node_modules` is mounted into a
+#     Linux container, and a macOS or Windows install holds the wrong
+#     native binaries.
+#   - The dev server downloads the app's web fonts from Google Fonts
+#     (`next/font/google`). Without network, text falls back to a
+#     system font and the text baselines fail. Never commit baselines
+#     from such a run.
+#   - The container's dev server writes `.next/` in this checkout. Stop
+#     a `pnpm dev` running in the same checkout first.
+#   - The image's Node is newer than the Node 20 the hosted job sets
+#     up. It only serves the pages; Chromium renders them.
 
 set -euo pipefail
 
@@ -44,13 +57,17 @@ fi
 # the default 64 MB /dev/shm makes it crash on large pages.
 # `CI=1` selects the same Playwright settings the hosted job runs with
 # (one worker, one retry, no `test.only`).
-exec docker run --rm --init --ipc=host "${tty_flags[@]}" \
+# `${arr[@]+...}`: an empty array is an unbound variable to bash < 4.4
+# under `set -u`. PLAYWRIGHT_RUN_REVIEW passes through when set, so the
+# review-capture specs can run here too.
+exec docker run --rm --init --ipc=host ${tty_flags[@]+"${tty_flags[@]}"} \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp \
   -e CI=1 \
   -e PLAYWRIGHT_BROWSERS_INSTALLED=1 \
   -e PLAYWRIGHT_IN_CONTAINER=1 \
   -e NEXT_TELEMETRY_DISABLED=1 \
+  -e PLAYWRIGHT_RUN_REVIEW \
   -v "$PWD":/work \
   -w /work \
   "$image" \

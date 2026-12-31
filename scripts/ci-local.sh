@@ -82,7 +82,7 @@ maybe_apply_path_filter() {
   # `.github/workflows/ci.yml`. Workflow-file edits trigger every
   # category so CI changes self-validate.
   local code_re='^(app/|components/|lib/|engine/|data/|tests/|test/|__tests__/|next\.config\.|tailwind\.config\.|postcss\.config\.|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|vitest\.config\.|playwright\.config\.|\.github/workflows/)'
-  local e2e_re='^(app/|components/|engine/|lib/|e2e/|public/|next\.config\.|tailwind\.config\.|postcss\.config\.|package\.json$|pnpm-lock\.yaml$|playwright\.config\.|\.github/workflows/)'
+  local e2e_re='^(app/|components/|engine/|lib/|data/|e2e/|public/|scripts/e2e-container\.sh$|next\.config\.|tailwind\.config\.|postcss\.config\.|package\.json$|pnpm-lock\.yaml$|tsconfig.*\.json$|playwright\.config\.|\.github/workflows/)'
   local integration_re='^(lib/db/|supabase/|tests/integration/|package\.json$|pnpm-lock\.yaml$|\.github/workflows/)'
 
   if [[ -z "${SKIP_BUILD:-}" ]] && ! matches "$code_re"; then

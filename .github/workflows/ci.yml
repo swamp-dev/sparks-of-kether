@@ -78,18 +78,24 @@ jobs:
               - 'vitest.config.*'
               - 'playwright.config.*'
               - '.github/workflows/**'
+            # `data/**` is here because pages render it (codex text,
+            # Tree names): a data-only change moves the visual
+            # baselines and can break a flow.
             e2e:
               - 'app/**'
               - 'components/**'
               - 'engine/**'
               - 'lib/**'
+              - 'data/**'
               - 'e2e/**'
               - 'public/**'
+              - 'scripts/e2e-container.sh'
               - 'next.config.*'
               - 'tailwind.config.*'
               - 'postcss.config.*'
               - 'package.json'
               - 'pnpm-lock.yaml'
+              - 'tsconfig*.json'
               - 'playwright.config.*'
               - '.github/workflows/**'
             integration:
@@ -227,10 +233,13 @@ jobs:
     runs-on: ubuntu-latest
     # The job runs inside Playwright's own image for the installed
     # version. The image fixes Chromium, its system libraries and the
-    # fonts, and `pnpm e2e:ci` runs the suite in the same image
+    # system fonts, and `pnpm e2e:ci` runs the suite in the same image
     # locally. So the visual-regression baselines, a local run and this
     # job render the same pixels, and a red check means the change
-    # moved them (#382). It also means nothing is installed per run:
+    # moved them (#382). One input stays outside the image: the dev
+    # server downloads the app's web fonts from Google Fonts
+    # (`next/font/google`). If that download fails, text falls back to
+    # a system font and the text baselines fail. It also means nothing is installed per run:
     # no `playwright install --with-deps`, and no dependence on which
     # Ubuntu release the runner image is (#381).
     container:

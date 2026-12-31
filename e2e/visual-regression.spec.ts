@@ -10,14 +10,17 @@ import { test, expect, type Page } from '@playwright/test';
  *
  * Routes mirror `screenshots.review.spec.ts`. Viewports mirror that
  * file's desktop / tablet / mobile triple. Baselines live under
- * `e2e/__screenshots__/visual-regression.spec.ts-snapshots/` (Playwright's
- * default location keyed off the spec filename) and are committed.
+ * `e2e/visual-regression.spec.ts-snapshots/` (Playwright's default
+ * location keyed off the spec filename) and are committed.
  *
  * The comparison only runs inside the pinned Playwright container
  * image (`pnpm e2e:ci` locally, the `end-to-end (playwright)` job on
  * hosted CI). The image fixes Chromium, its system libraries and the
- * fonts, so the baselines, a local run and a hosted run all render the
- * same pixels. A plain `pnpm e2e` on the host skips this spec: the
+ * system fonts, so the baselines, a local run and a hosted run all
+ * render the same pixels. The app's web fonts still come from Google
+ * Fonts when the dev server compiles: if a run could not reach it, the
+ * text is in a fallback font, and such a run must never produce
+ * baselines. A plain `pnpm e2e` on the host skips this spec: the
  * host's fonts differ, and a diff there says nothing about the change.
  *
  * Update workflow when an intentional UI change ships:
@@ -224,14 +227,22 @@ for (const viewport of VIEWPORTS) {
           fullPage: true,
           animations: 'disabled',
           // Baselines and every comparison come from the same
-          // container image, so the render is reproducible and the
-          // threshold only has to absorb residual noise (see the PR
-          // for #382 for the measured figure). 0.1% still lets a
-          // real change through as a failure: a colour swap on one
-          // button is already larger than that. If a run exceeds it
-          // with no UI change, find the new source of noise instead
-          // of raising the threshold.
-          maxDiffPixelRatio: 0.001,
+          // container image, so the render is reproducible: three
+          // local runs in a row differed from the baselines by 0
+          // pixels (#382). The allowance is a fixed pixel count, not
+          // a ratio, so a tall page gets no more slack than a short
+          // one. 300 px is well under the smallest regression seen
+          // so far (one lit Tree path, 2038 px). The old 3.5% ratio
+          // allowed up to 168 000 px on the tallest page and had let
+          // a typeface change through.
+          //
+          // Limit: Playwright's per-pixel colour tolerance
+          // (`threshold`, default 0.2) is unchanged, so a swap
+          // between two close colours does not count as a diff.
+          //
+          // If a run exceeds the allowance with no UI change, find
+          // the new source of noise instead of raising it.
+          maxDiffPixels: 300,
         });
       });
     }
