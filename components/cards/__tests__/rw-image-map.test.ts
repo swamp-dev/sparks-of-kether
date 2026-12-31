@@ -16,6 +16,11 @@ describe('RW_IMAGE_FILE', () => {
       const file = RW_IMAGE_FILE[n];
       expect(file, `arcanum ${n} has a mapping`).toBeDefined();
       expect(existsSync(path.join(PUBLIC_DIR, file as string)), `${file} exists`).toBe(true);
+      // Filenames carry the arcanum number, so a swapped pair (e.g. 8 ↔ 11)
+      // fails here instead of shipping the wrong card.
+      expect(file, `arcanum ${n} maps to its own numbered file`).toMatch(
+        new RegExp(`^${String(n).padStart(2, '0')}-`),
+      );
     }
   });
 
