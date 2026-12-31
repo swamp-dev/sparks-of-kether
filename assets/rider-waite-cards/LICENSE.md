@@ -100,7 +100,7 @@ the committed WebPs were made with ffmpeg 5.1.9 / libwebp as packaged in
 Debian 12):
 
 ```bash
-for src in assets/rider-waite-cards/*.jpg; do
+for src in assets/rider-waite-cards/[0-2][0-9]-*.jpg; do
   name=$(basename "$src" .jpg)
   ffmpeg -y -loglevel error -i "$src" -vf "scale=400:-2:flags=lanczos" \
     -c:v libwebp -compression_level 6 -quality 75 -preset picture \

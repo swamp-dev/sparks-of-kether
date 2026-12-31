@@ -9,7 +9,7 @@ import { RW_IMAGE_FILE } from './rw-image-map';
  *
  * Layout (200×320 viewBox, 5:8 portrait):
  *   - Top zone  (y 0..88):   large Hebrew letter with radial accent glow.
- *   - Art zone  (y 88..230): Rider-Waite JPG, desaturated + darkened + accent tint.
+ *   - Art zone  (y 88..230): Waite-Smith WebP, desaturated + darkened + accent tint.
  *   - Footer    (y 230..320): card name (display font) + attribution (small-caps).
  *
  * The arcana number is omitted — the Hebrew letter uniquely identifies each card
