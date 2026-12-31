@@ -834,6 +834,9 @@ export async function playthrough(
           continue;
         }
         const after = await readView(page);
+        // A step that ends the game in a loss takes the Tree away: the
+        // top of the loop reports the loss.
+        if (after.screen === 'lost') continue;
         if (JSON.stringify(after) !== before) {
           // A card spent without a step, or a token on the wrong Sefirah:
           // the game went on, but not where the Tree said it would.

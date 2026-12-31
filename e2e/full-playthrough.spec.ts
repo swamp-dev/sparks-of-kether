@@ -24,9 +24,10 @@ import type { PlaythroughResult } from './helpers/playthrough';
  * until #394 is fixed — then delete the `fixme`, and the first test with
  * it: the second covers everything the first does.
  *
- * Bugs the game passes on the way are not asserted, only reported: the
- * `playthrough` annotation in the report counts the Retry buttons that
- * did nothing (#396 — seed 375 meets one at Chesed).
+ * One bug the game passes on the way is tolerated, and reported: the
+ * Retry that does nothing at Chesed (#396 — seed 375 meets one). The
+ * `playthrough` annotation counts it. A dead Retry anywhere else, or a
+ * path the Tree offers and the game refuses, fails the spec.
  *
  * `PLAYTHROUGH_SEED=<n>` overrides the seed, to reproduce a bug or to
  * replace a seed that a rules change has broken.
@@ -94,6 +95,8 @@ function expectACompleteClimb(result: PlaythroughResult): void {
 
   // The only refused Retry the game is known for is Chesed's (#396). One
   // anywhere else is a Retry that does nothing, which a won game would hide.
+  // The filter also hides a Chesed Retry dead for another reason: remove
+  // it when #396 is fixed.
   expect(result.retryRefusals.filter((r) => r.sefirah !== 'chesed')).toEqual([]);
   // Every path the Tree offered could be walked.
   expect(result.refusedMoves).toEqual([]);
