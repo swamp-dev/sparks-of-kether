@@ -9,7 +9,7 @@ import { RW_IMAGE_FILE } from './rw-image-map';
  *
  * Layout (200×320 viewBox, 5:8 portrait):
  *   - Top zone  (y 0..88):   large Hebrew letter with radial accent glow.
- *   - Art zone  (y 88..230): Rider-Waite JPG, desaturated + darkened + accent tint.
+ *   - Art zone  (y 88..230): Waite-Smith WebP, desaturated + darkened + accent tint.
  *   - Footer    (y 230..320): card name (display font) + attribution (small-caps).
  *
  * The arcana number is omitted — the Hebrew letter uniquely identifies each card
@@ -50,7 +50,8 @@ export function ArcanumCard(props: ArcanumCardProps): JSX.Element {
   const imageFile = RW_IMAGE_FILE[arcanum.number];
   if (!imageFile) throw new Error(`No Rider-Waite image mapped for arcanum ${arcanum.number}`);
 
-  // Scale image so its width fills ART_ZONE_W; RW cards are ~1:1.74 (w:h).
+  // Scale image so its width fills ART_ZONE_W. The 1910 Pam-A scans are ~1:1.68
+  // (w:h); 1.74 leaves a little vertical headroom and the slice crop absorbs it.
   const imgW = ART_ZONE_W;
   const imgH = Math.round(ART_ZONE_W * 1.74);
 
