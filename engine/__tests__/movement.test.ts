@@ -262,6 +262,16 @@ describe('adjacentPaths', () => {
     expect(adjacentPaths(state, 'p1')).toEqual([]);
   });
 
+  it('leaves out a path back onto a Sefirah the player was pushed off this turn (#347)', () => {
+    // At Hod holding The Sun (19, path 30 → Yesod) and The Tower
+    // (16, path 27 → Netzach) after a setback at Yesod.
+    const state = makeState(
+      { position: 'hod', hand: [19, 16] },
+      { setbackSefirotThisTurn: ['yesod'] },
+    );
+    expect(adjacentPaths(state, 'p1')).toEqual([27]);
+  });
+
   it('throws on unknown player id (programmer error)', () => {
     const state = makeState();
     expect(() => adjacentPaths(state, 'who')).toThrow(/unknown player/i);
