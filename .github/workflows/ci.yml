@@ -184,7 +184,11 @@ jobs:
 
   e2e:
     name: end-to-end (playwright)
-    runs-on: ubuntu-latest
+    # Pinned, not `ubuntu-latest`: Playwright ships system-dependency
+    # sets per Ubuntu release, and 1.59.1 has none for 26.04, so
+    # `playwright install --with-deps` fails there (#381). Move this
+    # pin together with a Playwright bump that supports the new image.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     needs: [verify, changes]
     # Skip when nothing user-facing changed. Routes/components/styles
@@ -219,7 +223,7 @@ jobs:
 
       - name: Install Playwright browsers
         # `--with-deps` pulls the system libs chromium needs on the
-        # ubuntu-latest runner. Without it, the browser launch fails
+        # ubuntu-24.04 runner. Without it, the browser launch fails
         # with a libnss/libdrm error.
         run: pnpm exec playwright install --with-deps chromium
 
