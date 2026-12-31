@@ -88,24 +88,21 @@ async function walkToPlayScreen(page: Page): Promise<void> {
   await page.locator('[data-action="skip-ceremony"]').click();
   await page.getByRole('button', { name: /^continue$/i }).click();
 
-  // Lobby: click Begin to land on the live PlayScreen.
-  await page.getByRole('button', { name: /^begin$/i }).click();
+  // Lobby: Begin lands on the live PlayScreen. Activate it from the
+  // keyboard with the pointer parked in the viewport corner, never
+  // with a click. A click leaves the pointer where Begin was, and on
+  // the tablet and mobile viewports a hand card mounts under that
+  // spot. The card then takes a hover, which magnifies it (#579) and
+  // lights its path on the Tree, and moving the pointer away
+  // afterwards did not always clear the light: one tablet capture in
+  // three or four carried a lit path (2038 px, #382), which the old
+  // 3.5% threshold hid. With the pointer never over the hand, no
+  // hover starts.
+  await page.mouse.move(0, 0);
+  await page.getByRole('button', { name: /^begin$/i }).press('Enter');
   await page.waitForLoadState('networkidle');
 
-  // Park the cursor at viewport corner. After `click()` Playwright
-  // leaves the pointer over the Begin button's coordinates; on the
-  // mobile viewport (375×667) those coordinates fall on top of a
-  // hand card after the PlayScreen mounts, which fires the card's
-  // `mouseenter` and triggers the #579 magnify lift. The screenshot
-  // then captures a magnified card instead of the rest-band layout
-  // we want to baseline. Moving the pointer to (0, 0) clears any
-  // active card hover and makes the capture position-independent.
-  await page.mouse.move(0, 0);
-
-  // A hovered hand card lights its path on the Tree, and the light
-  // can outlive the hover by a moment. Capturing in that window put a
-  // lit path into one run in three (#382), which the old 3.5%
-  // threshold hid. Wait until no path is lit.
+  // Guard for the same thing: no path is lit when we capture.
   await expect(page.locator('[data-card-lit="true"]')).toHaveCount(0);
 }
 

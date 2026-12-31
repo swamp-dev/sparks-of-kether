@@ -30,9 +30,14 @@ absorbed the difference between two machines.
 - The 3.5% threshold had hidden real drift: the old baselines predate a
   typeface change and the starfield on some demo pages, and still
   passed. Regenerating is therefore a content re-baseline too.
-- `play-mid-game` captured a lit Tree path in one run of three (2038 px):
-  a hovered hand card's light outlives the hover. The walker now waits
-  for `[data-card-lit="true"]` to reach zero.
+- `play-mid-game` captured a lit Tree path in one run of three or four
+  (2038 px). Clicking Begin leaves the pointer where a hand card then
+  mounts; the card takes a hover and lights its path, and moving the
+  pointer away did not always clear it. Waiting for the light to go out
+  was not enough (it flaked again in the full gate). The walker now
+  parks the pointer and presses Enter on Begin: 36 of 36 captures clean
+  with retries off. The light that stays on with the pointer gone looks
+  like an app bug in the hand's hover state; not investigated here.
 - e2e cannot run against `next build && next start`: `/demo/*` and
   `/tokens` 404 in production builds. So the build job stays.
 - Full-page captures show a flat grey band below the first viewport
