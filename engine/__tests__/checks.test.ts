@@ -534,9 +534,10 @@ describe('acceptSetback', () => {
     expect(next.separation).toBe(2);
   });
 
-  it('non-shortcut failure does NOT move the player', () => {
-    // Regression guard: only shortcut failures push back. Path 30
-    // (Hod ↔ Yesod) is severity/balance — not a shortcut.
+  it('non-shortcut failure pushes the player back along the path they took (#347)', () => {
+    // design/mechanics.md § On failure: "You are pushed back one
+    // Sefirah along the path you just took." Path 30 (Hod ↔ Yesod) is
+    // severity/balance — not a shortcut — and still pushes back.
     const state = makeState({
       position: 'yesod',
       lastArrivalPathNumber: 30,
@@ -546,8 +547,24 @@ describe('acceptSetback', () => {
       sefirah: 'yesod',
       shortcut: false,
     });
-    expect(next.players[0]?.position).toBe('yesod');
-    expect(next.players[0]?.lastArrivalPathNumber).toBe(30);
+    expect(next.players[0]?.position).toBe('hod');
+    expect(next.players[0]?.lastArrivalPathNumber).toBeUndefined();
+    expect(next.separation).toBe(1);
+  });
+
+  it('records the Sefirah the player was pushed off, for the retry-next-turn rule (#347)', () => {
+    const state = makeState({
+      position: 'yesod',
+      lastArrivalPathNumber: 30,
+    });
+    const next = acceptSetback(state, { playerId: 'p1', sefirah: 'yesod' });
+    expect(next.setbackSefirotThisTurn).toEqual(['yesod']);
+  });
+
+  it('a setback with no push-back records nothing for the retry rule (#347)', () => {
+    const state = makeState({ position: 'yesod' });
+    const next = acceptSetback(state, { playerId: 'p1', sefirah: 'yesod' });
+    expect(next.setbackSefirotThisTurn).toBeUndefined();
   });
 
   it('shortcut failure with no recorded arrival path leaves position untouched (defensive)', () => {
@@ -615,28 +632,18 @@ describe('acceptSetback', () => {
     expect(next.separation).toBe(2);
   });
 
-  // ──────── #303 retro-review: validate pillarsCrossed before rollback ────────
+  // ──────── #303 retro-review, revised by #347 ────────
   //
-  // Defense-in-depth against an exploitable trust gap. Pre-#308 the
-  // rollback trusted the caller's `shortcut` flag entirely — it would
-  // happily roll the player back along ANY recorded `lastArrivalPathNumber`
-  // as long as the path's endpoints touched the current position. A
-  // buggy/malicious multiplayer client could send `{ kind:
-  // 'accept-setback', shortcut: true }` after arriving via a non-
-  // shortcut path (e.g. path 27 Netzach↔Hod) and get silently
-  // teleported with the +2 Separation tick.
-  //
-  // Fix: `rollbackPosition` verifies the path's `pillarsCrossed` is
-  // `['balance', 'balance']` (the central-pillar shortcut signature)
-  // before moving the player. On mismatch, the position is left
-  // untouched but the +2 Separation tick still fires — the player
-  // chose to accept setback, they pay the design's published cost.
+  // #303 closed a trust gap: the rollback ran only when the caller
+  // passed `shortcut: true`, so a buggy/malicious client could pick
+  // whether it was moved. Since #347 every accepted setback pushes
+  // the player back along the recorded arrival path, whatever the
+  // flag says. The flag now decides the Separation tick only.
 
-  it('shortcut failure with non-shortcut arrival path is a no-op for position, but +2 Separation still ticks', () => {
-    // Path 27 (Netzach ↔ Hod) crosses mercy/severity, not the central
-    // pillar. Even if the (buggy/malicious) caller passes
-    // `shortcut: true`, the rollback must reject the path as not
-    // actually a shortcut and leave position alone.
+  it('push-back does not depend on the shortcut flag: path 27 with shortcut=true', () => {
+    // Path 27 (Netzach ↔ Hod) crosses mercy/severity. The caller's
+    // flag is wrong, and the position result is the same as with a
+    // correct flag: back to Netzach.
     const state = makeState({
       position: 'hod',
       lastArrivalPathNumber: 27,
@@ -646,22 +653,13 @@ describe('acceptSetback', () => {
       sefirah: 'hod',
       shortcut: true,
     });
-    // Position unchanged: caller's shortcut flag was untrusted.
-    expect(next.players[0]?.position).toBe('hod');
-    // lastArrivalPathNumber NOT cleared — no rollback happened, so
-    // the field stays so subsequent legitimate flows can read it.
-    expect(next.players[0]?.lastArrivalPathNumber).toBe(27);
-    // Separation tick still applies — design semantic per
-    // `design/mechanics.md` § Shortcuts: the player asked for
-    // setback, they pay it.
+    expect(next.players[0]?.position).toBe('netzach');
+    expect(next.players[0]?.lastArrivalPathNumber).toBeUndefined();
     expect(next.separation).toBe(2);
   });
 
-  it('shortcut failure with another non-shortcut arrival path (path 28, mercy/balance) is also a no-op for position', () => {
-    // Second case to lock in the validation: path 28 Netzach↔Yesod
-    // is mercy/balance — only HALF balance, so it's NOT a central-
-    // pillar shortcut. The endpoint touches Yesod, but `pillarsCrossed`
-    // disqualifies it.
+  it('push-back does not depend on the shortcut flag: path 28 with shortcut=false', () => {
+    // Path 28 (Netzach ↔ Yesod) is mercy/balance.
     const state = makeState({
       position: 'yesod',
       lastArrivalPathNumber: 28,
@@ -669,11 +667,10 @@ describe('acceptSetback', () => {
     const next = acceptSetback(state, {
       playerId: 'p1',
       sefirah: 'yesod',
-      shortcut: true,
+      shortcut: false,
     });
-    expect(next.players[0]?.position).toBe('yesod');
-    expect(next.players[0]?.lastArrivalPathNumber).toBe(28);
-    expect(next.separation).toBe(2);
+    expect(next.players[0]?.position).toBe('netzach');
+    expect(next.separation).toBe(1);
   });
 
   it('rollback only touches the active player (other players untouched)', () => {
@@ -2883,6 +2880,21 @@ describe('acceptHoardingSetback (#332)', () => {
     const state = makeState({ position: 'chesed', id: 'p1' }, { illumination: 3, separation: 0 });
     const after = acceptHoardingSetback(state, 'p1', 'chesed');
     expect(after.illumination).toBe(3);
+  });
+
+  it('pushes the player back along the path they took (#347)', () => {
+    // design/per-sefirah-mechanics.md § Chesed: "Position rollback is
+    // unchanged (player rolls back per chassis)". Path 21 is
+    // Chesed ↔ Netzach.
+    const state = makeState(
+      { position: 'chesed', id: 'p1', lastArrivalPathNumber: 21 },
+      { separation: 0 },
+    );
+    const after = acceptHoardingSetback(state, 'p1', 'chesed');
+    expect(after.players[0]?.position).toBe('netzach');
+    expect(after.players[0]?.lastArrivalPathNumber).toBeUndefined();
+    expect(after.setbackSefirotThisTurn).toEqual(['chesed']);
+    expect(after.separation).toBe(2);
   });
 });
 

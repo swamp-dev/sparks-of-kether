@@ -9,6 +9,18 @@ describe('endTurn', () => {
     expect(endTurn(state).activePlayerId).toBe('p2');
   });
 
+  it('clears the setback record so the next turn may retry (#347)', () => {
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' })],
+        activePlayerId: 'p1',
+        setbackSefirotThisTurn: ['yesod'],
+      },
+    );
+    expect(endTurn(state).setbackSefirotThisTurn).toBeUndefined();
+  });
+
   it('wraps from the last seat back to the first', () => {
     const players = [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' }), makePlayer({ id: 'p3' })];
     const state = makeState({}, { players, activePlayerId: 'p3' });

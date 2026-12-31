@@ -999,6 +999,52 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
     expect(setback.value.next.state.phase).toBe('move');
     expect(setback.value.next.state.challengeSubPhase).toBeUndefined();
   });
+
+  it('non-shortcut failure → accept-setback pushes back, and the same turn cannot re-enter the challenge (#347)', () => {
+    // Path 30 (Hod ↔ Yesod) is not a shortcut. The player holds a
+    // second copy of The Sun (arcanum 19), so only the retry-next-turn
+    // rule stops an immediate second attempt: accept-setback lands in
+    // 'move' (#298), which has no once-per-turn limit.
+    const player = makePlayer({
+      id: 'p1',
+      position: 'yesod',
+      hand: [19],
+      lastArrivalPathNumber: 30,
+    });
+    const state = makeState(
+      {},
+      {
+        players: [player, makePlayer({ id: 'p2', position: 'malkuth' })],
+        activePlayerId: 'p1',
+        separation: 0,
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+        lastOutcome: {
+          rolled: 1,
+          statContribution: 1,
+          modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+          total: 2,
+          effectiveDC: 12,
+          pass: false,
+        },
+      },
+    );
+    const setback = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, seededRng(1));
+    expect(setback.ok).toBe(true);
+    if (!setback.ok) return;
+    const after = setback.value.next.state;
+    expect(after.separation).toBe(1);
+    expect(after.players[0]?.position).toBe('hod');
+    expect(after.phase).toBe('move');
+
+    const retry = turnReducer(setback.value.next, { kind: 'move', pathNumber: 30 }, seededRng(1));
+    expect(retry.ok).toBe(false);
+    if (retry.ok) return;
+    expect(retry.reason).toEqual({
+      kind: 'move-rejected',
+      cause: { kind: 'setback-retry-next-turn', sefirah: 'yesod' },
+    });
+  });
 });
 
 describe('turnReducer — prep-confirm: burn consumption (#281)', () => {
