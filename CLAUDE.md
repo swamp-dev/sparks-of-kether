@@ -114,7 +114,8 @@ pnpm test               # vitest run
 pnpm test:watch         # vitest watch
 pnpm test:coverage      # vitest run --coverage (mirrors CI verify)
 pnpm test:integration   # real-Supabase via local stack (mirrors CI integration)
-pnpm e2e                # playwright test (mirrors CI e2e)
+pnpm e2e                # playwright test on the host (quick iteration; skips visual-regression)
+pnpm e2e:ci             # playwright test in the Playwright container image (mirrors CI e2e)
 pnpm e2e:screenshots    # capture-only screenshots spec
 pnpm screenshots        # multi-viewport review captures (PLAYWRIGHT_RUN_REVIEW=1)
 pnpm mutation           # stryker mutation testing pilot
@@ -126,11 +127,22 @@ pnpm ci:local           # verify + build + e2e + integration. Fail-fast.
 pnpm ci:local:fast      # verify + build only.
 ```
 
-Hosted CI is the merge gate — the four-job matrix in
+Hosted CI is the merge gate — the four jobs in
 `.github/workflows/ci.yml` (verify, build, e2e, real-Supabase
-integration) runs on every PR to `main` and that green check is the
-source of truth. `pnpm ci:local` mirrors all four locally for opt-in
-sanity-checking before you push, but is no longer auto-run.
+integration) run side by side on every PR to `main`, the last three
+only when the PR touches their paths, and that green check is the
+source of truth. `pnpm ci:local` runs the same four as stages, one
+after another, with the same path filter. It is not auto-run.
+
+- **verify** is typecheck, lint, format check, the voice drift check
+  (reported, not blocking) and the unit suite with coverage thresholds.
+- **e2e** runs in the Playwright container image, on hosted CI and in
+  `pnpm ci:local` (`pnpm e2e:ci`). It needs Docker locally. The image
+  starts its own dev server, so it never tests another worktree's
+  server, and it is the only place the visual-regression baselines are
+  compared. After an intended UI change, regenerate them with
+  `pnpm e2e:ci visual-regression --update-snapshots`, look at the new
+  images, and commit them in the same PR.
 
 Skip flags for `ci:local` (local-iteration escape hatches, never set
 on the definitive pre-merge run):
