@@ -1,0 +1,18 @@
+# Journal — #375: Seeded hot-seat playthrough from setup to the Kether end screen
+
+Append-only. Never edit or delete past entries. One entry per `git push`
+on this branch.
+
+---
+
+## 2026-12-31T16:10:36-05:00 — push 1: the playthrough spec, end screen blocked by #394
+
+**Pushed:** `e2e/full-playthrough.spec.ts` and its driver `e2e/helpers/playthrough.ts`. The driver reads game facts from the DOM (whose turn, position, hand, encounter step, ritual step) and picks each click; it plays `/play?seed=375` with two hot-seat players from setup to Confirm closure in 57 turns, about 30 s of play.
+**Why:** #375 — nobody had proof that a game can be finished through the UI.
+**Notes:**
+- It cannot be finished. After Confirm closure `PlayScreen` shows the pre-ritual hold view, because it tests `isKetherHeld` before `endgame.status`; the celebration, the summary and the loss screen are unreachable. Filed as #394. The end-screen test is `test.fixme` naming it; with a one-line local patch (not committed) that test passes and seed 375 wins.
+- A sim seed is not a UI seed: `/play` draws the ritual stats from `seed + i` and the encounter draws verdict lines from the play RNG, so `pnpm sim` results do not predict a `/play?seed=N` game. Pick seeds by running the spec with `PLAYTHROUGH_SEED=N`.
+- Cards and paths are played by keyboard (Enter on the button). A mouse click on the centre of a fanned card is intercepted by its neighbour for every card but the leftmost.
+- A stall writes `stall.png` to the test's output folder and attaches the last 25 driver steps to the report; read those before the screenshot.
+- The first `/play` request on a cold dev server took over 15 s here, so navigation has its own 120 s budget.
+**Commit(s):** `b55ec0f`
