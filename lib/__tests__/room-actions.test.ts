@@ -497,9 +497,18 @@ describe('applyClientAction — react-retry', () => {
     let state = makeState(
       {},
       {
-        players: [makePlayer({ id: 'p1', position: 'gevurah', hand: [9] })],
+        players: [
+          makePlayer({
+            id: 'p1',
+            position: 'gevurah',
+            hand: [9, 11] /* #345: a second card so react-retry has something to burn */,
+          }),
+        ],
         phase: 'challenge',
         challengeSubPhase: 'prep',
+        // Real moves always seed the envelope (`initEncounterEnvelope`);
+        // the #345 retry gate reads `retryCount` from it.
+        encounter: { sefirah: 'gevurah', seed: 1, retryCount: 0 },
       },
     );
     const staged = applyClientAction(
@@ -540,6 +549,28 @@ describe('applyClientAction — react-retry', () => {
     // Retry preserves pendingModifiers (engine returns input state on
     // fail; the retry path itself doesn't mutate state).
     expect(retry.newState.pendingModifiers.cardBurns).toEqual([9]);
+
+    // #345 — over the wire, a re-confirm that stages no new burn is
+    // refused: the multiplayer path gets no free re-roll either.
+    const freeReroll = applyClientAction(
+      retry.newState,
+      {
+        kind: 'prep-confirm',
+        playerId: 'p1',
+        sefirah: 'gevurah',
+        outcome: {
+          rolled: 20,
+          statContribution: 10,
+          modifierBreakdown: { assist: 0, cardBurn: 3, sparkBurn: 0 },
+          total: 33,
+          effectiveDC: 16,
+          pass: true,
+        },
+      },
+      seededRng(1),
+    );
+    expect(freeReroll.ok).toBe(false);
+    expect(JSON.stringify(freeReroll)).toContain('retry-requires-new-burn');
   });
 });
 
