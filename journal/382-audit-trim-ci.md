@@ -91,3 +91,20 @@ listed skips the job. A deny-list fails closed.
   187 s, build 42 s, e2e 275 s, integration 60 s.
 
 **Commit(s):** `ee1da48`, `8d54f1d`, `5624dd7`, and this entry
+
+**Review round 1 of the second attempt (code-reviewer): fix.** No gap
+found in the hosted filters; three faults in the local gate, fixed in
+`b65d4bc`:
+
+- The filter fed the change list to `grep -q` through a pipe under
+  `pipefail`. On a long list `grep` left first, `printf` died of
+  SIGPIPE and the 141 read as "nothing to run": stages skipped, then
+  `ALL CI JOBS PASSED`. The lists moved to `scripts/ci-path-filter.sh`
+  (here-string), and the test now runs that script, 5000 paths
+  included.
+- `git diff --name-only` folds a rename into its new path. Now
+  `--no-renames`.
+- `scripts/e2e-container.sh` mounted only the checkout, so a worktree
+  with the usual `node_modules` symlink had no Playwright in the
+  container. This worktree has a real directory, which is why no run
+  here showed it. Tried with a symlinked and a dangling link.
