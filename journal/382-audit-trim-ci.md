@@ -52,3 +52,42 @@ absorbed the difference between two machines.
   rendered pages. Added; `ci.yml` now says how to list the import roots.
 
 **Commit(s):** `a912165..HEAD` of this push (walker fix `bea7917`, filter fix after it)
+
+---
+
+## 2026-12-31T15:35:34-05:00 — push 1 (second worker): path filters become deny-lists
+
+**Pushed:**
+
+- The entry above was written before a push that never happened: review
+  round 3 rejected the branch and the first worker was released. This
+  entry covers the same first push.
+- `ci.yml` `detect changes`: the filters are deny-lists
+  (`predicate-quantifier: 'every'`). Build and e2e share one filter and
+  skip only for a docs-only change; integration also skips for a
+  UI-only change. `scripts/ci-local.sh` mirrors it with two regexes.
+- `tests/ci/path-filters.test.ts`: derives the `@/` import closure of
+  `app` and of `tests`, and fails when a filter excludes a directory in
+  it, excludes a config file the job reads, or when the two files
+  disagree about a path.
+- Merged `origin/main` (#368) into the branch.
+
+**Why:** three review rounds each found one more directory a gated job
+reads and its allow-list missed (`data`, then `assets` and `test`, then
+all of `lib` and `engine` for integration, whose filter named a
+`lib/db` that does not exist). An allow-list fails open: what nobody
+listed skips the job. A deny-list fails closed.
+
+**Notes:**
+
+- Cost: integration now runs for most code PRs. It is 96 s hosted and
+  not the slowest job, so wall-clock does not move.
+- A skip cannot be shown on this PR: it changes the workflow, so every
+  job runs. If the quantifier were ignored, `**` would match every file
+  and every job would always run.
+- The test reads the YAML with a line parser and accepts three pattern
+  shapes only; a new shape fails the test until it is taught.
+- `ci:local` stage times on this branch, load average about 13: verify
+  187 s, build 42 s, e2e 275 s, integration 60 s.
+
+**Commit(s):** `ee1da48`, `8d54f1d`, `5624dd7`, and this entry
