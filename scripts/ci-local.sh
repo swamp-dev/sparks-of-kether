@@ -1,7 +1,19 @@
 #!/usr/bin/env bash
-# scripts/ci-local.sh — run every CI job locally, in the same order
-# as `.github/workflows/ci.yml`. Fails fast: any job that exits
-# non-zero stops the script and the overall run is red.
+# scripts/ci-local.sh — run every CI job locally. Fails fast: any job
+# that exits non-zero stops the script and the overall run is red.
+#
+# Stage here            Job in `.github/workflows/ci.yml`
+#   path filter           detect changes
+#   1. verify             typecheck + lint + test
+#   2. build              production build
+#   3. e2e                end-to-end (playwright)
+#   4. integration        real-Supabase integration
+#
+# Each stage runs the same commands as its job; change the two files
+# together. Hosted CI runs the jobs side by side, this script one
+# after another. The e2e stage runs in the same container image as
+# the hosted job (`scripts/e2e-container.sh`), so it needs Docker, as
+# the integration stage does.
 #
 # Used by `pnpm ci:local`. The point is the per-PR checklist in
 # `~/.claude/rules/local-ci-and-admin-merge.md` — every PR runs this
@@ -99,10 +111,14 @@ step() {
 ok() { printf "%s✓ %s%s\n" "$green" "$1" "$reset"; }
 fail() { printf "%s✗ %s%s\n" "$red" "$1" "$reset"; exit 1; }
 
-# 1. verify — typecheck + lint + test:coverage
-step "verify (typecheck + lint + test:coverage)"
+# 1. verify — typecheck + lint + format check + voice drift + test:coverage
+step "verify (typecheck + lint + format:check + test:coverage)"
 pnpm typecheck || fail "typecheck"
 pnpm lint || fail "lint"
+pnpm format:check || fail "format:check"
+# Soft gate, as in the hosted job (`continue-on-error`): report drift,
+# don't fail on it. See the note on that step in `ci.yml`.
+pnpm voice:check-drift || printf "%svoice drift check failed (soft gate, not blocking)%s\n" "$red" "$reset"
 pnpm test:coverage || fail "test:coverage"
 ok "verify passed"
 
@@ -120,12 +136,11 @@ if [[ "${SKIP_E2E:-}" == "1" ]]; then
   step "e2e — SKIPPED (no e2e-relevant paths changed, or SKIP_E2E=1)"
 else
   step "e2e (Playwright)"
-  # Install browsers idempotently. `--with-deps` needs sudo, which
-  # the agent can't run; the user is expected to have run that
-  # once locally. Without `--with-deps`, the binary install is
-  # idempotent and quick.
-  PLAYWRIGHT_BROWSERS_INSTALLED=1 pnpm exec playwright install chromium > /dev/null 2>&1 || true
-  PLAYWRIGHT_BROWSERS_INSTALLED=1 pnpm e2e || fail "e2e"
+  # Runs in the Playwright container image the hosted job uses, with
+  # its own dev server: it cannot pick up a server another worktree
+  # left on localhost:3000 (#390), and the visual-regression
+  # comparison renders as it does on hosted CI.
+  bash scripts/e2e-container.sh || fail "e2e"
   ok "e2e passed"
 fi
 
