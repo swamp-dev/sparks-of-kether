@@ -23,4 +23,8 @@ only the displayed DC is lowered. Reproduced before the fix, through
 `useTurn`: Accept setback on a won Chesed encounter adds +1 Separation
 (the `accept-setback` arm has no `lastOutcome.pass` guard); details on
 the ticket. The guard is out of scope here.
-**Commit(s):** `24e66d0..9483e41`
+First review round (not ship): with a Soul Door open at Chesed the gift
+preview started from the base DC and disagreed with the result line. The
+preview now starts from the DC the roll faces, and after the roll the header
+and the stat readout show the gift-reduced DC too.
+**Commit(s):** `24e66d0..HEAD` of the first push
