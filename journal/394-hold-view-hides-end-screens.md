@@ -36,3 +36,30 @@ on this branch.
   snapshot block needs `command mv -f`.
 
 **Commit(s):** `a58f684..71f08f6`, plus this entry.
+
+## 2026-12-31T19:17:20-05:00 — push 2: fixture fix for a hosted-CI failure
+
+**Pushed:** the hold-view test's deck now holds every arcanum.
+
+**Why:** hosted CI on push 1 failed in verify: "keeps the hold view for a
+player at Kether while the game is ongoing" found no hold view. Hosted CI
+tests the merge with `main`, and #402 (for #376) landed there after this
+branch was cut: a game is now lost as stranded when a climber cannot
+reach Kether with the cards outside the held hands. The fixture had one
+card in the deck, so the merged code saw a lost game. Local CI runs the
+branch head, which lacked #402, and passed.
+
+**Notes:**
+
+- The fix is in the test only. After closure every player is at Kether,
+  so the new stranded check cannot fire on a finished game.
+- Checked on a trial merge with `main` (`git merge --no-commit`, then
+  `--abort`): the `PlayScreen.kether` and `endgame` tests pass.
+- Do not wrap a trial merge in `git stash` / `git stash pop` with a clean
+  tree: the stash list is shared across worktrees, and the pop applied
+  another branch's stash. `git merge --abort` undid it; that stash entry
+  is intact.
+- A local gate on the branch head cannot see a change on `main`. When
+  `main` has moved, run the touched tests on a trial merge before pushing.
+
+**Commit(s):** `57b81f5`, plus this entry.
