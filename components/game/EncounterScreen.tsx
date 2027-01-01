@@ -1716,6 +1716,13 @@ function ReactPanel({
           = <span data-total>{outcome.total}</span> vs {outcome.effectiveDC}
         </span>
         <p className="mt-1 text-sm opacity-80">{outcome.pass ? 'Pass' : 'Fail'}</p>
+        {outcome.pass && outcome.total < outcome.effectiveDC ? (
+          // #396 — only Chesed's forced pass (a gift staged) passes a
+          // total below the DC. Say why, or the line reads as a mistake.
+          <p data-forced-pass className="mt-1 text-xs normal-case tracking-normal opacity-70">
+            A gift is given: Chesed can never fail, only unfold.
+          </p>
+        ) : null}
       </div>
       <VerdictReveal
         outcome={outcome}
