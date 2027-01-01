@@ -159,10 +159,10 @@ describe('PlayScreen — end screens after Confirm closure (#394)', () => {
   it('keeps the hold view for a player at Kether while the game is ongoing', () => {
     const arrived = makePlayer({ id: 'p1', name: 'Alex', position: 'kether', hand: [] });
     const climbing = makePlayer({ id: 'p2', name: 'Bea', position: 'tiferet', hand: [] });
-    const ongoing = makeState(
-      {},
-      { players: [arrived, climbing], activePlayerId: 'p1', deck: [0] },
-    );
+    // Every arcanum is in the deck, so the climber can still reach Kether
+    // and the game is not stranded (#376).
+    const deck = Array.from({ length: 22 }, (_, arcanum) => arcanum);
+    const ongoing = makeState({}, { players: [arrived, climbing], activePlayerId: 'p1', deck });
     render(<PlayScreen initialState={ongoing} rng={seededRng(1)} />);
 
     expect(
