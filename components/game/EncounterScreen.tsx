@@ -524,6 +524,10 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
     const soulDoorDelta = context.soulDoorDelta ?? 0;
     return baseDC + (context.shortcut ? SHORTCUT_DC_PENALTY : 0) + soulDoorDelta;
   }, [baseDC, context.shortcut, context.soulDoorDelta]);
+  // #396 — once the die is cast, the header and the stat readout show
+  // the DC the roll faced: Chesed's gifts have lowered it. In prep the
+  // gift preview carries that number.
+  const shownDC = uiSubPhase === 'prep' ? effectiveDC : effectiveDC - rolledGiftReduction;
   const soulDoorDelta = context.soulDoorDelta ?? 0;
   const showSoulDoor = soulDoorDelta < 0;
 
@@ -985,7 +989,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
           <p className="mt-1 text-sm opacity-70">
             <span className="font-hebrew">{sefirahData.hebrewName}</span>
             {' · DC '}
-            {effectiveDC}
+            {shownDC}
             {context.shortcut ? ` (shortcut +${SHORTCUT_DC_PENALTY})` : ''}
           </p>
         </div>
@@ -1039,7 +1043,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
           statLabel={context.statLabel}
           statValue={context.stat}
           projectedTotal={projectedTotal}
-          effectiveDC={effectiveDC}
+          effectiveDC={shownDC}
           glowClass={frameTokens.frameShadow}
         />
       </div>
@@ -1147,7 +1151,9 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
                   onGiftRecipientSelect: addGiftCard,
                   onGiftRemove: removeGiftCard,
                   giftRecipientCandidates,
-                  baseDC,
+                  // The DC the roll faces before the gifts: Soul Door
+                  // and shortcut tilts included (#396).
+                  dcBeforeGifts: effectiveDC,
                 }
               : {})}
           />
@@ -1210,12 +1216,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
             // gift reduction (the engine measures the overflow bonus
             // against that DC). The result line shows the reduced DC,
             // the one the prep panel promised.
-            rolledGiftReduction > 0
-              ? {
-                  ...resolvedOutcome,
-                  effectiveDC: resolvedOutcome.effectiveDC - rolledGiftReduction,
-                }
-              : resolvedOutcome
+            rolledGiftReduction > 0 ? { ...resolvedOutcome, effectiveDC: shownDC } : resolvedOutcome
           }
           onContinue={handleContinue}
           onRetry={handleRetry}
@@ -1298,7 +1299,8 @@ interface PrepPanelProps {
   readonly onGiftRecipientSelect?: (arcanum: number, recipientId: string) => void;
   readonly onGiftRemove?: (arcanum: number, recipientId: string) => void;
   readonly giftRecipientCandidates?: readonly { readonly id: string; readonly name: string }[];
-  readonly baseDC?: number;
+  /** #396 — the DC before Chesed's gifts lower it; the gift preview starts from it. */
+  readonly dcBeforeGifts?: number;
 }
 
 function PrepPanel(props: PrepPanelProps): JSX.Element {
@@ -1340,7 +1342,7 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
     onGiftRecipientSelect,
     onGiftRemove,
     giftRecipientCandidates,
-    baseDC,
+    dcBeforeGifts,
   } = props;
   return (
     <div className="mt-4 space-y-4" data-encounter-prep>
@@ -1461,9 +1463,10 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
                   ))}
                 </div>
               )}
-              {(stagedGiftCards ?? []).length > 0 && baseDC !== undefined ? (
+              {(stagedGiftCards ?? []).length > 0 && dcBeforeGifts !== undefined ? (
                 <p data-dc-preview className="text-xs opacity-70">
-                  DC {baseDC} → {baseDC - chesedGiftDcReduction((stagedGiftCards ?? []).length)} (
+                  DC {dcBeforeGifts} →{' '}
+                  {dcBeforeGifts - chesedGiftDcReduction((stagedGiftCards ?? []).length)} (
                   {(stagedGiftCards ?? []).length} gift
                   {(stagedGiftCards ?? []).length !== 1 ? 's' : ''})
                 </p>

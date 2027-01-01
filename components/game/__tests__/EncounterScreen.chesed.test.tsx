@@ -153,6 +153,10 @@ describe('EncounterScreen — Chesed with a gift staged (#396)', () => {
     const line =
       document.querySelector('[data-encounter-react] [role="status"]')?.textContent ?? '';
     expect(line).toMatch(new RegExp(`vs ${reducedDC}(?!\\d)`));
+    // The header above the dialog names the same DC.
+    expect(document.querySelector('header')?.textContent ?? '').toMatch(
+      new RegExp(`DC ${reducedDC}(?!\\d)`),
+    );
   });
 
   it('shows the same DC in both places when a Soul Door is open at Chesed', () => {
