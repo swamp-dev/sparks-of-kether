@@ -146,6 +146,17 @@ describe('EncounterScreen — Chesed with a gift staged (#396)', () => {
     expect(state().lastOutcome?.pass).toBe(true);
   });
 
+  it('explains a pass whose total is below the DC, and only that one', () => {
+    // "1 + 8 + 0 = 9 vs 11 / Pass" reads as a mistake without a reason.
+    vi.useFakeTimers();
+    rollAtChesed(() => 1);
+    expect(document.querySelector('[data-forced-pass]')?.textContent).toMatch(/never fail/i);
+
+    cleanup();
+    rollAtChesed(({ reducedDC }) => reducedDC - STAT);
+    expect(document.querySelector('[data-forced-pass]')).toBeNull();
+  });
+
   it('shows the same DC in the result line as in the DC preview', () => {
     vi.useFakeTimers();
     const { reducedDC } = rollAtChesed(({ reducedDC }) => reducedDC - STAT);
