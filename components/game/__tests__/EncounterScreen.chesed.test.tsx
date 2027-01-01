@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { renderHook } from '@testing-library/react';
 import { EncounterScreen } from '../EncounterScreen';
 import type { ChallengeContext } from '@/lib/challenge-types';
@@ -62,9 +62,13 @@ function makeChesedGiftState(): GameState {
 
 /**
  * Mount the encounter with a d20 the test decides. `rollFor` receives
- * the reduced DC the prep panel shows and returns the face to roll.
+ * the two DCs the prep panel's preview shows (before and after the
+ * gifts) and returns the face to roll.
  */
-function rollAtChesed(rollFor: (reducedDC: number) => number): {
+function rollAtChesed(
+  rollFor: (dcs: { readonly reducedDC: number; readonly baseDC: number }) => number,
+  context: ChallengeContext = chesedContext,
+): {
   readonly reducedDC: number;
   readonly baseDC: number;
   readonly state: () => GameState;
@@ -81,7 +85,7 @@ function rollAtChesed(rollFor: (reducedDC: number) => number): {
   if (!player) throw new Error('test setup: active player missing');
   const Wrapper = (): JSX.Element => (
     <EncounterScreen
-      context={chesedContext}
+      context={context}
       rng={rng}
       mode="hot-seat"
       turn={result.current}
@@ -96,7 +100,7 @@ function rollAtChesed(rollFor: (reducedDC: number) => number): {
   if (!match) throw new Error(`test setup: no DC preview, got "${preview}"`);
   const baseDC = Number(match[1]);
   const reducedDC = Number(match[2]);
-  face = rollFor(reducedDC);
+  face = rollFor({ reducedDC, baseDC });
 
   act(() => {
     fireEvent.click(screen.getByRole('button', { name: /^Roll$/ }));
@@ -117,7 +121,7 @@ describe('EncounterScreen — Chesed with a gift staged (#396)', () => {
   it('shows Pass and Continue for a roll between the reduced and the base DC', () => {
     vi.useFakeTimers();
     // total = reduced DC: passes the reduced DC, fails the base DC.
-    const { reducedDC, baseDC, state } = rollAtChesed((reduced) => reduced - STAT);
+    const { reducedDC, baseDC, state } = rollAtChesed(({ reducedDC }) => reducedDC - STAT);
     expect(reducedDC).toBeLessThan(baseDC);
 
     const result = document.querySelector('[data-encounter-react] [role="status"]');
@@ -144,23 +148,42 @@ describe('EncounterScreen — Chesed with a gift staged (#396)', () => {
 
   it('shows the same DC in the result line as in the DC preview', () => {
     vi.useFakeTimers();
-    const { reducedDC } = rollAtChesed((reduced) => reduced - STAT);
+    const { reducedDC } = rollAtChesed(({ reducedDC }) => reducedDC - STAT);
 
     const line =
       document.querySelector('[data-encounter-react] [role="status"]')?.textContent ?? '';
     expect(line).toMatch(new RegExp(`vs ${reducedDC}(?!\\d)`));
   });
 
-  it('gives no overflow bonus for a roll that passes only the reduced DC', () => {
-    // The +1 Illumination overflow is for a roll that would have passed
-    // the base DC. A roll between the two DCs and a natural 1 both fall
-    // short of it, so they must leave the same Illumination.
+  it('shows the same DC in both places when a Soul Door is open at Chesed', () => {
+    // Three signs have a Soul Door at Chesed (DC −2). The gifts lower
+    // the DC the Door has already lowered.
     vi.useFakeTimers();
-    const between = rollAtChesed((reduced) => reduced - STAT);
-    const betweenIllumination = between.state().illumination;
-    document.body.innerHTML = '';
-    const low = rollAtChesed(() => 1);
+    const open = rollAtChesed(({ reducedDC }) => reducedDC - STAT, {
+      ...chesedContext,
+      soulDoorDelta: -2,
+    });
+    const line = document.querySelector('[data-encounter-react] [role="status"]')?.textContent;
+    expect(line ?? '').toMatch(new RegExp(`vs ${open.reducedDC}(?!\\d)`));
 
-    expect(betweenIllumination).toBe(low.state().illumination);
+    cleanup();
+    const closed = rollAtChesed(({ reducedDC }) => reducedDC - STAT);
+    expect(open.baseDC).toBe(closed.baseDC - 2);
+    expect(open.reducedDC).toBe(closed.reducedDC - 2);
+  });
+
+  it('keeps the overflow bonus for a roll that passes the base DC, and only for that', () => {
+    // The +1 Illumination overflow is for a roll that would have passed
+    // the DC without the gifts. A roll between the two DCs and a natural
+    // 1 both fall short of it.
+    vi.useFakeTimers();
+    const low = rollAtChesed(() => 1).state().illumination;
+    cleanup();
+    const between = rollAtChesed(({ reducedDC }) => reducedDC - STAT).state().illumination;
+    cleanup();
+    const over = rollAtChesed(({ baseDC }) => baseDC - STAT).state().illumination;
+
+    expect(between).toBe(low);
+    expect(over).toBe(low + 1);
   });
 });
