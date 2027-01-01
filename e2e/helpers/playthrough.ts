@@ -334,8 +334,7 @@ export interface RefusedMove {
 }
 
 export interface PlaythroughResult {
-  /** `closure-confirmed` only when asked to stop there (`until: 'closure'`). */
-  readonly outcome: 'won' | 'lost' | 'closure-confirmed';
+  readonly outcome: 'won' | 'lost';
   readonly turns: number;
   /** Sefirot each player stood on, in order, starting at Malkuth. */
   readonly journeys: Readonly<Record<string, readonly SefirahKey[]>>;
@@ -406,11 +405,7 @@ function firstLine(error: unknown): string {
  * the phase and a screenshot attached to the report — when a click
  * changes nothing or the game outlasts `MAX_TURNS`.
  */
-export async function playthrough(
-  page: Page,
-  testInfo: TestInfo,
-  options: { readonly until: 'end-screen' | 'closure' } = { until: 'end-screen' },
-): Promise<PlaythroughResult> {
+export async function playthrough(page: Page, testInfo: TestInfo): Promise<PlaythroughResult> {
   let turn = 1;
   let turnOwner = '';
   let turnOver = false;
@@ -598,21 +593,6 @@ export async function playthrough(
           await act(view, 'Confirm closure', () =>
             screen.locator('[data-action="threshold-confirm"]').click(),
           );
-          if (options.until === 'closure') {
-            return {
-              outcome: 'closure-confirmed',
-              turns: turn,
-              journeys,
-              encounters,
-              retryRefusals: refusals,
-              refusedMoves,
-              trialsRolled,
-              closure,
-              sawCelebration,
-              finalIllumination: lastMeters.illumination,
-              finalSeparation: lastMeters.separation,
-            };
-          }
         }
       } else {
         // The hold view: the last player has just stepped into Kether and

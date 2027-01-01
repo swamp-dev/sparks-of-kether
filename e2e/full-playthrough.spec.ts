@@ -17,12 +17,8 @@ import type { PlaythroughResult } from './helpers/playthrough';
  * screen), never on pixels or on a particular roll. A stall fails with
  * the turn number, the phase and a screenshot attached to the report.
  *
- * Two tests, because of #394: after Confirm closure `/play` shows the
- * pre-ritual hold view instead of the end screen, so the celebration and
- * the journey summary cannot be reached. The first test proves everything
- * up to that click. The second is the ticket's real goal and is `fixme`
- * until #394 is fixed — then delete the `fixme`, and the first test with
- * it: the second covers everything the first does.
+ * The game ends on its end screen: the Kether celebration, then the
+ * journey summary (#394 — the hold view used to hide both).
  *
  * One bug the game passes on the way is tolerated, and reported: the
  * Retry that does nothing at Chesed (#396 — seed 375 meets one). The
@@ -51,7 +47,6 @@ const GAME_TIMEOUT_MS = 360_000;
 async function play(
   page: Page,
   testInfo: TestInfo,
-  until: 'end-screen' | 'closure',
 ): Promise<{ result: PlaythroughResult; pageErrors: readonly string[] }> {
   // A render that throws leaves an error overlay, which the driver would
   // read as "the screen changed". No game step may throw.
@@ -59,7 +54,7 @@ async function play(
   page.on('pageerror', (error) => pageErrors.push(error.message));
   await setUpHotSeatGame(page, { seed: SEED, playerCount: PLAYER_COUNT });
   const started = Date.now();
-  const result = await playthrough(page, testInfo, { until });
+  const result = await playthrough(page, testInfo);
   testInfo.annotations.push({
     type: 'playthrough',
     description:
@@ -111,30 +106,11 @@ function expectACompleteClimb(result: PlaythroughResult): void {
   expect(result.closure?.projected).toBeGreaterThanOrEqual(result.closure?.target ?? Infinity);
 }
 
-test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Final Threshold's closure`, async ({
+test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Kether end screen`, async ({
   page,
 }, testInfo) => {
   test.setTimeout(GAME_TIMEOUT_MS);
-  const { result, pageErrors } = await play(page, testInfo, 'closure');
-
-  expect(result.outcome).toBe('closure-confirmed');
-  expectACompleteClimb(result);
-  // Confirm closure ends the ritual: the closure panel gives way to a
-  // screen of the game. Today that is the hold view (#394); once fixed,
-  // the celebration.
-  await expect(
-    page.locator('[data-final-threshold-screen][data-sub-phase="hold"], [data-kether-celebration]'),
-  ).toBeVisible();
-  expect(pageErrors, 'uncaught errors after Confirm closure').toEqual([]);
-});
-
-// #394: after Confirm closure the hold view hides the win and loss
-// screens, so no hot-seat game can reach its end screen.
-test.fixme(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Kether end screen (#394)`, async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(GAME_TIMEOUT_MS);
-  const { result, pageErrors } = await play(page, testInfo, 'end-screen');
+  const { result, pageErrors } = await play(page, testInfo);
 
   expectACompleteClimb(result);
 
