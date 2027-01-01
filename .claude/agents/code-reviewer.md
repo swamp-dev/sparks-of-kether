@@ -118,7 +118,7 @@ No Critical or [high] Significant findings — ship.
 
 (Sample verdict line above. Replace with your actual verdict; the
 line must contain exactly one of `ship`, `fix`, `rework`, or `block`
-— see semantics + parser notes below.)
+— see the semantics below.)
 
 Verdict semantics:
 - **ship** — no Critical, no Significant marked `[high]`. Improvements
@@ -129,11 +129,10 @@ Verdict semantics:
 - **rework** — design or approach is wrong; fixes won't be small.
 - **block** — must not merge as-is (security, data-loss, gate-bypass).
 
-The verdict line is read by `/finish-ticket` step 8.5 (word-boundary
-match; precedence block > rework > fix > ship). Keep the line clean —
-one verb, then a short reason. Don't write "no blockers" inside a
-fix/block verdict line; word-boundary matching still trips on ambiguous
-prose.
+The caller relies on the verdict line for its merge evidence
+(`docs/workflow.md` § Self-merge authority). Keep the line clean — one
+verb, then a short reason, so it cannot be misread. Don't write "no
+blockers" inside a fix/block verdict line.
 
 # Handling incomplete context
 

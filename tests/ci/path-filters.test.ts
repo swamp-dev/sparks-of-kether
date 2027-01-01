@@ -152,7 +152,7 @@ const DOCS_ONLY = [
   'journal/382-audit-trim-ci.md',
   'design/mechanics.md',
   'reference/paths.md',
-  '.claude/skills/ship-ticket/SKILL.md',
+  '.claude/agents/code-reviewer.md',
   'components/game/README.md',
 ];
 

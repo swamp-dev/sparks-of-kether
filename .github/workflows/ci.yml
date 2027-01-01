@@ -32,10 +32,10 @@ jobs:
   # the unit suite catch more than just runtime regressions and they
   # are cheap.
   #
-  # `.claude/skills/ship-ticket/SKILL.md` step 4 documents how the
-  # merge gate interprets `skipped` here: a job that skips because
-  # its filter didn't match counts as success-equivalent, provided
-  # `verify` and `changes` both passed.
+  # `docs/workflow.md` § Self-merge authority documents how the merge
+  # gate interprets `skipped` here: a job that skips because its filter
+  # didn't match counts as success-equivalent, provided `verify` and
+  # `changes` both passed.
   changes:
     name: detect changes
     runs-on: ubuntu-latest
