@@ -120,7 +120,7 @@ describe('EncounterScreen — Chesed with a gift staged (#396)', () => {
     const { reducedDC, baseDC, state } = rollAtChesed((reduced) => reduced - STAT);
     expect(reducedDC).toBeLessThan(baseDC);
 
-    const result = document.querySelector('[data-result]');
+    const result = document.querySelector('[data-encounter-react] [role="status"]');
     expect(result?.getAttribute('data-result')).toBe('pass');
     expect(result?.textContent).toMatch(/Pass/);
     expect(document.querySelector('[data-action="continue"]')).not.toBeNull();
@@ -135,7 +135,9 @@ describe('EncounterScreen — Chesed with a gift staged (#396)', () => {
 
     expect(document.querySelector('[data-fail-choice="retry"]')).toBeNull();
     expect(document.querySelector('[data-fail-choice="accept"]')).toBeNull();
-    expect(document.querySelector('[data-result]')?.getAttribute('data-result')).toBe('pass');
+    expect(
+      document.querySelector('[data-encounter-react] [role="status"]')?.getAttribute('data-result'),
+    ).toBe('pass');
     expect(document.querySelector('[data-action="continue"]')).not.toBeNull();
     expect(state().lastOutcome?.pass).toBe(true);
   });
@@ -144,7 +146,8 @@ describe('EncounterScreen — Chesed with a gift staged (#396)', () => {
     vi.useFakeTimers();
     const { reducedDC } = rollAtChesed((reduced) => reduced - STAT);
 
-    const line = document.querySelector('[data-result]')?.textContent ?? '';
+    const line =
+      document.querySelector('[data-encounter-react] [role="status"]')?.textContent ?? '';
     expect(line).toMatch(new RegExp(`vs ${reducedDC}(?!\\d)`));
   });
 

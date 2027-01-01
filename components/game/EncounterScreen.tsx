@@ -212,6 +212,10 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   // pair so the resolve / react sub-states have both the d20 face and
   // the modifier breakdown.
   const [resolvedOutcome, setResolvedOutcome] = useState<CheckOutcome | null>(null);
+  // #396 — Chesed's gift DC reduction in force when the die was rolled.
+  // The engine clears `pendingModifiers` on a pass, so the react panel
+  // cannot read the gift count back from state.
+  const [rolledGiftReduction, setRolledGiftReduction] = useState(0);
   const [committedModifiers, setCommittedModifiers] = useState<CheckModifiers | null>(null);
   /**
    * Animation lag flag. The engine sets `challengeSubPhase: 'react'`
@@ -727,25 +731,30 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
       rng,
     });
 
-    if (mode === 'hot-seat') {
-      // Hot-seat: collapse the staging into one shot via the
-      // `submitChallenge` wrapper. The wrapper synthesizes per-step
-      // modifier events from the active player's hand / sparks and
-      // confirms with the supplied outcome.
-      turn.submitChallenge(context.sefirah, modifiers, outcome);
-    } else {
-      // Multiplayer: every modifier was already staged via
-      // `prepAddModifier` events. Just confirm.
-      turn.prepConfirm(context.sefirah, outcome);
-    }
-    setResolvedOutcome(outcome);
+    // Hot-seat: collapse the staging into one shot via the
+    // `submitChallenge` wrapper. The wrapper synthesizes per-step
+    // modifier events from the active player's hand / sparks and
+    // confirms with the supplied outcome.
+    // Multiplayer: every modifier was already staged via
+    // `prepAddModifier` events. Just confirm.
+    const confirmed =
+      mode === 'hot-seat'
+        ? turn.submitChallenge(context.sefirah, modifiers, outcome)
+        : turn.prepConfirm(context.sefirah, outcome);
+    // #396 — the engine has the last word on pass or fail: it passes
+    // every Chesed roll while a gift is staged, whatever the pre-roll
+    // says. Show the outcome it settled on, so the dialog never offers
+    // Retry or Accept setback for an encounter the engine has passed.
+    const settled = confirmed.ok ? confirmed.value.outcome : outcome;
+    setResolvedOutcome(settled);
+    setRolledGiftReduction(isChesed ? chesedGiftDcReduction(stagedGiftCards.length) : 0);
     setCommittedModifiers(modifiers);
     // Pick the avatar's verdict variant alongside the d20 (#277) so
     // both come from the same rng and replay deterministically under
     // a seeded test. Skipped when the context has no sign (demo /
     // tests without a player) — the fallback placeholder renders.
     if (avatarHasCopy && context.playerSign !== undefined) {
-      const outcomeKey = outcome.pass ? 'pass' : 'fail';
+      const outcomeKey = settled.pass ? 'pass' : 'fail';
       const line = pickVerdict(
         pantheon.sefirahVerdicts,
         avatarKey,
@@ -1196,7 +1205,18 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
 
       {uiSubPhase === 'react' && resolvedOutcome !== null ? (
         <ReactPanel
-          outcome={resolvedOutcome}
+          outcome={
+            // #396 — the pre-roll runs against the DC without Chesed's
+            // gift reduction (the engine measures the overflow bonus
+            // against that DC). The result line shows the reduced DC,
+            // the one the prep panel promised.
+            rolledGiftReduction > 0
+              ? {
+                  ...resolvedOutcome,
+                  effectiveDC: resolvedOutcome.effectiveDC - rolledGiftReduction,
+                }
+              : resolvedOutcome
+          }
           onContinue={handleContinue}
           onRetry={handleRetry}
           onAccept={handleAccept}
@@ -1443,8 +1463,7 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
               )}
               {(stagedGiftCards ?? []).length > 0 && baseDC !== undefined ? (
                 <p data-dc-preview className="text-xs opacity-70">
-                  DC {baseDC} →{' '}
-                  {baseDC - Math.min((stagedGiftCards ?? []).length + 1, CHESED_DC_REDUCTION_CAP)} (
+                  DC {baseDC} → {baseDC - chesedGiftDcReduction((stagedGiftCards ?? []).length)} (
                   {(stagedGiftCards ?? []).length} gift
                   {(stagedGiftCards ?? []).length !== 1 ? 's' : ''})
                 </p>
@@ -1559,6 +1578,15 @@ function Stepper({ kind, label, value, max, onChange, locked }: StepperProps): J
       </div>
     </div>
   );
+}
+
+/**
+ * How far Chesed's staged gifts lower the DC: 2 for the first gift, 1
+ * for each further one, capped. Mirrors the engine's own fold
+ * (`resolveChallenge`, "Chesed Overflow").
+ */
+function chesedGiftDcReduction(giftCount: number): number {
+  return giftCount > 0 ? Math.min(giftCount + 1, CHESED_DC_REDUCTION_CAP) : 0;
 }
 
 interface ResolvePanelProps {
