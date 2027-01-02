@@ -16,12 +16,7 @@ import { drawNCards, drawToHand, MEDITATE_DRAW } from '@/engine/draws';
 import type { Rng } from '@/engine/rng';
 import { HAND_CAP } from '@/engine/setup';
 import { discard, endTurn } from '@/engine/turn';
-import {
-  EMPTY_PENDING_MODIFIERS,
-  type GameState,
-  type MoveRejection,
-  type TurnPhase,
-} from '@/engine/types';
+import { EMPTY_PENDING_MODIFIERS, type GameState, type MoveRejection } from '@/engine/types';
 import { initEncounterEnvelope } from './turn-machine';
 import {
   turnReducer,
@@ -186,20 +181,6 @@ export type ApplyActionRejection =
   | {
       readonly kind: 'meditate';
       readonly cause: 'unknown-player' | 'already-meditated' | 'wrong-phase';
-    }
-  | {
-      // #522: mirrors `turnReducer`'s `allowEndTurn` gate at
-      // `lib/turn-machine.ts:1423`. Surfaces when an HTTP-level
-      // bypass (cheating client / racing tabs / future code path)
-      // sends end-turn from a phase that should silently skip the
-      // turn — instead we reject so the caller can render a precise
-      // message instead of pretending the seat rotated.
-      readonly kind: 'end-turn';
-      readonly cause: {
-        readonly kind: 'wrong-phase';
-        readonly expected: TurnPhase;
-        readonly actual: TurnPhase;
-      };
     }
   | { readonly kind: 'kether'; readonly cause: KetherRejection }
   | { readonly kind: 'unknown-action' };
@@ -378,38 +359,9 @@ export function applyClientAction(
       return { ok: true, newState: after };
     }
     case 'end-turn': {
-      // #522: close the HTTP-level skip-turn bypass. A fresh-`'move'`
-      // player who has neither meditated nor moved must not be able
-      // to skip their turn by POSTing `end-turn` directly through the
-      // events route — the UI does not render an End Turn button in
-      // that state, so any dispatch reaching the dispatcher is a
-      // cheating client / racing tabs / future code path. Mirrors
-      // the corresponding reducer gate at `lib/turn-machine.ts:1423`
-      // for this specific case (move without meditate).
-      //
-      // Scope: this guard fires for `'move'` only when NEITHER
-      // `meditatedThisTurn` nor `movedThisTurn` is set — i.e. the
-      // player has neither moved nor meditated yet this turn. Other
-      // phase asymmetries between the dispatcher and the reducer
-      // (e.g. `'challenge'` or `'kether'` end-turn) pre-date this
-      // ticket and have load-bearing exercises in integration tests.
-      if (
-        state.phase === 'move' &&
-        state.meditatedThisTurn !== true &&
-        state.movedThisTurn !== true
-      ) {
-        return {
-          ok: false,
-          error: {
-            kind: 'end-turn',
-            cause: {
-              kind: 'wrong-phase',
-              expected: 'end',
-              actual: state.phase,
-            },
-          },
-        };
-      }
+      // #357: a turn may be passed, so end-turn from a fresh `'move'`
+      // phase rotates the seat, as `turnReducer` does. The #522 guard
+      // that refused it is gone with the rule it enforced.
       // #503 (post-meditate cap check): if the active player is over
       // HAND_CAP at end-turn time, set `pendingDiscard` and return
       // *without* rotating the seat. Mirrors the engine reducer's arm

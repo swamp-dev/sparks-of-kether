@@ -25,7 +25,9 @@ function strandedAtMalkuth(hand: readonly number[]): GameState {
   const base = makeFullGame({ playerCount: 2, seed: 1 });
   return {
     ...base,
-    players: base.players.map((p) => (p.id === base.activePlayerId ? { ...p, hand: [...hand] } : p)),
+    players: base.players.map((p) =>
+      p.id === base.activePlayerId ? { ...p, hand: [...hand] } : p,
+    ),
   };
 }
 

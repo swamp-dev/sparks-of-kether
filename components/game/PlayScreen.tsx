@@ -883,23 +883,12 @@ export function PlayScreen({
                   />
                 ) : null}
                 {/*
-                 * #503: post-Meditate, the player remains in `'move'`
-                 * phase but may not want to play one of their freshly
-                 * drawn cards (e.g. they meditated for a path-key that
-                 * still hasn't surfaced). The End turn affordance must
-                 * be reachable from `'move'` in that case. Pre-#503 the
-                 * Meditate path transitioned straight to `'end'` so this
-                 * affordance was not needed.
-                 *
-                 * Gate: only show End turn from `'move'` when the player
-                 * has already meditated this turn. Without that gate the
-                 * player could end their turn cold (no Move, no Meditate),
-                 * which violates the engine invariant that every turn does
-                 * something.
+                 * #357: End turn is on offer for the whole of `'move'`
+                 * and `'end'`. A turn may be passed: a player with no
+                 * playable card is not made to Meditate and shed first.
+                 * While a shed is owed the button is disabled (#355).
                  */}
-                {turn.phase === 'end' ||
-                (turn.phase === 'move' &&
-                  (turn.state.meditatedThisTurn === true || turn.state.movedThisTurn === true)) ? (
+                {turn.phase === 'end' || turn.phase === 'move' ? (
                   <button
                     type="button"
                     onClick={() => turn.endTurn()}
@@ -1145,10 +1134,7 @@ export function PlayScreen({
                       disabled={!isMyTurn || turn.state.meditatedThisTurn === true}
                     />
                   ) : null}
-                  {turn.phase === 'end' ||
-                  (turn.phase === 'move' &&
-                    (turn.state.meditatedThisTurn === true ||
-                      turn.state.movedThisTurn === true)) ? (
+                  {turn.phase === 'end' || turn.phase === 'move' ? (
                     <button
                       type="button"
                       onClick={() => turn.endTurn()}

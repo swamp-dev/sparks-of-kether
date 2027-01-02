@@ -2009,14 +2009,12 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
     }
 
     case 'end-turn': {
-      // End Turn is permitted from 'move' when the player has already
-      // meditated (#503) or moved (#298) this turn — both are complete
-      // turn-actions that satisfy the "did something" invariant. Without
-      // these branches a player at the end of their options (no usable
-      // paths, already meditated) is softlocked.
-      const allowEndTurn =
-        phase === 'end' ||
-        (phase === 'move' && (state.meditatedThisTurn === true || state.movedThisTurn === true));
+      // End Turn is permitted from 'end' and from 'move'. #357: a turn
+      // may be passed, so 'move' needs no Meditate (#503) or Move
+      // (#298) first. A player with no playable card is never forced
+      // to Meditate and shed just to hand the turn on. 'challenge' and
+      // 'kether' still refuse: an open encounter must resolve.
+      const allowEndTurn = phase === 'end' || phase === 'move';
       if (!allowEndTurn) {
         return { ok: false, reason: { kind: 'wrong-phase', expected: 'end', actual: phase } };
       }

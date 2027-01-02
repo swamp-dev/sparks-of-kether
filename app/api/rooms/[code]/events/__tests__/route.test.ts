@@ -289,29 +289,36 @@ describe('POST /api/rooms/[code]/events — authorization gate (#35)', () => {
     ).toBe(false);
   });
 
-  it('returns 422 with action-rejected when end-turn fires from move-without-meditate (#522)', async () => {
-    // Pin the HTTP boundary for the new wrong-phase guard. The
-    // shared beforeEach snapshot is phase 'move' with no
-    // meditatedThisTurn — exactly the bug case the dispatcher gate
-    // now rejects. The route surfaces apply.error as 422
-    // action-rejected with the dispatcher's `{ kind: 'end-turn',
-    // cause: { kind: 'wrong-phase', expected, actual } }` shape
-    // intact in `detail`.
+  it('passes the turn: end-turn from a fresh move phase is accepted (#357)', async () => {
+    // The shared beforeEach snapshot is phase 'move' with no Move and
+    // no Meditate. #357 made the pass legal, so the #522 rejection of
+    // this request is gone and the seat rotates.
     getUserResult = { data: { user: { id: 'p1' } }, error: null };
     const res = await POST(
       makeRequest({ kind: 'end-turn', playerId: 'p1' }, { authorization: 'Bearer p1-token' }),
       { params: { code: 'ABCDEF' } },
     );
+    expect(res.status).toBe(200);
+    expect(snapshotWriteCount).toBe(1);
+  });
+
+  it('returns 422 with action-rejected when the dispatcher refuses the action', async () => {
+    // Pin the HTTP boundary for a dispatcher rejection: path 11 joins
+    // Kether and Chokmah, so a player at Malkuth cannot travel it.
+    // The route surfaces apply.error as 422 action-rejected with the
+    // dispatcher's `{ kind, cause }` shape intact in `detail`.
+    getUserResult = { data: { user: { id: 'p1' } }, error: null };
+    const res = await POST(
+      makeRequest(
+        { kind: 'move', playerId: 'p1', pathNumber: 11 },
+        { authorization: 'Bearer p1-token' },
+      ),
+      { params: { code: 'ABCDEF' } },
+    );
     expect(res.status).toBe(422);
-    const body = (await res.json()) as {
-      error: string;
-      detail: { kind: string; cause: { kind: string; expected: string; actual: string } };
-    };
+    const body = (await res.json()) as { error: string; detail: { kind: string } };
     expect(body.error).toBe('action-rejected');
-    expect(body.detail.kind).toBe('end-turn');
-    expect(body.detail.cause.kind).toBe('wrong-phase');
-    expect(body.detail.cause.expected).toBe('end');
-    expect(body.detail.cause.actual).toBe('move');
+    expect(body.detail.kind).toBe('move');
     // Snapshot must NOT have been written.
     expect(snapshotWriteCount).toBe(0);
     // Pin the route's audit behaviour on the 422 path: unlike the

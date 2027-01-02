@@ -883,10 +883,7 @@ describe('applyClientAction — end-turn', () => {
   });
 
   it('a passed turn over the hand cap still owes the shed first (#357 / #503)', () => {
-    const players = [
-      makePlayer({ id: 'p1', hand: [1, 2, 3, 4, 5, 6] }),
-      makePlayer({ id: 'p2' }),
-    ];
+    const players = [makePlayer({ id: 'p1', hand: [1, 2, 3, 4, 5, 6] }), makePlayer({ id: 'p2' })];
     const state = makeState({}, { players, activePlayerId: 'p1', phase: 'move' });
     const result = applyClientAction(state, { kind: 'end-turn', playerId: 'p1' }, seededRng(1));
     expect(result.ok).toBe(true);
