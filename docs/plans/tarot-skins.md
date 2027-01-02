@@ -5,8 +5,8 @@ this document. The implementation tickets are listed under
 [Filed tickets](#filed-tickets).
 
 **Owner:** the decisions this plan needs from you are in
-[Open questions](#open-questions). Q1 blocks #424; nothing else is
-blocked.
+[Open questions](#open-questions). Q1 blocks #424 and any further historical
+deck; no other filed ticket is blocked.
 
 The owner's request (orchestrator pane, 2027-01-02): "the tarot cards
 are skinnable too, from custom svgs we will generate to the marseille
@@ -114,7 +114,7 @@ interface SkinManifestBase {
     sourceUrl?: string; // where the files came from
     creditLine?: string; // shown verbatim when the source asks for one
     generatorRecord?: string; // repo path of the model and prompt record, for generated art (#409)
-    licenceFile: string; // repo path of the LICENSE.md with the per-file table
+    licenceFile?: string; // repo path of the LICENSE.md with the per-file table; required when the skin ships asset files
   };
   licence: {
     status: 'public-domain' | 'cc0' | 'cc-by' | 'project-original';
@@ -129,6 +129,12 @@ page, dimensions, hash) lives in the `licenceFile`, not in the manifest.
 There is no `version` field: a skin is code in the repo, and git history
 is its version.
 
+`validateSkinEnvelope` is the check both kinds share: the id, the
+licence evidence, and a `licenceFile` when the skin ships asset files.
+It reads no files, so it is safe to import anywhere. A skin made only of
+colour tokens (the tree's `classic` skin, #415) ships no files and needs
+no `licenceFile`.
+
 Rules that hold for both kinds:
 
 | Topic          | Rule                                                                                                                   |
@@ -137,7 +143,7 @@ Rules that hold for both kinds:
 | Shipped assets | `public/skins/<kind>/<id>/`                                                                                            |
 | Source assets  | a scanned skin: `assets/skins/<kind>/<id>/` with `LICENSE.md` and `SHA1SUMS`; generated art: see below                 |
 | Fallback       | every missing piece falls back to that kind's default skin; an unknown id resolves to the default                      |
-| Validation     | a unit test validates every registered skin; a skin with no licence evidence fails CI                                  |
+| Validation | `validateSkinEnvelope` (`data/skins/validate.ts`, #422) checks every skin of either kind; a unit test runs it; a skin with no licence evidence fails CI (`project-original` excepted) |
 | Setting        | one `localStorage` key per kind: `sok.cardSkinId`, `sok.treeSkinId`                                                    |
 | Demo URL       | the kind's demo route takes `?skin=<id>`                                                                               |
 | Credits        | `/about` lists every registered skin from the registry                                                                 |
@@ -203,7 +209,7 @@ interface CardSkin extends SkinManifestBase {
 
 | Field                                                       | Required | Notes                                                               |
 | ----------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
-| envelope fields                                             | yes      | see above                                                           |
+| envelope fields | as typed | a `?` in the interface above marks an optional field |
 | `basePath`, `format`, `art`                                 | yes      |                                                                     |
 | `cards`                                                     | yes      | may be partial; a missing card comes from the default skin          |
 | `cardArt`                                                   | no       | for a card whose figure sits lower or higher than the deck's others |
@@ -229,8 +235,8 @@ another deck's crop would be cut in the wrong place.
 
 **The registry ships to the browser; the validator does not.** The
 registry (`data/skins/cards/index.ts`) is imported by the card
-component. `validateCardSkin` checks that each listed file exists, so it
-reads the filesystem: it lives in `data/skins/cards/validate.ts`, is
+component. `validateCardSkin` runs `validateSkinEnvelope` and then checks that each
+listed file exists, so it reads the filesystem: it lives in `data/skins/cards/validate.ts`, is
 imported only by tests, and takes the asset root as a parameter so a
 test can point it at a fixture folder.
 
@@ -246,7 +252,7 @@ with no deck-specific art. See Q5.
 | Text         | printed titles, cropped out where possible   | none: no `<text>` in the file                                          |
 | Treatment    | `void` (the duotone hides scan colour casts) | `natural`, drawn in the game's palette                                 |
 | Sefirah tint | `tint: true`, as today                       | `tint: true` gives per-card accent for free                            |
-| Provenance   | source, edition, SHA-1 table                 | `project-original`; `generatorRecord` when a model made the art (#409) |
+| Provenance | source, edition, SHA-1 table | `project-original` when drawn by hand; see below when a model made the art |
 
 An SVG skin file is loaded through the card's `<image>` element, the
 same as a WebP. That has three consequences, and they are the rules:
@@ -275,6 +281,13 @@ make a skin code instead of data.
 pantheon-themed deck is its proposed ticket 7, which is not filed. That
 deck would be generated raster art, so it would arrive as a
 `format: 'webp'` skin, not as SVG.
+
+**Licence status of model-made art.** The pantheon plan's question 7
+asks whether generated images keep the CC0 waiver that
+`assets/portraits/LICENSE.md` uses; it recommends yes and is not yet
+answered. A generated skin, raster or SVG, takes `status: 'cc0'` if the
+owner keeps the waiver and `'project-original'` if not, and sets
+`generatorRecord` either way.
 
 ## Deck survey
 
@@ -341,8 +354,8 @@ Q1.
 | Della Rocca pattern (soprafino family), Armanino, Genoa, about 1887 | Life + 70 not shown: the artist's death date is not established. Published about 1887, so public domain in the US only. BnF, Gallica ark `btv1b10539491r`; Commons category (156 files, tags `PD-France`, `PD-US-expired`, `PD-old-assumed`): <https://commons.wikimedia.org/wiki/Category:Jeu_de_tarot_au_portait_du_Pi%C3%A9mont_dit_%22Della_Rocca%22_-_jeu_de_cartes,_estampe_-_btv1b10539491r>. Notice: <https://catalogue.bnf.fr/ark:/12148/cb40918774n> |
 | Visconti-Sforza | Only 20 of 22 trumps survive (Devil and Tower are lost: <https://en.wikipedia.org/wiki/Visconti-Sforza_tarot_deck>). The Commons set is scanned from a modern facsimile; the Morgan's terms could not be fetched. Public-domain status of a usable scan not shown |
 | Sola Busca | Trumps are a different set of named figures; Commons scans are 474 px wide; the painted deck is in an Italian state collection whose reproduction rules apply apart from copyright (<https://commons.wikimedia.org/wiki/Template:Italy-MiBAC-disclaimer>) |
-| Minchiate | Public-domain scans exist, but the deck has 40 trumps and no Popess (<https://en.wikipedia.org/wiki/Minchiate>): it does not map onto the 22 |
-| Grand Etteilla | Public-domain scans exist, but the structure and card names differ ("Le Chaos", "La Lumière"): it does not map onto the 22 |
+| Minchiate | The deck has 40 trumps and no Popess (<https://en.wikipedia.org/wiki/Minchiate>): it does not map onto the 22 |
+| Grand Etteilla | The structure and card names differ ("Le Chaos", "La Lumière"): it does not map onto the 22 |
 | Tarot de Besançon | Juno and Jupiter replace Popess and Pope; the only tagged Commons set is 298 px wide; the BnF sets' tags were not checked. Status not shown |
 | Vandenborre, 1JJ Swiss, Tarocco Bolognese | Low-resolution scans from unofficial sources, variant trumps, or no scanned deck found. Status not shown |
 
@@ -355,7 +368,8 @@ above, only the shipped Waite-Smith set.
 **Where the player picks.** The settings popover
 (`components/play/SettingsButton.tsx`), in a "Card art" radio group
 under Pantheon, built from the registry. The group is hidden while one
-skin is registered.
+skin is registered. On the phone layout `PlayScreen` renders no settings
+button, so a phone player picks on the setup screens, not during play.
 
 **Per player.** A card skin changes no game state. Each player sees
 their own choice; two players in one room may see different decks. The
@@ -396,8 +410,8 @@ sets no size cap, and the first real SVG deck should propose one.
 that skin, so a skin nobody picks costs a player nothing. Two cases cost
 extra:
 
-- A page that is server-rendered with cards on it (`/demo/cards`,
-  `/arcana/<n>`) carries the default skin's `<image href>` in its HTML.
+- A page that is server-rendered with cards on it (`/arcana/<n>`, and
+  `/demo/cards` in development) carries the default skin's `<image href>` in its HTML.
   A player with another skin fetches the default art for those cards
   first, then their own.
 - A skin switch mid-game fetches up to 22 files once; the browser caches
@@ -416,8 +430,11 @@ Q4 asks whether to keep paying it. A generated deck adds no sources
 
 - The refactor (#422) and the SVG support (#425) must change no pixel:
   their acceptance is the existing baselines passing without an update.
-- The default skin stays Waite-Smith, so a new skin changes no baseline
-  of a route that shows cards.
+- The default skin stays Waite-Smith, so a new skin's art changes no
+  baseline of a route that shows cards.
+- #424 also regenerates the three `demo-cards` baselines, because it
+  rewrites that page's stale intro text. That is a text change, not an
+  art change.
 - Each new skin adds one route, `/demo/cards?skin=<id>`, and so three
   baselines (about 1 MB each). That one page shows all 22 cards, which
   is the whole of what a skin changes.
@@ -432,7 +449,8 @@ Q4 asks whether to keep paying it. A generated deck adds no sources
 ## Open questions
 
 **Q1. May a deck ship under the BnF's condition on commercial reuse?**
-Every new historical deck in the survey is a BnF scan.
+Every new historical deck in the survey comes from a BnF scan. (The
+Wirth row also names a second Commons set; its source was not checked.)
 
 - What is the same as #372: the copyright basis. The cards are public
   domain, a faithful scan adds no new US copyright, and the Commons
@@ -454,10 +472,12 @@ Options:
 
 - A. Use the Commons-mirrored files, show the credit "Source:
   gallica.bnf.fr / BnF", and record the condition in `holderTerms` and
-  in the skin's `LICENSE.md`. **Recommended while the game is
-  non-commercial.** If the answer to the pantheon plan's question 2
-  ("Is the game commercial, now or later?") is yes or maybe, choose B or
-  C.
+  in the skin's `LICENSE.md`. **Recommended only if you treat the game as
+  non-commercial.** The pantheon plan
+  (`docs/plans/pantheon-image-generation.md`, question 2: "Is the game
+  commercial, now or later?") recommends treating it as commercial. If
+  you accept that recommendation, or may go commercial later, choose B
+  or C: the two answers must agree.
 - B. Write to the BnF for confirmation before shipping any BnF deck.
 - C. Ship no BnF deck; skins are Waite-Smith and project-made art only.
 
@@ -497,25 +517,27 @@ the art zone.
   one.
 
 **Q6. Show the whole card, not a slice?** Today the art zone shows a
-band 45% of a scan's height. A Marseille card is usually a full-length
-figure with its title at the foot, so a slice may cut the figure at the
-waist. This was not checked on the Dodal images.
+band 45% of a scan's height. If the Dodal cards show full-length
+figures with the title at the foot, a slice cuts each figure at the
+waist. Nobody has looked at the images yet, so this is not known.
 
-- A. Keep the art zone; tune `aspect` and `cropTop` per skin, and per
-  card where needed. **Recommended** for v1: no layout change, and #424
+- A. Keep the art zone; tune `aspect` and `cropTop` per skin, and
+  `cropTop` per card where needed. **Recommended** for v1: no layout change, and #424
   has a manual check of all 22 cards.
 - B. Add a second card layout that shows the full card with the letter
   and name overlaid. A design ticket of its own, after Dodal shows
   whether A is good enough.
 
 **Q7. Does the repo get a licence file?** Not a skin question, but it
-touches Q1. Today the repo is public and has no licence file. That means
-the project gives nobody permission to reuse anything in it, third-party
-art included. A licence file that covered the whole repo would change
+touches Q1. Today the repo is public and has no repository-wide licence
+file, so the project grants no permission to reuse its code or
+third-party art. Two folders differ: `assets/audio/LICENSE.md` and
+`assets/portraits/LICENSE.md` waive the project's own rights in those
+files (CC0). A licence file that covered the whole repo would change
 that: it would appear to grant commercial reuse of files on which the
 BnF sets a condition, and of any other art the project does not own.
 
-- A. No licence file yet. **Recommended**: nothing in this plan needs
+- A. No repository-wide licence file yet. **Recommended**: nothing in this plan needs
   one, and the choice of a code licence deserves its own decision.
 - B. Add a licence file for the code that excludes third-party card art
   in so many words and points to each skin's `LICENSE.md`.
@@ -525,15 +547,16 @@ files.
 
 ## Filed tickets
 
-Five tickets, in dependency order.
+Five tickets, in dependency order: #424 comes last because it needs
+#426.
 
 | Ticket | Slice | Depends on |
 | ------ | ----- | ---------- |
 | #422 | Skin manifest format, registry and the default Waite-Smith skin; no visual change | none |
 | #423 | Per-player card skin setting and the settings picker | #422 |
-| #424 | Tarot de Marseille skin from the Jean Dodal deck (BnF scan) | #422, #426, and the owner's answer to Q1 |
 | #425 | SVG card skins: safety check, `treatment` and `tint` | #422 |
 | #426 | Card art credits on `/about`, generated from the registry | #422 |
+| #424 | Tarot de Marseille skin from the Jean Dodal deck (BnF scan) | #422, #426, and the owner's answer to Q1 |
 
 Not filed, and why:
 
