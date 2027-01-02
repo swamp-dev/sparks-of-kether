@@ -28,6 +28,7 @@ import { isKetherHeld } from '@/engine/kether';
 import { isHoardingActive } from '@/engine/shells';
 import { playableHand } from '@/engine/turn';
 import type { Rng } from '@/engine/rng';
+import { dcHeadline, dcSum, dcTotal, type DcAdjustment } from '@/lib/dc-breakdown';
 import type { PlayerState } from '@/engine/types';
 import { StatSheet } from '@/components/player/StatSheet';
 import type { ChallengeContext, ChallengeResolution } from '@/lib/challenge-types';
@@ -217,7 +218,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   // #396 — Chesed's gift DC reduction in force when the die was rolled.
   // The engine clears `pendingModifiers` on a pass, so the react panel
   // cannot read the gift count back from state.
-  const [rolledGiftReduction, setRolledGiftReduction] = useState(0);
+  const [rolledGiftCount, setRolledGiftCount] = useState(0);
   const [committedModifiers, setCommittedModifiers] = useState<CheckModifiers | null>(null);
   /**
    * Animation lag flag. The engine sets `challengeSubPhase: 'react'`
@@ -549,9 +550,21 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   // #396 — once the die is cast, the header and the stat readout show
   // the DC the roll faced: Chesed's gifts have lowered it. In prep the
   // gift preview carries that number.
-  const shownDC = uiSubPhase === 'prep' ? effectiveDC : effectiveDC - rolledGiftReduction;
+  const rolledGiftReduction = uiSubPhase === 'prep' ? 0 : chesedGiftDcReduction(rolledGiftCount);
   const soulDoorDelta = context.soulDoorDelta ?? 0;
   const showSoulDoor = soulDoorDelta < 0;
+  // #352 — every adjustment behind `shownDC`, in the order it applies.
+  // The header and the Soul Door banner both read from this list, so
+  // neither can fall behind the other (playtest 2027-01-02: header
+  // "DC 8" over a banner still at "DC 13 → 11").
+  const dcAdjustments: readonly DcAdjustment[] = [
+    { label: 'shortcut', delta: context.shortcut ? SHORTCUT_DC_PENALTY : 0 },
+    { label: 'Soul Door', delta: soulDoorDelta },
+    { label: rolledGiftCount === 1 ? 'gift' : 'gifts', delta: -rolledGiftReduction },
+  ];
+  // The shown number comes from the list, so a term added there reaches
+  // the header, the stat readout and the result line as well.
+  const shownDC = dcTotal(baseDC, dcAdjustments);
 
   const allies = useMemo(() => context.availableAllies ?? [], [context.availableAllies]);
   const maxCardBurns = context.availableCardBurns ?? 0;
@@ -779,7 +792,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
     // Retry or Accept setback for an encounter the engine has passed.
     const settled = confirmed.ok ? confirmed.value.outcome : outcome;
     setResolvedOutcome(settled);
-    setRolledGiftReduction(isChesed ? chesedGiftDcReduction(stagedGiftCards.length) : 0);
+    setRolledGiftCount(isChesed ? stagedGiftCards.length : 0);
     setCommittedModifiers(modifiers);
     // Pick the avatar's verdict variant alongside the d20 (#277) so
     // both come from the same rng and replay deterministically under
@@ -1014,9 +1027,11 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
           </h2>
           <p className="mt-1 text-sm opacity-70">
             <span className="font-hebrew">{sefirahData.hebrewName}</span>
-            {' · DC '}
-            {shownDC}
-            {context.shortcut ? ` (shortcut +${SHORTCUT_DC_PENALTY})` : ''}
+            {' · '}
+            {/* #352: the banner under the header carries the arithmetic
+                when a Soul Door is open; the header then gives only the
+                number that sum ends on. */}
+            {showSoulDoor ? `DC ${shownDC}` : dcHeadline(baseDC, dcAdjustments)}
           </p>
         </div>
       </header>
@@ -1041,10 +1056,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
               className="rounded border border-illumination/40 bg-illumination/5 px-3 py-1 text-sm"
               style={{ borderColor: sefirahData.color }}
             >
-              Soul Door open here: DC {baseDC} → {effectiveDC}
-              {context.shortcut
-                ? ` (shortcut +${SHORTCUT_DC_PENALTY}, Door −${Math.abs(soulDoorDelta)})`
-                : ''}
+              Soul Door open here: {dcSum(baseDC, dcAdjustments)}
             </p>
             {playerSignEntry !== undefined ? (
               // Sign-glyph payoff (#315 § 6). Renders the player's

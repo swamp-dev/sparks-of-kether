@@ -433,9 +433,9 @@ The challenge UI surfaces the Door explicitly:
 
 > Soul Door open here: DC `X` → `X−2`
 
-When a shortcut also applies, the breakdown is appended:
+When another DC-side adjustment also applies (a shortcut, or Chesed's gifts once the die is cast), the arrow gives way to the whole sum:
 
-> Soul Door open here: DC 12 → 13 (shortcut +3, Door −2)
+> Soul Door open here: DC 12 + 3 (shortcut) − 2 (Soul Door) = 13
 
 ### Sign uniqueness
 
