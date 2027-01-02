@@ -3,8 +3,10 @@
  * from the registry (`./index.ts`) or a component — those ship to the
  * browser.
  */
-import { statSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+
+import { checkSkinSvg } from '@/lib/skins/svg-check';
 
 import type { CardSkin } from '../types';
 import { validateSkinEnvelope } from '../validate';
@@ -18,7 +20,8 @@ const isFile = (file: string): boolean =>
   statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
 
 /**
- * Validates a card skin: the shared envelope check, then the card rules.
+ * Validates a card skin: the shared envelope check, then the card rules,
+ * then the SVG safety check (`checkSkinSvg`, #425) on each SVG file.
  * Returns a list of problems; empty when the skin is valid.
  *
  * `assetRoot` is the folder `basePath` resolves under. It defaults to the
@@ -42,8 +45,19 @@ export function validateCardSkin(
   for (const [key, file] of cards) {
     if (!isArcanumNumber(key)) {
       problems.push(`cards: ${key} is not an arcanum number 0..21`);
-    } else if (!file || !isFile(path.join(assetRoot, skin.basePath, file))) {
+      continue;
+    }
+    const filePath = file ? path.join(assetRoot, skin.basePath, file) : '';
+    if (!isFile(filePath)) {
       problems.push(`cards: file ${skin.basePath}/${file} for card ${key} does not exist`);
+      continue;
+    }
+    // An SVG file is checked by its extension as well as by the skin's
+    // format: the browser reads a `.svg` as SVG whatever the manifest says.
+    if (skin.format === 'svg' || /\.svg$/i.test(filePath)) {
+      for (const problem of checkSkinSvg(readFileSync(filePath, 'utf8'))) {
+        problems.push(`cards: file ${skin.basePath}/${file} for card ${key}: ${problem}`);
+      }
     }
   }
 
