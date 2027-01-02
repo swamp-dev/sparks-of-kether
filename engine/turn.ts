@@ -1,5 +1,5 @@
 import { isKetherHeld } from './kether';
-import type { GameState } from './types';
+import type { GameState, PlayerState } from './types';
 
 /**
  * Advance `activePlayerId` to the next seat in `state.players` order.
@@ -86,15 +86,20 @@ export function endTurn(state: GameState): GameState {
   // seats are passed through unchanged. Rebuild the `players` array
   // ONLY when there's actually a buff to clear, so the common case
   // preserves `next.players === state.players` referential equality.
+  //
+  // #347 — cards set aside by a setback this turn come back into the
+  // outgoing player's hand here, ready for their next turn.
   const outgoing = state.players[currentIdx];
   const playersWithBuffExpired =
-    outgoing?.pendingStatBuff !== undefined
+    outgoing?.pendingStatBuff !== undefined || outgoing?.setbackCards !== undefined
       ? state.players.map((p) => {
           if (p.id !== state.activePlayerId) return p;
           // `exactOptionalPropertyTypes: true` rejects `pendingStatBuff:
           // undefined` — omit the key entirely via destructure-and-rest.
-          const { pendingStatBuff: _, ...rest } = p;
-          return rest;
+          const { pendingStatBuff: _, setbackCards, ...rest } = p;
+          return setbackCards === undefined
+            ? rest
+            : { ...rest, hand: [...rest.hand, ...setbackCards] };
         })
       : state.players;
   return {
@@ -112,6 +117,16 @@ export function endTurn(state: GameState): GameState {
     // retried from their next turn on.
     setbackSefirotThisTurn: undefined,
   };
+}
+
+/**
+ * The hand size a player will hold once their turn ends: the hand plus
+ * any cards a setback set aside this turn (#347), which `endTurn`
+ * returns. The end-of-turn hand-cap check reads this, so the returned
+ * cards cannot carry a hand over the cap.
+ */
+export function handSizeAtTurnEnd(player: PlayerState): number {
+  return player.hand.length + (player.setbackCards?.length ?? 0);
 }
 
 /**

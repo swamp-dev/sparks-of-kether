@@ -183,6 +183,14 @@ export interface PlayerState {
    */
   readonly lastArrivalPathNumber?: number | undefined;
   /**
+   * #347 — path cards returned by a non-shortcut setback this turn
+   * (`design/mechanics.md` § On failure). Set aside by
+   * `pushBackAfterSetback`: out of the discard pile, not yet in
+   * `hand`, so they cannot be played before the next turn. `endTurn`
+   * moves them into `hand` when this player's turn ends.
+   */
+  readonly setbackCards?: readonly number[] | undefined;
+  /**
    * Timestamp (ms since epoch) at which this player's `position`
    * flipped to `'kether'`. Set by `applyMove` on the move that lands
    * the player at Kether; remains `undefined` for any player who has

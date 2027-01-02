@@ -167,17 +167,18 @@ describe('simulation — balance summary', () => {
  * 6,000 two-player games (seeds 1–3000, both policies).
  *
  * #347 changed the rules (every accepted setback pushes the player
- * back), so games play out differently: explorer seed 1579 is now won
- * and explorer seed 380 strands instead. The list is again every
+ * back, and a non-shortcut setback returns the path card), so games
+ * play out differently: explorer seed 1579 is now won, and greedy
+ * seed 1866 and explorer seed 1498 strand. The list is again every
  * `stranded` game in the same 6,000, with no stall among them.
  */
 const FORMER_DEADLOCKS: readonly SimulationKey[] = [
-  ...[218, 775, 1050, 1167, 1244, 1280, 2593].map((seed) => ({
+  ...[218, 775, 1050, 1167, 1244, 1280, 1866, 2593].map((seed) => ({
     playerCount: 2,
     policy: 'greedy' as const,
     seed,
   })),
-  ...[380, 1473].map((seed) => ({ playerCount: 2, policy: 'explorer' as const, seed })),
+  ...[1473, 1498].map((seed) => ({ playerCount: 2, policy: 'explorer' as const, seed })),
 ];
 
 describe('simulation — former deadlock seeds end as a stranded loss (#376)', () => {

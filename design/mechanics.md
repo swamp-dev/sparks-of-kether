@@ -269,7 +269,10 @@ Illumination **+1**.
   the failed attempt keep their bonus but do not buy another roll. With
   nothing left to burn, the only option is to accept the setback.
 - *Accept the setback.* Separation **+1**. You are pushed back one Sefirah
-  along the path you just took. You may retry next turn.
+  along the path you just took. You may retry next turn: the card you
+  travelled on comes back to your hand when your turn ends, and you
+  cannot re-enter that Sefirah before your next turn. (A shortcut
+  failure does not return the card — see § Shortcuts.)
 
 ---
 
@@ -345,7 +348,8 @@ The central pillar offers a direct ascent:
 - **Skipped Sefirot grant no Sparks.** A pure shortcut run collects only
   3 Sparks — often not enough to pass the Final Threshold.
 - Failing a shortcut challenge: **+2 Separation** (not +1), and you drop
-  back to the previous Sefirah.
+  back to the previous Sefirah. The card you travelled on stays in the
+  discard pile; to retry you need another copy.
 
 The shortcut is a real option — sometimes the right one. But it bites.
 

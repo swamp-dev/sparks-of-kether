@@ -1,4 +1,4 @@
-import { sefirahByKey, tryPathByNumber, zodiacSignByKey } from '@/data';
+import { isPathShortcut, sefirahByKey, tryPathByNumber, zodiacSignByKey } from '@/data';
 import type { Pillar, SefirahKey } from '@/data';
 import { pathByArcanum } from '@/data';
 import { applyEvent } from './counters';
@@ -1332,8 +1332,8 @@ export function acceptHoardingSetback(
  * Push a player back to the Sefirah they came from after an accepted
  * setback (`design/mechanics.md` § On failure). This is the one place
  * that decides what a setback does to the player beyond the counter
- * tick: position, the retry-next-turn record, and (if the rules ever
- * say so) what happens to the path card they travelled on.
+ * tick: position, the retry-next-turn record, and the path card they
+ * travelled on.
  *
  * The origin is the other endpoint of `player.lastArrivalPathNumber`
  * (set by `applyMove`). The field is cleared afterwards: the push-back
@@ -1345,6 +1345,14 @@ export function acceptHoardingSetback(
  *
  * The Sefirah left behind is appended to `setbackSefirotThisTurn` so
  * `canTravelPath` holds the retry until the player's next turn.
+ *
+ * Path card: unless the path is a central-pillar shortcut, the card
+ * the player travelled on leaves the discard pile and is set aside in
+ * `player.setbackCards`; `endTurn` puts it back in their hand, so it
+ * is playable from their next turn. The shortcut test reads the path
+ * itself, never the caller's flag. Only the most recent copy is taken
+ * (the Inertia extra card stays discarded), and nothing is returned
+ * if the card is no longer in the discard pile.
  *
  * Returns the input state unchanged when the player is missing, has no
  * recorded arrival path, or the recorded path does not touch their
@@ -1371,15 +1379,24 @@ function pushBackAfterSetback(state: GameState, playerId: string): GameState {
     return state;
   }
 
+  const discardIndex = isPathShortcut(arrivalPathNumber)
+    ? -1
+    : state.discardPile.lastIndexOf(path.arcanumNumber);
+  const cardReturned = discardIndex !== -1;
+
   const updatedPlayer: PlayerState = {
     ...player,
     position: origin,
     lastArrivalPathNumber: undefined,
+    ...(cardReturned ? { setbackCards: [...(player.setbackCards ?? []), path.arcanumNumber] } : {}),
   };
 
   return {
     ...state,
     players: state.players.map((p) => (p.id === playerId ? updatedPlayer : p)),
+    discardPile: cardReturned
+      ? state.discardPile.filter((_, i) => i !== discardIndex)
+      : state.discardPile,
     setbackSefirotThisTurn: [...(state.setbackSefirotThisTurn ?? []), player.position],
   };
 }

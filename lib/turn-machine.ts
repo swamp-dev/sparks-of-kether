@@ -16,7 +16,11 @@ import {
   HAND_CAP as ENGINE_HAND_CAP,
   STARTING_HAND_SIZE as ENGINE_STARTING_HAND_SIZE,
 } from '@/engine/setup';
-import { discard as discardReducer, endTurn as endTurnReducer } from '@/engine/turn';
+import {
+  discard as discardReducer,
+  endTurn as endTurnReducer,
+  handSizeAtTurnEnd,
+} from '@/engine/turn';
 import { applyEvent } from '@/engine/counters';
 import { isHoardingActive } from '@/engine/shells';
 import {
@@ -2006,10 +2010,10 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       const activeForCap = activePlayer(state);
       if (
         activeForCap !== undefined &&
-        activeForCap.hand.length > HAND_CAP &&
+        handSizeAtTurnEnd(activeForCap) > HAND_CAP &&
         (state.pendingDiscard?.count ?? 0) === 0
       ) {
-        const excess = activeForCap.hand.length - HAND_CAP;
+        const excess = handSizeAtTurnEnd(activeForCap) - HAND_CAP;
         const stateWithDiscard: GameState = {
           ...state,
           pendingDiscard: { count: excess, requiredBy: 'end-of-turn' },

@@ -1109,7 +1109,11 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
       {},
       {
         players: [
-          makePlayer({ id: 'p1', hand: [0, 1, 2, 3, 4, 5], setbackCards: [19] }),
+          makePlayer({
+            id: 'p1',
+            hand: Array.from({ length: HAND_CAP }, (_, i) => i),
+            setbackCards: [19],
+          }),
           makePlayer({ id: 'p2' }),
         ],
         activePlayerId: 'p1',
@@ -1117,7 +1121,6 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
         movedThisTurn: true,
       },
     );
-    expect(state.players[0]?.hand.length).toBe(HAND_CAP);
     const result = turnReducer({ state }, { kind: 'end-turn' }, seededRng(1));
     expect(result.ok).toBe(true);
     if (!result.ok) return;

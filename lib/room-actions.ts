@@ -16,7 +16,7 @@ import type { CheckOutcome } from '@/engine/types';
 import { drawNCards, drawToHand, MEDITATE_DRAW } from '@/engine/draws';
 import type { Rng } from '@/engine/rng';
 import { HAND_CAP } from '@/engine/setup';
-import { discard, endTurn } from '@/engine/turn';
+import { discard, endTurn, handSizeAtTurnEnd } from '@/engine/turn';
 import {
   EMPTY_PENDING_MODIFIERS,
   type GameState,
@@ -406,10 +406,10 @@ export function applyClientAction(
       const activeForCap = state.players.find((p) => p.id === state.activePlayerId);
       if (
         activeForCap !== undefined &&
-        activeForCap.hand.length > HAND_CAP &&
+        handSizeAtTurnEnd(activeForCap) > HAND_CAP &&
         (state.pendingDiscard?.count ?? 0) === 0
       ) {
-        const excess = activeForCap.hand.length - HAND_CAP;
+        const excess = handSizeAtTurnEnd(activeForCap) - HAND_CAP;
         const stateWithDiscard: GameState = {
           ...state,
           pendingDiscard: { count: excess, requiredBy: 'end-of-turn' },
