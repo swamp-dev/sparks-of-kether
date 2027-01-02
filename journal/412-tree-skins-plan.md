@@ -22,8 +22,14 @@ questions for the owner, and the five filed tickets (#415–#419).
   one. Read `TreeBoard.tsx` by line before writing about it.
 - `nodeFrame` and `motion` are reserved fields now: no ticket
   renders them, and an ornament outside a disc has almost no room.
-- The card-lit halo is about 2.4:1 against `void` today, under 3:1. The
-  plan asks skins not to lower it; it does not claim 3:1.
+- The card-lit halo is 2.46:1 against `void` today, under 3:1. The plan
+  sets a fixed floor of 2:1. A floor at today's value (tried first,
+  rejected in review round 2) fails even pure black, 2.42:1.
+- Review round 2 also found that #416–#419 could close with the skin
+  never registered or never reaching a board. Each now has a criterion
+  that proves it.
+- `.prettierignore` excludes `*.md`, so `pnpm format:check` (#412's
+  fourth criterion) checks neither file in this diff.
 - Ticket criteria written as `! grep` pass when the files are missing.
   #417 and #418 now test that the files exist first.
 - #418 and #419 wait for the owner's answers to Q5 and Q7. That block
@@ -33,4 +39,4 @@ questions for the owner, and the five filed tickets (#415–#419).
   manifest (#410)".
 - The work crossed two sessions (a context rotation after round 1).
 
-**Commit(s):** `6a81917`, `d546359`
+**Commit(s):** `6a81917`, `d546359`, `9fa7268`
