@@ -11,6 +11,7 @@ import { ArcanumCard } from '@/components/cards/ArcanumCard';
 import { useCardDrag } from '@/lib/hooks/useCardDrag';
 import { useReduceMotion } from '@/lib/hooks/useReduceMotion';
 import { CardBack } from './CardBack';
+import { DiscardGlyph } from './DiscardGlyph';
 
 /**
  * Player hand — a fan of cards. Faces show when `visible` is true,
@@ -85,11 +86,23 @@ interface HandBaseProps {
    */
   readonly layout?: 'floating' | 'inline';
   /**
-   * Applied to the outer wrapper in both modes. In floating mode the
-   * wrapper has `position:fixed; left:0; right:0` (`inset-x-0`). Width
-   * classes like `max-w-xl` are honoured (they cap the wrapper and
-   * left-align it), but centering or `width` classes may not behave as
-   * expected — test on a wide viewport before relying on them.
+   * #355 — what the floating fan is centred on. `'viewport'` (default)
+   * spans the viewport's width (`inset-x-0`) and centres the fan in it.
+   * `'parent'` leaves `left` and `right` at `auto`, so the fixed box
+   * keeps its static position and shrinks to the fan's width: inside a
+   * flex column with `align-items: center` that centres the fan on the
+   * parent. PlayScreen uses it to keep the fan under the Tree and off
+   * the side panel. Ignored by the inline layout.
+   */
+  readonly anchor?: 'viewport' | 'parent';
+  /**
+   * Applied to the outer wrapper in both modes. In floating mode with
+   * `anchor="viewport"` the wrapper has `position:fixed; left:0;
+   * right:0` (`inset-x-0`). Width classes like `max-w-xl` are honoured
+   * there (they cap the wrapper and left-align it), but centering or
+   * `width` classes may not behave as expected — test on a wide
+   * viewport before relying on them. With `anchor="parent"` the
+   * wrapper has no `left` or `right` and takes the fan's width.
    */
   readonly className?: string;
 }
@@ -125,8 +138,12 @@ const MAX_FAN_DEG = 12;
  *   a literal string for JIT detection, see slot className)
  *
  * Width check:
- *  - desktop 6-card fan: 144 + 5 × (144 × 0.52) ≈ 518 px (fits the
- *    576 px `max-w-xl` container).
+ *  - desktop 7-card fan (the most a Meditate at the cap can hold):
+ *    144 + 6 × (144 × 0.52) ≈ 593 px, about 650 px with the outer
+ *    cards' tilt and a hovered card's magnify. On the play screen the
+ *    fan is centred on the Tree column (`anchor="parent"`), which is
+ *    wider than that from 768 px up (#355; `e2e/shed-to-cap.spec.ts`
+ *    holds 1440 and 1024).
  *  - mobile 6-card fan:  96 + 5 × (96 × 0.52)  ≈ 346 px — overflows
  *    a 320 px viewport by ~26 px. Acceptable because the open hand
  *    is `position: fixed` at the viewport bottom; the outer edges of
@@ -187,6 +204,7 @@ export function Hand({
   onCardDragEnd,
   onCardDragCancel,
   layout = 'floating',
+  anchor = 'viewport',
   className,
   discardMode = false,
   onDiscard,
@@ -367,7 +385,7 @@ export function Hand({
   // pass through empty space to the Tree while cards remain interactive.
   const isFloating = layout === 'floating';
   const outerClassName = isFloating
-    ? `pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center${className ? ` ${className}` : ''}`
+    ? `pointer-events-none fixed ${anchor === 'parent' ? '' : 'inset-x-0 '}bottom-0 z-30 flex justify-center${className ? ` ${className}` : ''}`
     : (className ?? '');
   const innerClassName = isFloating
     ? 'pointer-events-auto animate-hand-fade-in motion-reduce:animate-none'
@@ -699,18 +717,7 @@ export function Hand({
                   onClick={() => onDiscard(arcanum)}
                   className="absolute inset-0 flex items-center justify-center rounded-[12px] bg-ground/60 opacity-0 transition-opacity duration-150 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-veil/80 group-hover:opacity-100"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden
-                    className="h-8 w-8 text-veil/90"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                  >
-                    <polyline points="3,6 5,6 21,6" />
-                    <path d="M19 6l-1 14H6L5 6" />
-                    <path d="M10 11v6M14 11v6" />
-                  </svg>
+                  <DiscardGlyph className="h-8 w-8 text-veil/90" />
                 </button>
               ) : null}
             </div>

@@ -241,8 +241,16 @@ describe('PlayScreen — drag-to-discard (#462)', () => {
     // The discard pile count went up by one.
     const finalCount = container.querySelector('[data-discard-count]')?.textContent;
     expect(Number(finalCount)).toBe(Number(initialCount) + 1);
-    // Card 2 is no longer in the active player's hand.
-    expect(container.querySelector('[data-card-slot][data-arcanum="2"]')).toBeNull();
+    // Card 2 is the one that went to the pile.
+    expect(
+      container.querySelector('[data-discard-top] [data-arcanum]')?.getAttribute('data-arcanum'),
+    ).toBe('2');
+    // #355: the shed was owed for an End turn, so paying it ends the
+    // turn. The hand on screen is now the next player's (it may hold
+    // its own card 2, so the hand cannot tell us the discard happened).
+    expect(
+      container.querySelector('[data-play-screen]')?.getAttribute('data-active-player'),
+    ).not.toBe(base.activePlayerId);
     // #587: direct assertion that engine-state `pendingDiscard.count`
     // went from 1 → 0 after the discard. The discard status bar unmounts
     // when `pendingDiscardCount > 0` becomes false, so its absence
