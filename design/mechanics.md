@@ -271,10 +271,11 @@ Illumination **+1**.
 - *Accept the setback.* Separation **+1**. You are pushed back one Sefirah
   along the path you just took. You may retry next turn: the card you
   travelled on comes back to your hand, but for the rest of this turn
-  you cannot burn it or give it away, it does not count as a card in
-  hand for a burn requirement, a retry or Chesed hoarding, and you
-  cannot re-enter that Sefirah. (A shortcut failure does not return
-  the card — see § Shortcuts.)
+  you cannot burn it, give it away or discard it as the second card of
+  an Inertia move, it does not count as a card in hand for a burn
+  requirement, a retry or Chesed hoarding, and you cannot re-enter that
+  Sefirah. (A shortcut failure does not return the card — see
+  § Shortcuts.)
 
 ---
 

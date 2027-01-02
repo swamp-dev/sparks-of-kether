@@ -63,3 +63,24 @@ Entry 1 was written before a push that did not happen: review round 1 on `49b16a
 - Not checked: the screen does not pass `chesedGiftDcReduction` to its pre-roll, so the DC it shows may differ from the engine's. Predates this branch.
 
 **Commit(s):** `b4c046a..aeb2918`
+
+---
+
+## 2027-01-02T02:25:00-05:00 — push 1 (review round 2): the lock holds for Chesed gifts and Inertia
+
+Review round 2 on `0fdfabd` said fix: round-1 findings closed, two new ways to spend the returned card in the turn it is locked.
+
+**Pushed:**
+- Staging a Chesed gift (`prep-add-modifier`, `gift-card`, `lib/turn-machine.ts`) now checks the playable hand: rejected with `gift-card-not-in-hand` when the card is locked, not held, or every copy is already promised to a staged gift or an unpaid burn. The gift picker in `EncounterScreen.tsx` shows the playable hand.
+- Inertia (`engine/movement.ts`): the second card comes from the playable hand, and `canTravelPath` rejects the move (`inertia-one-card`) when the only other card is the locked one.
+- The burns that `submitChallenge` (`lib/use-turn.ts`) and the multiplayer burn stepper synthesise come from the playable hand.
+- `design/mechanics.md` § On failure names the Inertia case.
+
+**Why:** a player pushed back from one Sefirah could walk to Chesed in the same turn, give the locked card and take the automatic pass; and the setback that wakes the Shell of Malkuth put the returned card last in hand, exactly where Inertia took its extra card from.
+
+**Notes:**
+- The gift arm had no hand check before this branch: any arcanum, held or not, could be staged to make Chesed unfold. The same check closes that.
+- Not changed: the card-burn arm does not count staged gifts of the same card, so burn-then-gift of one copy is refused and gift-then-burn is not.
+- Simulation sweep after the change (3,000 seeds, one to four players, both policies): no stall, no rejected action; the pinned stranded seeds still strand. The full stranded list was not re-derived.
+
+**Commit(s):** `953c3ff..HEAD`
