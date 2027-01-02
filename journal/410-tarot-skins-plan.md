@@ -60,3 +60,26 @@ setup screens. #416 asks for the pantheon-style "SSR-safe initial read"
 that this plan rejects for cards; the orchestrator was told. Bodies of
 #422–#425 were updated.
 **Commit(s):** `a64c302`
+
+---
+
+## 2027-01-02T02:26:47-05:00 — push 1: review round 3 fixes and the retry round
+
+**Pushed:** the plan, with the envelope validator's signature named and a
+table of where a player can pick a card skin. First push of the branch.
+**Why:** #410. Round 3 found that the plan and #423 sent a phone player
+to "the setup screens", which exist with a settings button only in
+hot-seat play. A second worker session continued the branch after the
+first attempt ended at three rejected rounds.
+**Notes:** Corrects the round-2 note above: a phone player in an online
+room has no picker in the room (`PlayScreen` hides the button on the
+phone layout; the room pages add none). A choice made on `/play` in the
+same browser still applies. No ticket is filed for the missing button:
+the pantheon setting has the same gap, and it is a layout decision.
+`validateSkinEnvelope(skin, shipsAssets)` takes the envelope type and a
+flag, because a validator that reads no files cannot see whether a skin
+ships any. The retry round (code-reviewer, docs-reviewer) said ship with
+minors, all fixed here: #424 now also depends on #423, #426 links the
+source only when `sourceUrl` is set, and two repeated passages in the
+plan were cut. Bodies of #422, #423, #424 and #426 were updated.
+**Commit(s):** `9be9d8c`, and the commit that adds this entry

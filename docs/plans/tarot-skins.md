@@ -219,7 +219,7 @@ interface CardSkin extends SkinManifestBase {
 
 | Field                                                       | Required | Notes                                                               |
 | ----------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
-| envelope fields | as typed | a `?` in the interface above marks an optional field |
+| envelope fields | as typed | a `?` in `SkinManifestBase` marks an optional field |
 | `basePath`, `format`, `art`                                 | yes      |                                                                     |
 | `cards`                                                     | yes      | may be partial; a missing card comes from the default skin          |
 | `cardArt`                                                   | no       | for a card whose figure sits lower or higher than the deck's others |
@@ -245,10 +245,9 @@ another deck's crop would be cut in the wrong place.
 
 **The registry ships to the browser; the validator does not.** The
 registry (`data/skins/cards/index.ts`) is imported by the card
-component. `validateCardSkin(skin, assetRoot)` runs
-`validateSkinEnvelope(skin, shipsAssets)`, with `shipsAssets` true when
-`cards` has an entry, and then checks that each listed file exists, so it reads the filesystem: it lives in `data/skins/cards/validate.ts`, is
-imported only by tests, and takes the asset root as a parameter so a
+component. `validateCardSkin(skin, assetRoot)` runs the envelope check,
+then checks that each listed file exists, so it reads the filesystem: it
+lives in `data/skins/cards/validate.ts`, is imported only by tests, and takes the asset root as a parameter so a
 test can point it at a fixture folder.
 
 **The card back is not part of a card skin in v1.** It is a drawn SVG
@@ -389,13 +388,11 @@ the mode and the layout:
 | Hot-seat (`/play`)         | setup screens and during play | setup screens only          |
 | Online room (`/rooms/...`) | during play only              | nowhere in the room         |
 
-`app/play/page.tsx` renders the button on each hot-seat setup screen.
-`PlayScreen` renders it only on the non-phone layout. The online lobby
-and play pages (`app/rooms/[code]/`) render none of their own. A phone
-player in an online room therefore has no picker there. The choice is
-stored per browser, so one made earlier on `/play` on the same phone
-still applies in the room. #423 does not close this gap; see Filed
-tickets.
+`app/play/page.tsx` renders the button on each hot-seat setup screen,
+`PlayScreen` only on the non-phone layout, and `app/rooms/[code]/` adds
+none. The choice is stored per browser, so one made on `/play` on the
+same phone still applies in an online room. #423 does not close the
+phone gap; see Filed tickets.
 
 **Per player.** A card skin changes no game state. Each player sees
 their own choice; two players in one room may see different decks. The
@@ -574,7 +571,7 @@ files.
 ## Filed tickets
 
 Five tickets, in dependency order: #424 comes last because it needs
-#426.
+#423 and #426.
 
 | Ticket | Slice | Depends on |
 | ------ | ----- | ---------- |
@@ -582,7 +579,7 @@ Five tickets, in dependency order: #424 comes last because it needs
 | #423 | Per-player card skin setting and the settings picker | #422 |
 | #425 | SVG card skins: safety check, `treatment` and `tint` | #422 |
 | #426 | Card art credits on `/about`, generated from the registry | #422 |
-| #424 | Tarot de Marseille skin from the Jean Dodal deck (BnF scan) | #422, #426, and the owner's answer to Q1 |
+| #424 | Tarot de Marseille skin from the Jean Dodal deck (BnF scan) | #422, #423, #426, and the owner's answer to Q1 |
 
 Not filed, and why:
 
@@ -593,9 +590,8 @@ Not filed, and why:
   pantheon plan's proposed ticket 7.
 - **Per-room skins, a skinnable card back, a full-card layout**: Q3, Q5
   and Q6.
-- **A settings button on the phone layout and on the online room
-  pages**: the gap is older than skins (the pantheon setting has it
-  too) and is a layout decision for the phone play screen, not a skin
-  slice. Until it is closed, a phone player in an online room picks a
-  card skin on `/play` first.
+- **A settings button on the phone play screen and the online lobby**:
+  the gap is older than skins (the pantheon setting has it too) and is a
+  layout decision, not a skin slice. Until it is closed, a phone player
+  in an online room picks a card skin on `/play` first.
 - **Tree skins**: #412 and its own tickets.
