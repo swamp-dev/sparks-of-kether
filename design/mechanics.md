@@ -180,6 +180,22 @@ The hand-size cap is **6**.
 - Gifts during your own turn are free in card cost — circulation is
   the point.
 - Sparks extend *when* you can gift, not the cost itself.
+- You may gift as many cards as you like in a turn. A gift raises
+  **Illumination +1** only when both of these hold:
+  - it is the **first gift you make this turn** (later gifts in the
+    same turn still move the card, and give nothing); and
+  - the card was **not itself received as a gift**. A card someone gave
+    you gives nothing when you pass it on, to its giver or to anyone
+    else, and it still counts as your first gift of the turn. It stays
+    a gifted card for as long as it is in a hand. If you hold a gifted
+    copy and a copy you drew of the same Arcanum, the gifted copy is
+    the one that goes first.
+
+  Rationale: kindness is rewarded, passing the same cards round in a
+  circle is not. Without these bounds two players could trade a hand
+  back and forth for more Illumination than the climb itself gives.
+  A card given at the Chesed gate (Overflow) or with the Chesed Spark
+  counts as received as a gift too.
 - **Refusing a gift** raises **Separation +1**. Refusing kindness is
   the cardinal anti-cooperative act.
 - **Receiving a gift while at the hand-size cap** forces a choice: the
@@ -309,7 +325,8 @@ Two shared counters that track the team's moral weight. Both start at zero.
 
 **Illumination rises** (+1 each):
 - Clearing a Sefirah (earning a Spark)
-- Gifting a card to another player
+- Gifting a card to another player — your first gift of the turn only,
+  and never for a card you were given (see [Gifts](#gifts))
 - Assisting a successful check (the assistant gets the +1, not the challenger)
 - Perfect pillar alternation (see below)
 - Spending a Spark to help the team
