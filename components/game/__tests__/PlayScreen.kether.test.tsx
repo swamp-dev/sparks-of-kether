@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { AUTO_ADVANCE_DELAY_MS, PlayScreen } from '../PlayScreen';
+import { checkEndgame } from '@/engine/endgame';
 import { initKetherRitual } from '@/engine/kether';
 import { seededRng } from '@/engine/rng';
 import { makePlayer, makeState } from '@/test/fixtures';
@@ -168,5 +169,76 @@ describe('PlayScreen — end screens after Confirm closure (#394)', () => {
     expect(
       document.querySelector('[data-final-threshold-screen][data-sub-phase="hold"]'),
     ).not.toBeNull();
+  });
+});
+
+/**
+ * #405 — the loss screen names the reason the engine gave.
+ *
+ * The engine returns three loss reasons (`engine/endgame.ts`). The screen
+ * used to have one sentence for `separation-overflow` and the stranded
+ * line for everything else, so an Illumination-gap loss read as a
+ * stranding.
+ */
+
+/** Alex waits at Kether with the only card; Bea cannot climb: `stranded`. */
+function buildStrandedState(): GameState {
+  const held = makePlayer({ id: 'p1', name: 'Alex', position: 'kether', hand: [0] });
+  const climbing = makePlayer({ id: 'p2', name: 'Bea', position: 'tiferet', hand: [] });
+  return makeState({}, { players: [held, climbing], activePlayerId: 'p1', deck: [] });
+}
+
+function renderedLossSentence(state: GameState): string {
+  const { unmount } = render(<PlayScreen initialState={state} rng={seededRng(1)} />);
+  const sentence = document.querySelector('[data-play-screen][data-status="lost"] p');
+  const text = sentence?.textContent ?? '';
+  unmount();
+  return text;
+}
+
+describe('PlayScreen — loss copy per loss reason (#405)', () => {
+  const lossStates = {
+    'separation-overflow': () => buildPostClosureState({ illumination: 30, separation: 15 }),
+    stranded: buildStrandedState,
+    'illumination-gap': () => buildPostClosureState({ illumination: 4, separation: 0 }),
+  } as const satisfies Record<
+    NonNullable<ReturnType<typeof checkEndgame>['reason']>,
+    () => GameState
+  >;
+
+  it('shows its own sentence for each loss reason', () => {
+    const sentences = Object.fromEntries(
+      Object.entries(lossStates).map(([reason, build]) => {
+        const state = build();
+        // The fixture must lose for the reason it is named after.
+        expect(checkEndgame(state)).toEqual({ status: 'lost', reason });
+        return [reason, renderedLossSentence(state)];
+      }),
+    );
+
+    expect(sentences['separation-overflow']).toBe('Separation overflowed the Tree.');
+    expect(sentences['stranded']).toMatch(/^The team is stranded\./);
+    expect(sentences['illumination-gap']).toBe(
+      'Illumination did not rise far enough above Separation.',
+    );
+    expect(new Set(Object.values(sentences)).size).toBe(Object.keys(lossStates).length);
+  });
+
+  it('does not call an Illumination-gap loss stranded', () => {
+    const sentence = renderedLossSentence(lossStates['illumination-gap']());
+
+    expect(sentence).not.toBe('');
+    expect(sentence).not.toMatch(/stranded/i);
+  });
+
+  it('shows the loss screen to a held player when the game is stranded', () => {
+    // The active player waits at Kether: without the loss, PlayScreen
+    // would render their hold view.
+    const stranded = buildStrandedState();
+    expect(checkEndgame(stranded)).toEqual({ status: 'lost', reason: 'stranded' });
+    render(<PlayScreen initialState={stranded} rng={seededRng(1)} />);
+
+    expect(document.querySelector('[data-play-screen][data-status="lost"]')).not.toBeNull();
+    expect(document.querySelector('[data-final-threshold-screen]')).toBeNull();
   });
 });
