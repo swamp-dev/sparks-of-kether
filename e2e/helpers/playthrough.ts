@@ -804,9 +804,16 @@ export async function playthrough(page: Page, testInfo: TestInfo): Promise<Playt
           .poll(
             async () => {
               const after = await readView(page);
-              // Stepping into Kether swaps the Tree for the Crown's screen.
-              const atCrown = move.to === 'kether' && after.screen === 'threshold';
-              return atCrown ? 'kether' : positionOf(after, player);
+              if (move.to !== 'kether') return positionOf(after, player);
+              // The token reaches the Crown one render before the screen
+              // that follows it: the arrival banner, which covers the
+              // next player's surface (#349), or the ritual once the last
+              // player is in. Only that screen counts as landed; a view
+              // read in between offers buttons the banner is about to
+              // cover, and a click on one waits out its timeout (#442).
+              return after.screen === 'kether-arrival' || after.screen === 'threshold'
+                ? 'kether'
+                : undefined;
             },
             { timeout: 5_000 },
           )
