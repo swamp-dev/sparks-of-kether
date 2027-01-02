@@ -3,6 +3,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { TreeBoard } from '../TreeBoard';
 import { contrastTextColour } from '../contrast-text-colour';
 import { letterByKey, paths, sefirahByKey, sefirot } from '@/data';
+import { NODE_RADIUS, treeNodeLayout } from '@/data/tree-layout';
 import { makePlayer, makeState } from '@/test/fixtures';
 
 describe('TreeBoard', () => {
@@ -260,7 +261,6 @@ describe('TreeBoard — #384 mode-aware Sefirah click', () => {
 // touch any Sefirah circle, and tokens sharing a node must not touch
 // each other.
 describe('TreeBoard — #348 player tokens stay clear of the nodes', () => {
-  const NODE_RADIUS = 28;
   const TOKEN_RADIUS = 10;
   const ACTIVE_RING_RADIUS = TOKEN_RADIUS + 3;
   const VIEW_W = 400;
@@ -329,6 +329,66 @@ describe('TreeBoard — #348 player tokens stay clear of the nodes', () => {
       });
     }
   }
+
+  // Pin the placement itself, not only the clearance: at Yesod the
+  // tokens flank the node at its height, in player order from left
+  // to right, the odd one on the right.
+  it('tokens at Yesod flank the node in player order', () => {
+    const yesod = treeNodeLayout.yesod;
+    for (const size of [1, 2, 3, 4, 5, 6]) {
+      const tokens = tokenCentres(renderGroup('yesod', size));
+      expect(
+        tokens.map((token) => token.id),
+        `${size} tokens: order`,
+      ).toEqual(Array.from({ length: size }, (_, i) => `p${i}`));
+      for (const token of tokens) {
+        expect(token.y, `${size} tokens: ${token.id} height`).toBe(yesod.y);
+      }
+      const xs = tokens.map((token) => token.x);
+      expect(xs, `${size} tokens: left to right`).toEqual([...xs].sort((a, b) => a - b));
+      expect(
+        xs.filter((x) => x < yesod.x),
+        `${size} tokens: left side`,
+      ).toHaveLength(Math.floor(size / 2));
+      expect(
+        xs.filter((x) => x > yesod.x),
+        `${size} tokens: right side`,
+      ).toHaveLength(Math.ceil(size / 2));
+    }
+  });
+
+  it('every other Sefirah keeps its row below the node, centred on it', () => {
+    for (const sefirah of sefirot) {
+      if (sefirah.key === 'yesod') continue;
+      const node = treeNodeLayout[sefirah.key];
+      for (const size of [1, 2, 6]) {
+        const tokens = tokenCentres(renderGroup(sefirah.key, size));
+        for (const token of tokens) {
+          expect(token.y, `${size} at ${sefirah.key}: ${token.id}`).toBeGreaterThan(
+            node.y + NODE_RADIUS,
+          );
+        }
+        const xs = tokens.map((token) => token.x);
+        expect(xs, `${size} at ${sefirah.key}: left to right`).toEqual(
+          [...xs].sort((a, b) => a - b),
+        );
+        expect(
+          xs.reduce((sum, x) => sum + x, 0) / size,
+          `${size} at ${sefirah.key}: centred`,
+        ).toBeCloseTo(node.x);
+      }
+    }
+  });
+
+  // Flanked tokens lie over the Hod–Malkuth and Netzach–Malkuth
+  // paths. The tokens are indicators only: a click on one must reach
+  // the path under it.
+  it('the player layer takes no pointer events', () => {
+    const container = renderGroup('yesod', 6);
+    expect(container.querySelector('[data-layer="players"]')?.getAttribute('pointer-events')).toBe(
+      'none',
+    );
+  });
 
   // Tokens on two neighbouring nodes must not run into each other
   // either: Yesod's tokens sit beside the node, at the height where
