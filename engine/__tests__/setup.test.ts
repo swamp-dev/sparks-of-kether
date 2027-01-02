@@ -247,16 +247,21 @@ describe('initializeGame — every opening hand holds a Malkuth exit (#357)', ()
     }
   });
 
-  it.each([1, 2, 3, 4, 5, 6])('%i players: hands plus draw pile are still the full deck', (count) => {
-    const fullDeck = Array.from({ length: deckCountFor(count) * 22 }, (_, i) => i % 22).sort(
-      (a, b) => a - b,
-    );
-    for (const seed of SEEDS) {
-      const state = initializeGame({ players: setup(count), rng: seededRng(seed) });
-      const dealt = [...state.players.flatMap((p) => p.hand), ...state.deck].sort((a, b) => a - b);
-      expect(dealt, `seed ${seed}`).toEqual(fullDeck);
-    }
-  });
+  it.each([1, 2, 3, 4, 5, 6])(
+    '%i players: hands plus draw pile are still the full deck',
+    (count) => {
+      const fullDeck = Array.from({ length: deckCountFor(count) * 22 }, (_, i) => i % 22).sort(
+        (a, b) => a - b,
+      );
+      for (const seed of SEEDS) {
+        const state = initializeGame({ players: setup(count), rng: seededRng(seed) });
+        const dealt = [...state.players.flatMap((p) => p.hand), ...state.deck].sort(
+          (a, b) => a - b,
+        );
+        expect(dealt, `seed ${seed}`).toEqual(fullDeck);
+      }
+    },
+  );
 
   it('leaves a deal alone when every hand already holds an exit', () => {
     // A seed whose plain shuffle gives both players an exit must deal
