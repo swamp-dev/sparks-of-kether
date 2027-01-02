@@ -2,8 +2,9 @@
 
 Ticket: #412. Status: plan, no game code changed. Companion plans: tarot
 card skins (#410, `docs/plans/tarot-skins.md`) and pantheon image
-generation (#409). See [Shared skin system](#shared-skin-system) for how
-the three line up.
+generation (#409). The tarot plan decides the skin format that both
+kinds share (its § Skin format), and this plan follows it. See
+[Shared skin system](#shared-skin-system) for how the three line up.
 
 The owner's request, 2027-01-02: "I also want a skinnable tree, a nordic
 tree, an african tree, an oak tree, etc."
@@ -136,25 +137,24 @@ curved branches would need new hit and drop-zone geometry.
 
 ## Skin format
 
-The manifest, its loader, and the provenance and licence fields belong
-to the shared skin mechanism planned in #410. This plan does not define
-a second one. It defines the **tree section** of a skin, written against
-"the shared skin manifest (#410)". If #410 lands a different shape, the
-tree section moves into it unchanged in meaning.
+The shared envelope is decided in `docs/plans/tarot-skins.md` § Skin
+format (#410), and it wins where the two plans differ. This plan
+defines no second one. A tree skin is a typed manifest in the repo plus
+its asset files:
 
-Fields the tree section needs from the shared manifest:
+- `TreeSkin` extends `SkinManifestBase` with `kind: 'tree'`. The base
+  gives `id`, `name`, `provenance` and `licence`. #422 creates it in
+  `data/skins/types.ts`, so the first tree ticket (#415) needs #422.
+- **Licence.** `licence.status` is one of `public-domain`, `cc0`,
+  `cc-by` or `project-original`; nothing else ships. Hand-authored and
+  generated tree art is `project-original`; generated art also records
+  its model and prompt (#409) in the skin's `LICENSE.md`.
+- **Cultural source note.** A skin that borrows from a tradition names
+  it in its `LICENSE.md`: the tradition, the sources consulted, and a
+  link to the owner's approval. A botanical skin has none. This is a
+  tree-plan rule; the envelope has no field for it.
 
-- `id`, `displayName`, `version`.
-- **Provenance and licence** per skin and per asset: author or source,
-  licence (an SPDX id, or public domain with its evidence), and, for
-  generated art, the model and prompt (#409). The repo already keeps
-  `LICENSE.md` files beside `assets/rider-waite-cards`,
-  `assets/portraits` and `assets/audio`; tree art follows that.
-- **Cultural source note**: which tradition a skin borrows from, the
-  sources consulted, and the owner's approval (issue or PR link). Empty
-  for a botanical skin.
-
-The tree section:
+The tree-specific fields:
 
 | Field               | Type                                                       | Notes                                                                                                                                                                                                                  |
 | ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -178,8 +178,15 @@ Rules:
   [Accessibility](#accessibility) hold `tokens.ground` near black.
   Lighter scenery (a horizon, a sky) belongs in the backdrop layer,
   clear of the paths.
-- **Location.** A skin's files and its `LICENSE.md` live in
-  `public/tree-skins/<id>/`.
+- **Location.** As the envelope rules: the manifest is
+  `data/skins/tree/<id>.ts`, registered in `data/skins/tree/index.ts`;
+  the shipped layers are in `public/skins/tree/<id>/`; `LICENSE.md` and
+  `SHA1SUMS` are in `assets/skins/tree/<id>/`, with any source file
+  that differs from the shipped one.
+- **Layer files follow the tarot plan's SVG rules**, because they load
+  the same way: no `<text>`, no scripts, no reference that leaves the
+  file. #425 adds a check for card skins (`checkSkinSvg`); tree skins
+  reuse it once it has merged.
 - **No labels.** A skin carries no node names or captions. See
   [Open questions](#open-questions) Q4.
 - **Fallback.** Every field is optional and falls back to the `classic`
@@ -257,7 +264,7 @@ fallback.
   decision** (Q7).
 - **Recommended reading**: a botanical baobab (_Adansonia digitata_),
   which grows across the savannas of mainland Africa. No religious or
-  royal symbols. Display name "Baobab".
+  royal symbols. Its `name` is "Baobab".
 - **Visual idea**: the swollen, bottle-shaped trunk, a sparse crown of
   thick, root-like branches, bare in the dry season, on a deep violet
   dusk ground. Ochre appears only in the backdrop's horizon, clear of
@@ -283,10 +290,11 @@ fallback.
 
 ## Shared skin system
 
-**One mechanism or two?** One manifest format and one loader (#410), two
-**slots**: a card skin and a tree skin. A manifest may fill either slot
-or both, so a themed pack (a Nordic tree with a matching deck) is one
-skin, and a player can still mix an oak tree with Marseille cards. The
+**One mechanism or two?** One mechanism, two registries (#410): a card
+skin and a tree skin share the envelope and are two independent
+choices. There are no packs in v1: a Nordic tree and a matching deck
+are two skins with related names, and a player can pair an oak tree
+with Marseille cards. The
 pantheon setting stays separate: it changes avatars and their text, not
 the board or the cards.
 Generated art (#409) arrives as assets inside a skin.
@@ -306,10 +314,13 @@ and need none for this. A per-room skin, chosen by the host, would need
 a `rooms.tree_skin text` column and a migration; it is not recommended
 (Q2).
 
-**Alignment with #410.** Whichever plan lands second aligns with the
-first. If #410 provides a shared settings store for skins, the tree slot
-uses it and the `sok.treeSkinId` key above is dropped in favour of its
-key.
+**Credits.** `/about` lists every registered skin from its registry.
+#426 adds the card art section; #417 adds the tree art section, so
+#417, #418 and #419 each change the three `about` baselines.
+
+**Alignment with #410.** The tarot plan names the same key
+(`sok.treeSkinId`), the same `/demo/tree?skin=<id>` route and the same
+fallback, so nothing here changes. Its tickets are #422 to #426.
 
 ## Accessibility
 
@@ -376,20 +387,21 @@ column.
 
 Five tickets, so no Epic. In dependency order. None carries
 `agent-proposed`: the owner asked for them. Only tree-specific work is
-filed here; the shared manifest and loader are #410's tickets.
+filed here; the shared envelope and the card skins are #410's tickets
+(#422 to #426).
 
 | #    | Ticket                                            | Needs                    |
 | ---- | ------------------------------------------------- | ------------------------ |
-| #415 | Tree skin contract, registry and the classic skin | Aligns with #410         |
+| #415 | Tree skin contract, registry and the classic skin | #422                     |
 | #416 | Choose a tree skin, stored per player             | #415                     |
-| #417 | Oak tree skin                                     | #415, #416               |
+| #417 | Oak tree skin                                     | #415, #416, #426         |
 | #418 | Nordic tree skin (Yggdrasil)                      | #417, and the owner's Q5 |
 | #419 | Baobab tree skin (the African tree)               | #417, and the owner's Q7 |
 
 #415 and #416 change nothing a player can see: the default skin is
 today's board, and the Settings control stays hidden until a second skin
 is registered. #417 is the first visible change and adds the first three
-skin baselines. #418 and #419 are blocked on the owner's answers and are
+skin baselines and the tree art credits on `/about`. #418 and #419 are blocked on the owner's answers and are
 not to be started before them.
 
 Not filed: per-skin layouts (Q1), a per-room skin (Q2), a skinned Hero
