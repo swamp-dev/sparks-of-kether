@@ -509,14 +509,20 @@ export function PlayScreen({
     endgame.status === 'ongoing' &&
     isKetherHeld(turn.state, viewerPlayer.id)
   ) {
+    // The wait can last many turns: keep settings (sound, Leave) and
+    // the peer toasts that the play surface would have given them.
     return (
-      <FinalThresholdScreen
-        state={turn.state}
-        player={viewerPlayer}
-        turn={turn}
-        mode={roomCode !== undefined ? 'multiplayer' : 'hot-seat'}
-        {...(className !== undefined ? { className } : {})}
-      />
+      <>
+        <FinalThresholdScreen
+          state={turn.state}
+          player={viewerPlayer}
+          turn={turn}
+          mode={roomCode !== undefined ? 'multiplayer' : 'hot-seat'}
+          {...(className !== undefined ? { className } : {})}
+        />
+        <SettingsButton {...(onQuit !== undefined ? { onQuit } : {})} />
+        <GameEventToast event={peerEvent} />
+      </>
     );
   }
 

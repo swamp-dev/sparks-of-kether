@@ -35,7 +35,8 @@ const AUTO_DISMISS_MS = 5000;
  * Pure diff: given two consecutive GameState snapshots, return the
  * single most-significant peer event that occurred, or null.
  *
- * Priority order: encounter > move > meditate > turn-start.
+ * Priority order: kether-arrival > encounter > move > meditate >
+ * turn-start.
  * Turn-start is treated specially: it fires when activePlayerId
  * changes (which resets the per-turn signals); it is returned
  * regardless of priority ordering when it is the only detectable
@@ -45,8 +46,9 @@ const AUTO_DISMISS_MS = 5000;
 export function diffPeerEvent(prev: GameState, next: GameState): PeerEvent | null {
   const now = Date.now();
 
-  // #349: a step into the Kether hold rotates the seat in the same
-  // update, so it would otherwise read as a bare turn-start.
+  // #349: a step into the Kether hold. The local reducer rotates the
+  // seat in the same update, which would otherwise read as a bare
+  // turn-start; checked first so it wins either way.
   const arrived = newKetherArrival(prev, next);
   if (arrived !== undefined) {
     return { kind: 'kether-arrival', playerName: arrived.name, sefirahKey: 'kether', ts: now };

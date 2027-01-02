@@ -38,6 +38,11 @@ export function KetherArrivalBanner({
       aria-modal="true"
       aria-labelledby="kether-arrival-title"
       aria-describedby="kether-arrival-body"
+      // One focusable control: keep Tab on it, so the keyboard cannot
+      // reach the next player's surface behind the opaque overlay.
+      onKeyDown={(e) => {
+        if (e.key === 'Tab') e.preventDefault();
+      }}
       className="fixed inset-0 z-[70] flex flex-col items-center justify-center bg-ground p-6 text-center"
     >
       <ColorBloom color={KETHER_WHITE} position="center" radius={65} intensity={0.22} />

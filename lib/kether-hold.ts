@@ -36,10 +36,14 @@ export function giftRecipients(state: GameState, giverId: string): readonly Play
 
 /**
  * Loss-screen line for a `stranded` loss. While a player waits at
- * Kether, the cause is their frozen hand (`checkEndgame`, #376): say so.
+ * Kether with cards in hand, those cards are out of play
+ * (`checkEndgame`, #376): name that as the cause.
  */
 export function strandedLossCopy(state: GameState): string {
-  const line = crownWaitingLine(ketherHeldPlayers(state).map((p) => p.name));
+  // Only a held player who holds cards keeps any out of play.
+  const frozen = ketherHeldPlayers(state).filter((p) => p.hand.length > 0);
+  const line = crownWaitingLine(frozen.map((p) => p.name));
   if (line === null) return 'The team is stranded.';
-  return `The team is stranded. ${line} with a frozen hand, and the cards left in play cannot carry everyone else there.`;
+  const hands = frozen.length === 1 ? 'a frozen hand' : 'frozen hands';
+  return `The team is stranded. ${line} with ${hands}, and the cards left in play cannot carry everyone else there.`;
 }
