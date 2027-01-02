@@ -110,9 +110,9 @@ async function walkToPlayScreen(page: Page): Promise<void> {
 // Wait for the encounter's framing line to finish before the capture
 // (#397). `EncounterScreen` shows the avatar's framing `DialogueLine`
 // on mount and removes it from a `setTimeout` in `RevealLine` (about
-// 840 ms for the demo's 14-word line), which makes the page 125 px
-// shorter (1180 px → 1055 px on desktop). The baseline is the
-// collapsed state. Neither `networkidle` nor `animations: 'disabled'`
+// 840 ms for the demo's 14-word line), which makes the page shorter:
+// 1180 px → 1055 px on desktop and tablet, 1210 px → 1059 px on
+// mobile. The baseline is the collapsed state. Neither `networkidle` nor `animations: 'disabled'`
 // waits for a JS timer, so a capture that landed before it fired saw
 // the tall page and failed.
 //
