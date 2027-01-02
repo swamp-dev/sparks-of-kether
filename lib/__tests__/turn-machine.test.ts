@@ -1186,13 +1186,16 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
     expect(retry.reason.kind).toBe('retry-nothing-to-burn');
   });
 
-  it('rejects accept-setback after a passed roll (#347)', () => {
-    // A setback moves the player and returns a card; it needs a failure.
+  it('refuses accept-setback after a passed challenge and leaves Separation unchanged', () => {
+    // #347, #408: a setback adds Separation, moves the player and returns
+    // a card; it needs a failure. A refusal carries no next state, so
+    // "unchanged" means the reducer did not touch the state it was given.
     const state = makeState(
       {},
       {
         players: [makePlayer({ id: 'p1', position: 'yesod', lastArrivalPathNumber: 30 })],
         discardPile: [19],
+        separation: 3,
         phase: 'challenge',
         challengeSubPhase: 'react',
         lastOutcome: {
@@ -1205,10 +1208,15 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
         },
       },
     );
+    const before = structuredClone(state);
     const result = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, RNG);
     expect(result.ok).toBe(false);
     if (result.ok) return;
     expect(result.reason.kind).toBe('accept-setback-on-pass');
+    expect(state.separation).toBe(3);
+    expect(state.players[0]?.position).toBe('yesod');
+    expect(state.discardPile).toEqual([19]);
+    expect(state).toEqual(before);
   });
 });
 
