@@ -14,7 +14,7 @@ import type { PlayerState } from '@/engine/types';
 import { StatIcon } from '@/components/icons/StatIcon';
 import { StatSheet } from '@/components/player/StatSheet';
 import type { ChallengeContext, ChallengeResolution } from '@/lib/challenge-types';
-import { dcHeadline, dcSum, type DcAdjustment } from '@/lib/dc-breakdown';
+import { dcHeadline, dcSum, dcTotal, type DcAdjustment } from '@/lib/dc-breakdown';
 import { D20Roll } from './D20Roll';
 
 // Re-exported for back-compat with the `/demo/challenge` route and
@@ -104,18 +104,18 @@ export function ChallengeModal({
   // player is at one of their Doors). Mirror of `rollCheck`'s
   // composition in `engine/checks.ts`.
   const soulDoorDelta = context.soulDoorDelta ?? 0;
-  const effectiveDC = baseDC + (context.shortcut ? SHORTCUT_DC_PENALTY : 0) + soulDoorDelta;
   // Only the canonical Door discount (`-2`) shows the callout. Any
   // future positive delta (anti-Door penalty, hypothetical) would be
   // semantically wrong to render under "Soul Door open here", so the
   // guard is tighter than `!== 0`.
   const showSoulDoor = soulDoorDelta < 0;
-  // #352 — the adjustments behind `effectiveDC`, for the header and the
-  // Soul Door callout.
+  // #352 — the adjustments behind `effectiveDC`. The header, the Soul
+  // Door callout and the number itself all come from this list.
   const dcAdjustments: readonly DcAdjustment[] = [
     { label: 'shortcut', delta: context.shortcut ? SHORTCUT_DC_PENALTY : 0 },
     { label: 'Soul Door', delta: soulDoorDelta },
   ];
+  const effectiveDC = dcTotal(baseDC, dcAdjustments);
 
   const [assistIds, setAssistIds] = useState<ReadonlySet<string>>(new Set());
   const [cardBurns, setCardBurns] = useState(0);

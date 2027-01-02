@@ -17,7 +17,8 @@ function applied(adjustments: readonly DcAdjustment[]): readonly DcAdjustment[] 
   return adjustments.filter((a) => a.delta !== 0);
 }
 
-function total(baseDC: number, adjustments: readonly DcAdjustment[]): number {
+/** The DC after every adjustment: the number the texts below end on. */
+export function dcTotal(baseDC: number, adjustments: readonly DcAdjustment[]): number {
   return adjustments.reduce((sum, a) => sum + a.delta, baseDC);
 }
 
@@ -29,7 +30,7 @@ function total(baseDC: number, adjustments: readonly DcAdjustment[]): number {
  */
 export function dcSum(baseDC: number, adjustments: readonly DcAdjustment[]): string {
   const terms = applied(adjustments);
-  const result = total(baseDC, terms);
+  const result = dcTotal(baseDC, terms);
   if (terms.length === 0) return `DC ${baseDC}`;
   if (terms.length === 1) return `DC ${baseDC} → ${result}`;
   const sum = terms

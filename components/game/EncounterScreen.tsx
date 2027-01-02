@@ -28,7 +28,7 @@ import { isKetherHeld } from '@/engine/kether';
 import { isHoardingActive } from '@/engine/shells';
 import { playableHand } from '@/engine/turn';
 import type { Rng } from '@/engine/rng';
-import { dcHeadline, dcSum, type DcAdjustment } from '@/lib/dc-breakdown';
+import { dcHeadline, dcSum, dcTotal, type DcAdjustment } from '@/lib/dc-breakdown';
 import type { PlayerState } from '@/engine/types';
 import { StatSheet } from '@/components/player/StatSheet';
 import type { ChallengeContext, ChallengeResolution } from '@/lib/challenge-types';
@@ -551,7 +551,6 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   // the DC the roll faced: Chesed's gifts have lowered it. In prep the
   // gift preview carries that number.
   const rolledGiftReduction = uiSubPhase === 'prep' ? 0 : chesedGiftDcReduction(rolledGiftCount);
-  const shownDC = effectiveDC - rolledGiftReduction;
   const soulDoorDelta = context.soulDoorDelta ?? 0;
   const showSoulDoor = soulDoorDelta < 0;
   // #352 — every adjustment behind `shownDC`, in the order it applies.
@@ -563,6 +562,9 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
     { label: 'Soul Door', delta: soulDoorDelta },
     { label: rolledGiftCount === 1 ? 'gift' : 'gifts', delta: -rolledGiftReduction },
   ];
+  // The shown number comes from the list, so a term added there reaches
+  // the header, the stat readout and the result line as well.
+  const shownDC = dcTotal(baseDC, dcAdjustments);
 
   const allies = useMemo(() => context.availableAllies ?? [], [context.availableAllies]);
   const maxCardBurns = context.availableCardBurns ?? 0;

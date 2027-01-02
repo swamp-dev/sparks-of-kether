@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dcHeadline, dcSum } from '../dc-breakdown';
+import { dcHeadline, dcSum, dcTotal } from '../dc-breakdown';
 
 describe('dcSum', () => {
   it('shows the bare DC when nothing adjusts it', () => {
@@ -37,6 +37,18 @@ describe('dcSum', () => {
         { label: 'Shell', delta: 2 },
       ]),
     ).toBe('DC 13 − 2 (Soul Door) − 3 (gifts) + 2 (Shell) = 10');
+  });
+});
+
+describe('dcTotal', () => {
+  it('adds every adjustment to the base DC', () => {
+    expect(dcTotal(14, [])).toBe(14);
+    expect(
+      dcTotal(14, [
+        { label: 'shortcut', delta: 3 },
+        { label: 'Soul Door', delta: -2 },
+      ]),
+    ).toBe(15);
   });
 });
 
