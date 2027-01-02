@@ -225,7 +225,11 @@ export interface UseTurnReturn {
    * `endTurn` then unblocks and the seat advances.
    */
   readonly discard: (arcanum: number) => GameState;
-  /** Gift a card from the active player's hand to an ally. +1 Illumination on accept. */
+  /**
+   * Gift a card from the active player's hand to an ally. +1
+   * Illumination for the first gift of the turn, and never for a card
+   * that was itself received as a gift (#356, `engine/gifts.ts`).
+   */
   readonly giftTurn: (
     arcanum: number,
     recipientId: string,

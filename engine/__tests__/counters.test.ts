@@ -21,15 +21,29 @@ describe('applyEvent — counter deltas per event', () => {
     expect(next.illumination).toBe(1);
   });
 
-  it('card-gifted: +1 Illumination', () => {
+  it('card-gifted: +1 Illumination when the gift is rewarded', () => {
     const state = makeState();
     const next = applyEvent(state, {
       kind: 'card-gifted',
       fromPlayerId: 'p1',
       toPlayerId: 'p2',
       arcanumNumber: 5,
+      rewarded: true,
     });
     expect(next.illumination).toBe(1);
+  });
+
+  it('card-gifted: no Illumination when the gift is not rewarded (#356)', () => {
+    const state = makeState();
+    const next = applyEvent(state, {
+      kind: 'card-gifted',
+      fromPlayerId: 'p1',
+      toPlayerId: 'p2',
+      arcanumNumber: 5,
+      rewarded: false,
+    });
+    expect(next.illumination).toBe(0);
+    expect(next.separation).toBe(0);
   });
 
   it('check-failed-accepted (regular): +1 Separation', () => {
@@ -88,7 +102,13 @@ describe('applyEvents — folding', () => {
   it('folds a sequence in order', () => {
     const events: readonly GameEvent[] = [
       { kind: 'spark-earned', playerId: 'p1', sefirah: 'yesod' },
-      { kind: 'card-gifted', fromPlayerId: 'p1', toPlayerId: 'p2', arcanumNumber: 5 },
+      {
+        kind: 'card-gifted',
+        fromPlayerId: 'p1',
+        toPlayerId: 'p2',
+        arcanumNumber: 5,
+        rewarded: true,
+      },
       { kind: 'check-failed-accepted', playerId: 'p1', sefirah: 'hod', shortcut: false },
     ];
     const next = applyEvents(makeState(), events);

@@ -23,6 +23,7 @@ import {
   playableHand,
 } from '@/engine/turn';
 import { applyEvent } from '@/engine/counters';
+import { moveGiftMark, recordGift } from '@/engine/gifts';
 import { isHoardingActive } from '@/engine/shells';
 import {
   EMPTY_PENDING_MODIFIERS,
@@ -269,9 +270,10 @@ export type TurnEvent =
        * Regular-turn card gifting (#296). Valid during `phase: 'move'`.
        * Transfers `arcanum` from the active player to `recipientId` if
        * the recipient is under `HAND_CAP`; emits `card-gifted` (+1
-       * Illumination). Rejects with `gift-recipient-at-cap` when the
-       * recipient is full — the UI then presents the over-cap prompt and
-       * dispatches `gift-turn-accept-over-cap` or `refuse-gift-turn`.
+       * Illumination, within the #356 bounds in `engine/gifts.ts`).
+       * Rejects with `gift-recipient-at-cap` when the recipient is
+       * full — the UI then presents the over-cap prompt and dispatches
+       * `gift-turn-accept-over-cap` or `refuse-gift-turn`.
        */
       readonly kind: 'gift-turn';
       readonly arcanum: number;
@@ -283,7 +285,7 @@ export type TurnEvent =
        * from their hand to make room, then receive the gift (#296).
        * Transfers `arcanum` from active player, removes `discardArcanum`
        * from recipient to the discard pile, emits `card-gifted` (+1
-       * Illumination).
+       * Illumination, within the same #356 bounds).
        */
       readonly kind: 'gift-turn-accept-over-cap';
       readonly arcanum: number;
@@ -931,6 +933,10 @@ function applyChesedGiftTransfers(
       if (p.id === gift.recipientId) return { ...p, hand: recipientHand };
       return p;
     });
+    // #356: the card arrives as a gift, so passing it on later earns
+    // nothing. The Overflow reward itself is `chesed-overflow-bonus`,
+    // not `card-gifted`, and is not bounded here.
+    players = moveGiftMark(players, activeId, gift.recipientId, gift.arcanum).players;
   }
   return { ...state, players, discardPile };
 }
@@ -1936,8 +1942,8 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
         return p;
       });
       const withTransfer = { ...state, players: newPlayers };
-      const afterEvent = applyEvent(withTransfer, {
-        kind: 'card-gifted',
+      // #356: `recordGift` decides whether this gift is rewarded.
+      const afterEvent = recordGift(withTransfer, {
         fromPlayerId: player.id,
         toPlayerId: event.recipientId,
         arcanumNumber: event.arcanum,
@@ -1982,8 +1988,8 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
         players: newPlayers,
         discardPile: [...state.discardPile, event.discardArcanum],
       };
-      const afterEvent = applyEvent(withTransfer, {
-        kind: 'card-gifted',
+      // #356: `recordGift` decides whether this gift is rewarded.
+      const afterEvent = recordGift(withTransfer, {
         fromPlayerId: player.id,
         toPlayerId: event.recipientId,
         arcanumNumber: event.arcanum,

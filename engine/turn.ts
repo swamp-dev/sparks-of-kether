@@ -1,3 +1,4 @@
+import { pruneGiftMarks } from './gifts';
 import { isKetherHeld } from './kether';
 import type { GameState, PlayerState } from './types';
 
@@ -99,7 +100,8 @@ export function endTurn(state: GameState): GameState {
       : state.players;
   return {
     ...state,
-    players: playersWithBuffExpired,
+    // #356: a gift mark does not outlive the card it was put on.
+    players: pruneGiftMarks(playersWithBuffExpired),
     activePlayerId: nextPlayer.id,
     pendingDiscard: undefined,
     lastAction: undefined,
@@ -113,6 +115,8 @@ export function endTurn(state: GameState): GameState {
     // returned.
     setbackSefirotThisTurn: undefined,
     setbackCardsThisTurn: undefined,
+    // #356: each player's first gift is rewarded again next turn.
+    giftersThisTurn: undefined,
   };
 }
 

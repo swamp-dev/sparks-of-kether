@@ -368,3 +368,31 @@ describe('playableHand (#347)', () => {
     expect(playableHand(state, player)).toEqual([19, 3]);
   });
 });
+
+describe('endTurn — gift bookkeeping (#356)', () => {
+  it('clears giftersThisTurn on seat rotation', () => {
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' })],
+        giftersThisTurn: ['p1'],
+      },
+    );
+    expect(endTurn(state).giftersThisTurn).toBeUndefined();
+  });
+
+  it('drops the gift mark of a card that left the hand during the turn', () => {
+    const state = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', hand: [7], giftedCards: [5, 7] }),
+          makePlayer({ id: 'p2', hand: [3], giftedCards: [3] }),
+        ],
+      },
+    );
+    const next = endTurn(state);
+    expect(next.players[0]?.giftedCards).toEqual([7]);
+    expect(next.players[1]?.giftedCards).toEqual([3]);
+  });
+});
