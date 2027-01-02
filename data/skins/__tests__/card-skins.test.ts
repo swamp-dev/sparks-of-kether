@@ -1,4 +1,5 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
@@ -31,6 +32,19 @@ const fixtureSkin: CardSkin = {
   cards: { 0: '00-fool.webp' },
   art: { aspect: 1.62, cropTop: 4, treatment: 'natural', tint: false },
   cardArt: { 0: { cropTop: 7 } },
+};
+
+/** A test-only SVG skin: its two files are under `fixtures/svg-skin`. Not registered. */
+const SVG_FIXTURE_ROOT = path.join(__dirname, 'fixtures');
+const svgFixtureSkin: CardSkin = {
+  ...fixtureSkin,
+  id: 'svg-skin',
+  name: 'SVG fixture deck',
+  basePath: '/svg-skin',
+  format: 'svg',
+  cards: { 0: '00-fool.svg', 1: '01-magician.svg' },
+  art: { aspect: 142 / 180, cropTop: 0, treatment: 'natural', tint: true },
+  cardArt: {},
 };
 
 const defaultSkin = cardSkinById(DEFAULT_CARD_SKIN_ID);
@@ -270,5 +284,54 @@ describe('validateCardSkin', () => {
   it('defaults the asset root to the repo’s public folder', () => {
     expect(validateCardSkin(defaultSkin)).toEqual([]);
     expect(validateCardSkin(defaultSkin, FIXTURE_ROOT)).toHaveLength(22);
+  });
+});
+
+describe('validateCardSkin — SVG files (#425)', () => {
+  const UNSAFE =
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 142"><script>1</script></svg>';
+
+  /** A copy of the SVG fixture skin in a temp folder, with card 0 replaced by `source`. */
+  const withCardZero = (file: string, source: string, check: (root: string) => void): void => {
+    const root = mkdtempSync(path.join(os.tmpdir(), 'svg-skin-'));
+    try {
+      mkdirSync(path.join(root, 'svg-skin'));
+      writeFileSync(path.join(root, 'svg-skin', file), source);
+      check(root);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  };
+
+  it('passes a skin whose SVG files follow the rules', () => {
+    expect(validateCardSkin(svgFixtureSkin, SVG_FIXTURE_ROOT)).toEqual([]);
+  });
+
+  it('rejects a skin with an unsafe SVG file', () => {
+    withCardZero('00-fool.svg', UNSAFE, (root) => {
+      const problems = validateCardSkin({ ...svgFixtureSkin, cards: { 0: '00-fool.svg' } }, root);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(
+        /\/svg-skin\/00-fool\.svg for card 0: forbidden element <script>/,
+      );
+    });
+  });
+
+  it('checks an SVG file whatever the case of its extension, and in a skin of another format', () => {
+    withCardZero('FOOL.SVG', UNSAFE, (root) => {
+      const skin: CardSkin = { ...svgFixtureSkin, format: 'webp', cards: { 0: 'FOOL.SVG' } };
+      expect(validateCardSkin(skin, root)).toEqual([expect.stringMatching(/<script>/)]);
+    });
+  });
+
+  it('checks every file of a skin whose format is svg, whatever its extension', () => {
+    withCardZero('fool.xml', UNSAFE, (root) => {
+      const skin: CardSkin = { ...svgFixtureSkin, cards: { 0: 'fool.xml' } };
+      expect(validateCardSkin(skin, root)).toEqual([expect.stringMatching(/<script>/)]);
+    });
+  });
+
+  it('does not read a raster file as SVG', () => {
+    expect(validateCardSkin(fixtureSkin, FIXTURE_ROOT)).toEqual([]);
   });
 });

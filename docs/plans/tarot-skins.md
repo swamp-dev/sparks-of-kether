@@ -279,8 +279,13 @@ same as a WebP. That has three consequences, and they are the rules:
    self-contained and must declare a `viewBox`. A unit-tested check
    (`checkSkinSvg`, #425) parses the file as XML and accepts only listed
    elements and attributes. It refuses a missing `viewBox`, `<script>`,
-   `<foreignObject>`, `<text>`, event attributes, `@import` in a
-   `<style>`, and any `href` or `url()` that leaves the file.
+   `<foreignObject>`, `<text>`, `<image>`, event attributes, a DOCTYPE,
+   a processing instruction, and any `href` or `url()` that leaves the
+   file. In CSS it also refuses a backslash escape, every at-rule but
+   `@media` and `@supports` (so `@import` and `@font-face`), and an
+   element inside `<style>`. The allow-lists are in
+   `lib/skins/svg-check.ts`; an attribute a real deck needs is added
+   there.
 
 Inline React SVG components, which could read CSS variables, are
 rejected for v1: they put 22 drawings per skin into the JS bundle and
