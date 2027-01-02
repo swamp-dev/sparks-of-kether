@@ -251,7 +251,8 @@ describe('POST /api/rooms/[code]/events — authorization gate (#35)', () => {
 
   it('allows the active caller to submit a turn-locked action', async () => {
     getUserResult = { data: { user: { id: 'p1' } }, error: null };
-    // #522: end-turn now requires phase 'end' (or 'move' + meditated).
+    // Pre-#357, end-turn required phase 'end' (or 'move' + meditated);
+    // a fresh 'move' is accepted now, the 'end' shape is kept.
     // Override the shared snapshot (which uses default phase 'move')
     // to a legitimate end-of-turn shape so this test exercises the
     // authorization+success path, not the new wrong-phase guard.
@@ -347,8 +348,8 @@ describe('POST /api/rooms/[code]/events — authorization gate (#35)', () => {
       {
         players: [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' })],
         activePlayerId: 'ghost',
-        // #522: phase 'end' so the new wrong-phase guard doesn't
-        // intercept before the corrupt-state path is reached.
+        // Phase 'end': the plain end-of-turn shape. (The #522 guard
+        // this once stepped around went with #357.)
         phase: 'end',
       },
     );

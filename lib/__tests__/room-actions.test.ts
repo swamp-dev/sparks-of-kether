@@ -839,11 +839,8 @@ describe('applyClientAction — accept-setback', () => {
 describe('applyClientAction — end-turn', () => {
   it('advances activePlayerId to the next seat', () => {
     const players = [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' })];
-    // #522: `end-turn` requires phase === 'end' OR
-    // (phase === 'move' && meditatedThisTurn === true). The default
-    // `makeState` phase is `'move'` with no meditation, which would
-    // now be rejected — pin the legitimate seat-rotation path on
-    // phase 'end'.
+    // The seat-rotation path from phase 'end'. The fresh-'move'
+    // pass (#357) has its own test below.
     const state = makeState({}, { players, activePlayerId: 'p1', phase: 'end' });
     const result = applyClientAction(state, { kind: 'end-turn', playerId: 'p1' }, seededRng(1));
     expect(result.ok).toBe(true);
@@ -853,8 +850,8 @@ describe('applyClientAction — end-turn', () => {
 
   it('allows end-turn from phase "move" when meditatedThisTurn is true (#522 / #503)', () => {
     // #503 affordance: a player who meditated may end the turn directly
-    // even from `'move'` (Meditate is a complete turn-action). The
-    // dispatcher must mirror the reducer's allowEndTurn rule.
+    // even from `'move'`. Since #357 any `'move'` turn may end; this
+    // pins that the meditated one still does.
     const players = [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' })];
     const state = makeState(
       {},

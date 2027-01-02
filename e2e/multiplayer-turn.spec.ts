@@ -105,7 +105,8 @@ test('non-active player sees turn advance when active player ends turn', async (
     await expect(p2.locator('[data-play-screen]')).toBeVisible();
 
     // ── P1 (active player) ends their turn ────────────────────────────
-    // Meditate first (required to unlock the End Turn button).
+    // Meditate first. Since #357 End turn needs no Meditate; this
+    // spec keeps it so the peers also see a Meditate cross the wire.
     // The meditate action shows a confirm dialog — click through it.
     await p1.locator('[data-action="meditate"]').click();
     await p1.locator('[data-meditate-confirm-confirm]').click();

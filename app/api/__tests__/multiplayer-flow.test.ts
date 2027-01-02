@@ -81,6 +81,10 @@ async function callEvent(code: string, action: unknown): Promise<RouteResponse> 
 }
 
 /**
+ * #357 note: end-turn is accepted from a fresh `'move'` phase now,
+ * so this helper is no longer needed for the rotation to land. It
+ * stays because the tests below pin the `'end'`-phase path.
+ *
  * #522: flip the live in-memory snapshot's phase to `'end'`. The
  * `/start` route lands the snapshot at `'move'` (the engine's setup
  * default), and post-rotation `applyClientAction` resets it to
@@ -148,6 +152,7 @@ describe('multiplayer flow — start → events integration', () => {
     seedLobby('ABCDEF');
     await callStart('ABCDEF');
 
+    // (Historical, pre-#357: end-turn was refused from a fresh 'move'.)
     // #522: end-turn now rejects from phase 'move' without
     // meditatedThisTurn. The start route lands the snapshot at
     // phase 'move'; force it to 'end' so this test exercises the
