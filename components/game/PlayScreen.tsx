@@ -812,7 +812,7 @@ export function PlayScreen({
         */}
             <div
               data-action-bar
-              className={`flex w-full max-w-2xl flex-col items-stretch gap-2 rounded border bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-0 lg:py-2 ${
+              className={`flex w-full max-w-2xl flex-col items-stretch gap-2 rounded border bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-3 lg:py-2 ${
                 pendingDiscardCount > 0 && isMyTurn ? 'border-amber-400/50' : 'border-veil/20'
               }`}
             >
@@ -840,7 +840,12 @@ export function PlayScreen({
                 </span>
               )}
               {crownWaiting === null ? (
-                <span className="font-display tracking-widest" data-turn-indicator>
+                // #357: three buttons is now the bar's usual state, so
+                // the row is tight. The hint wraps; the name does not.
+                <span
+                  className="font-display tracking-widest sm:shrink-0 sm:whitespace-nowrap"
+                  data-turn-indicator
+                >
                   {activePlayer?.name ?? '—'}&apos;s turn
                 </span>
               ) : (
