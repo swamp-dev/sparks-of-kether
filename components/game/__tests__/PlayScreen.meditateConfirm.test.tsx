@@ -3,6 +3,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { PlayScreen } from '../PlayScreen';
 import { makeFullGame } from '@/test/fixtures';
 import { seededRng } from '@/engine/rng';
+import { MEDITATE_DRAW } from '@/engine/draws';
+import { HAND_CAP } from '@/engine/setup';
 
 /**
  * #24 — Meditate must show a confirmation step before mutating state.
@@ -127,5 +129,20 @@ describe('PlayScreen — Meditate confirm dialog (#24)', () => {
     const label = document.getElementById(labelId ?? '');
     expect(label).not.toBeNull();
     expect(label?.textContent?.trim().length).toBeGreaterThan(0);
+  });
+
+  it('states the real cost: the draw, once per turn, discard over the cap (#351)', () => {
+    renderPlay();
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: /^meditate$/i }));
+    });
+    const text = document.querySelector('[data-meditate-confirm]')?.textContent ?? '';
+
+    // Meditate no longer costs the move (#297/#298): the dialog must not say so.
+    expect(text).not.toMatch(/in exchange for your move/i);
+    expect(text).toContain(`Draw up to ${MEDITATE_DRAW} cards`);
+    expect(text).toMatch(/once per turn/i);
+    expect(text).toContain(`over ${HAND_CAP} cards`);
+    expect(text).toMatch(/discard down/i);
   });
 });
