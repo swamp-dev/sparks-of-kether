@@ -40,6 +40,22 @@ questions for the owner, and the five filed tickets (#415–#419).
   (#422), manifests in `data/skins/tree/`, layers in
   `public/skins/tree/<id>/`, licence files in `assets/skins/tree/<id>/`,
   no packs, and tree credits on `/about` from #417 on.
-- The work crossed two sessions (a context rotation after round 1).
+- Review round 3 rejected the alignment on three points, and the tarot
+  plan merged (#430) before they were fixed, so they were checked
+  against the merged text, not the draft. The merged plan has
+  `validateSkinEnvelope(skin, shipsAssets)`: #415 calls it from
+  `validateTreeSkin` and defines no envelope check of its own. `classic`
+  ships no asset files, so it needs no `provenance.licenceFile`; the
+  round-3 finding that asked for one no longer holds.
+- A layer holds no raster texture: the #425 SVG check refuses `<image>`
+  and every `href` but `#id`, `data:` URIs included.
+- The envelope gained `culturalNote`. A skin that borrows from a
+  tradition sets it; the sources and the owner's approval stay in the
+  skin's `LICENSE.md`.
+- #416 no longer asks for the pantheon provider's initial
+  `localStorage` read. The tree skin provider starts from `classic` and
+  reads the stored id after mount, as the card skin provider does.
+- The work crossed four sessions (context rotations after rounds 1 and
+  2, and a new worker after round 3).
 
-**Commit(s):** `6a81917`, `d546359`, `9fa7268`, `a88f369`
+**Commit(s):** `6a81917`, `d546359`, `9fa7268`, `a88f369`, `469725d`
