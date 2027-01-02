@@ -55,7 +55,11 @@ questions for the owner, and the five filed tickets (#415–#419).
 - #416 no longer asks for the pantheon provider's initial
   `localStorage` read. The tree skin provider starts from `classic` and
   reads the stored id after mount, as the card skin provider does.
+- Review round 4 passed with minors, fixed here: the board also mounts
+  in the online room, #417 needs #425 so the SVG rules are checked by a
+  test and not by hope, and #416 and #418 each gained a criterion for a
+  rule that was only in their Scope.
 - The work crossed four sessions (context rotations after rounds 1 and
   2, and a new worker after round 3).
 
-**Commit(s):** `6a81917`, `d546359`, `9fa7268`, `a88f369`, `469725d`
+**Commit(s):** `6a81917`, `d546359`, `9fa7268`, `a88f369`, `469725d`, `52ada58`, `47956d8`
