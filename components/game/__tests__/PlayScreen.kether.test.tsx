@@ -207,17 +207,21 @@ describe('PlayScreen — loss copy per loss reason (#405)', () => {
   >;
 
   it('shows its own sentence for each loss reason', () => {
-    const sentences = Object.entries(lossStates).map(([reason, build]) => {
-      const state = build();
-      // The fixture must lose for the reason it is named after.
-      expect(checkEndgame(state)).toEqual({ status: 'lost', reason });
-      return renderedLossSentence(state);
-    });
+    const sentences = Object.fromEntries(
+      Object.entries(lossStates).map(([reason, build]) => {
+        const state = build();
+        // The fixture must lose for the reason it is named after.
+        expect(checkEndgame(state)).toEqual({ status: 'lost', reason });
+        return [reason, renderedLossSentence(state)];
+      }),
+    );
 
-    expect(sentences[0]).toMatch(/^Separation overflowed the Tree\.$/);
-    expect(sentences[1]).toMatch(/^The team is stranded\./);
-    expect(sentences[2]).toMatch(/^Illumination did not rise far enough above Separation\.$/);
-    expect(new Set(sentences).size).toBe(sentences.length);
+    expect(sentences['separation-overflow']).toBe('Separation overflowed the Tree.');
+    expect(sentences['stranded']).toMatch(/^The team is stranded\./);
+    expect(sentences['illumination-gap']).toBe(
+      'Illumination did not rise far enough above Separation.',
+    );
+    expect(new Set(Object.values(sentences)).size).toBe(Object.keys(lossStates).length);
   });
 
   it('does not call an Illumination-gap loss stranded', () => {
