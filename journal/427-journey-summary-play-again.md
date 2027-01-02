@@ -28,3 +28,19 @@ full-playthrough e2e now clicks "Play again" and lands on the count picker.
 - Not done: the Binah glyph in the decorative Sefirot strip is as dark
   as the dot was. It is `aria-hidden` and outside the ticket.
 **Commit(s):** `e5ad22a..9443d53`
+
+## 2027-01-02T03:24:44-05:00 — push 1 (before it went out): review fix, rooms get Home only
+
+**Pushed:** In a room the summary shows "Home" alone, and "Home" there
+clears the stored last game. `playAgainHref` returns `null` for a room
+path.
+**Why:** code review, round 1 (not ship). The lobby link written in the
+entry above looped: nothing ever sets a room to `'finished'`, so a won
+room stays `'playing'`, and the lobby page redirects a `'playing'` room
+back to the play page, which replays the celebration.
+**Notes:**
+- Corrects the entry above: a room path no longer maps to the lobby.
+- Multiplayer has no "Play again" after a win. The proper fix is
+  server-side (the events route marks the room `'finished'`; the lobby
+  then shows its reset button). Out of this ticket's scope.
+**Commit(s):** `92d0e36..5e6ae63`
