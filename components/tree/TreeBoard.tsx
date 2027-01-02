@@ -916,6 +916,45 @@ const PLAYER_TOKEN_COLORS: readonly string[] = [
   '#e07b00', // orange
 ];
 const TOKEN_RADIUS = 10;
+const TOKEN_SPACING = TOKEN_RADIUS * 2 + 2;
+/** Centre-to-centre distance from a node to a token that sits against it. */
+const TOKEN_OFFSET = NODE_RADIUS + 4 + TOKEN_RADIUS;
+/** Closest a token centre may come to a node centre: the active ring must clear the disc. */
+const TOKEN_CLEARANCE = NODE_RADIUS + TOKEN_RADIUS + 3;
+
+/**
+ * Centres of the tokens standing at one Sefirah, in player order.
+ *
+ * The row sits below the node, centred on it. Where that row would
+ * touch another node, the tokens flank the node instead: left half,
+ * then right half, at the node's own height (#348 — Malkuth is 70
+ * units under Yesod, so a row below Yesod lay on Malkuth's top edge
+ * and was painted under it).
+ */
+function tokenCentres(
+  position: SefirahKey,
+  groupSize: number,
+): readonly { readonly x: number; readonly y: number }[] {
+  const node = treeNodeLayout[position];
+  const below = Array.from({ length: groupSize }, (_, i) => ({
+    x: node.x + (i - (groupSize - 1) / 2) * TOKEN_SPACING,
+    y: node.y + TOKEN_OFFSET,
+  }));
+  const touchesANode = below.some((token) =>
+    Object.values(treeNodeLayout).some(
+      (other) => Math.hypot(token.x - other.x, token.y - other.y) < TOKEN_CLEARANCE,
+    ),
+  );
+  if (!touchesANode) return below;
+  const leftCount = Math.floor(groupSize / 2);
+  return below.map((_, i) => ({
+    x:
+      i < leftCount
+        ? node.x - TOKEN_OFFSET - (leftCount - 1 - i) * TOKEN_SPACING
+        : node.x + TOKEN_OFFSET + (i - leftCount) * TOKEN_SPACING,
+    y: node.y,
+  }));
+}
 
 /**
  * Pick a stable color for a player based on their id, not their array
@@ -937,9 +976,9 @@ function tokenColorForId(playerId: string): string {
 }
 
 /**
- * Render player tokens on top of their current Sefirah. Multiple
- * players on one Sefirah stack horizontally below the node so they
- * don't overlap. The active player's token gets a brighter outer
+ * Render player tokens beside their current Sefirah. Multiple
+ * players on one Sefirah line up so they don't overlap (placement:
+ * `tokenCentres`). The active player's token gets a brighter outer
  * ring so the orchestrator can read "whose turn is it" from the board
  * without consulting another panel.
  *
@@ -978,14 +1017,9 @@ function PlayerTokens({
     const groupAtPos = groups.get(player.position) ?? [];
     const positionInGroup = groupAtPos.findIndex((p) => p.id === player.id);
     const groupSize = groupAtPos.length;
-    const node = treeNodeLayout[player.position];
-    // Center the row: each token sits at offset (i - (n-1)/2) * spacing
-    // from the node's x. With one player the offset is 0; with two,
-    // ±(spacing/2); etc.
-    const spacing = TOKEN_RADIUS * 2 + 2;
-    const groupWidth = (groupSize - 1) * spacing;
-    const tokenX = node.x - groupWidth / 2 + positionInGroup * spacing;
-    const tokenY = node.y + NODE_RADIUS + 4 + TOKEN_RADIUS;
+    const centre = tokenCentres(player.position, groupSize)[positionInGroup];
+    if (!centre) continue;
+    const { x: tokenX, y: tokenY } = centre;
     const color = tokenColorForId(player.id);
     const isActive = player.id === activePlayerId;
     const zodiacGlyph = zodiacSignByKey(player.zodiacSign).glyph;
