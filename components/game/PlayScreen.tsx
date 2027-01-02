@@ -11,6 +11,7 @@ import { ShellStrip } from '@/components/shells/ShellStrip';
 import { DiscardPile } from '@/components/game/DiscardPile';
 import { DrawDeck } from '@/components/game/DrawDeck';
 import { EncounterScreen } from '@/components/game/EncounterScreen';
+import { ENCOUNTER_BACKDROP_CLASS, ENCOUNTER_DIALOG_CLASS } from './encounter-modal';
 import { SefirahInfoPopover } from '@/components/game/SefirahInfoPopover';
 import { SettingsButton } from '@/components/play/SettingsButton';
 import { HestiaCompanionLine } from '@/components/game/HestiaCompanionLine';
@@ -1147,11 +1148,9 @@ export function PlayScreen({
       )}
 
       {challengeContext && activePlayer ? (
-        // #38: full-screen overlay on narrow viewports — the modal's
-        // 448 px max-width is wider than a 320 px phone. Drop the
-        // outer padding below `sm:` so the dialog reaches the edges,
-        // and let the modal itself shrink via its own className.
-        <div className="fixed inset-0 z-50 flex items-center justify-center overflow-auto bg-ground/80 p-0 sm:p-4">
+        // #38 / #353: overlay and dialog sizing live in
+        // `encounter-modal.ts`, shared with the demo capture route.
+        <div className={ENCOUNTER_BACKDROP_CLASS}>
           {/*
            * #278: mode is derived from `roomCode`. Multiplayer routes
            * each modifier change over the wire as a per-step
@@ -1172,10 +1171,7 @@ export function PlayScreen({
               turn={turn}
               onResolved={handleChallengeResolved}
               player={activePlayer}
-              // #38: on `sm:` and up the dialog stays centred at 28rem;
-              // below that it fills the screen so a 320 px viewport
-              // gets a usable dialog without horizontal scrolling.
-              className="min-h-screen w-full sm:min-h-fit sm:max-w-md"
+              className={ENCOUNTER_DIALOG_CLASS}
             />
           ) : (
             <EncounterScreen
@@ -1187,7 +1183,7 @@ export function PlayScreen({
               // #134: embedded stat sheet so players can see their
               // full stat row without dismissing the dialog.
               player={activePlayer}
-              className="min-h-screen w-full sm:min-h-fit sm:max-w-md"
+              className={ENCOUNTER_DIALOG_CLASS}
             />
           )}
         </div>

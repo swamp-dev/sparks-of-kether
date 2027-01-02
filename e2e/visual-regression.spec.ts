@@ -125,6 +125,26 @@ async function waitForFramingLine(page: Page): Promise<void> {
   await expect(page.locator('[data-dialogue-line]')).toHaveCount(0);
 }
 
+// Open the "Choose a card to release" picker and select a card, so the
+// capture shows the tallest state of the dialog: picker, selection and
+// confirm row (#353). Everything is driven from the keyboard with the
+// pointer parked in the corner, for the reason `walkToPlayScreen`
+// gives: a hovered hand card magnifies, and the capture would depend
+// on where the last click left the pointer.
+async function openReleasePicker(page: Page): Promise<void> {
+  await waitForFramingLine(page);
+  await page.mouse.move(0, 0);
+  const dialog = page.getByRole('dialog');
+  await dialog.locator('[data-stepper="cardBurns"] button:last-of-type').press('Enter');
+  await dialog.getByRole('button', { name: /^Roll$/ }).press('Enter');
+  const picker = dialog.locator('[data-burn-discard-picker]');
+  await picker.locator('[data-arcanum]').first().press('Enter');
+  const confirm = picker.getByRole('button', { name: 'Release this card' });
+  await expect(confirm).toBeInViewport({ ratio: 1 });
+  // Focus on the confirm button: a stable, unmagnified hand.
+  await confirm.focus();
+}
+
 interface Route {
   readonly path: string;
   readonly slug: string;
@@ -168,6 +188,14 @@ const ROUTES: readonly Route[] = [
   { path: '/tokens', slug: 'tokens' },
   { path: '/demo/cards', slug: 'demo-cards' },
   { path: '/demo/challenge', slug: 'demo-challenge', setup: waitForFramingLine },
+  // #353: the dialog in the overlay `PlayScreen` uses, release picker
+  // open. A dialog that outgrows the viewport again shows up here as a
+  // cut-off title or a missing confirm row.
+  {
+    path: '/demo/challenge?modal=1',
+    slug: 'demo-challenge-picker',
+    setup: openReleasePicker,
+  },
   { path: '/demo/hand', slug: 'demo-hand' },
   { path: '/demo/icons', slug: 'demo-icons' },
   { path: '/demo/meters', slug: 'demo-meters' },
