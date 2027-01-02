@@ -88,8 +88,8 @@ describe('scenario', () => {
   it('chains valid actions and returns the final state', () => {
     // 2-player game; player 0 ends their turn → activePlayerId
     // rotates to player 1.
-    // #522: `applyClientAction` now refuses end-turn from a fresh-
-    // 'move' player who hasn't meditated. Override the seed phase to
+    // Pre-#357 `applyClientAction` refused end-turn from a fresh
+    // 'move' phase; it is accepted now. The seed phase is still set to
     // 'end' so this scenario reflects a legitimate end-of-turn state
     // ready to rotate the seat.
     const base = makeFullGame({ playerCount: 2, seed: 11 });
@@ -128,7 +128,7 @@ describe('scenario', () => {
     // scenario's stateAtFailure should be a CLONE of the handle we
     // already have — so mutating the clone must not change the
     // original.
-    // #522: end-turn requires phase 'end' (or 'move' + meditatedThisTurn).
+    // Pre-#357, end-turn required phase 'end' (or 'move' + meditated).
     // Seed phase 'end' so the end-turn step reflects a legitimate
     // post-action state; the test's actual subject is the
     // structuredClone invariant on stateAtFailure, not the phase.

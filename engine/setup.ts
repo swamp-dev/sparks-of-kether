@@ -1,4 +1,4 @@
-import { arcana } from '@/data';
+import { arcana, paths } from '@/data';
 import type { StatKey, ZodiacSignKey } from '@/data';
 import type { Rng } from './rng';
 import {
@@ -124,6 +124,69 @@ function shuffle<T>(items: readonly T[], rng: Rng): T[] {
   return arr;
 }
 
+/**
+ * The Arcana that open a path out of Malkuth, read from the path
+ * table: The Moon (18), Judgement (20) and The World (21). Every deck
+ * holds one of each, so there are 3 exits per deck for at most 2
+ * players per deck (`deckCountFor`).
+ */
+export const MALKUTH_EXIT_ARCANA: ReadonlySet<number> = new Set(
+  paths
+    .filter((path) => path.from === 'malkuth' || path.to === 'malkuth')
+    .map((path) => path.arcanumNumber),
+);
+
+const isMalkuthExit = (card: number | undefined): boolean =>
+  card !== undefined && MALKUTH_EXIT_ARCANA.has(card);
+
+/**
+ * #357: make sure every opening hand holds at least one Malkuth exit.
+ *
+ * `shuffled` is the deck in deal order: player `i` gets the
+ * `STARTING_HAND_SIZE` cards from `i * STARTING_HAND_SIZE`, the rest
+ * is the draw pile. A hand with no exit swaps its last card for an
+ * exit: the topmost one in the draw pile, or, when the pile holds
+ * none, the last exit of the first hand that holds two or more. A
+ * swap moves two cards and nothing else, and it draws nothing from
+ * the RNG, so a deal that needs no swap is the plain shuffle and the
+ * game's later rolls are the same either way.
+ *
+ * There is always an exit to take: exits outnumber players for every
+ * legal player count, so when the pile has none, some hand has a
+ * spare. The throw guards that arithmetic against a future change to
+ * the deck or the player range.
+ */
+function guaranteeMalkuthExits(shuffled: readonly number[], playerCount: number): number[] {
+  const deal = [...shuffled];
+  const dealtCount = playerCount * STARTING_HAND_SIZE;
+  const handIndexes = (player: number): number[] =>
+    Array.from({ length: STARTING_HAND_SIZE }, (_, i) => player * STARTING_HAND_SIZE + i);
+  const exitIndexes = (player: number): number[] =>
+    handIndexes(player).filter((index) => isMalkuthExit(deal[index]));
+
+  for (let player = 0; player < playerCount; player++) {
+    if (exitIndexes(player).length > 0) continue;
+    let donor = deal.findIndex((card, index) => index >= dealtCount && isMalkuthExit(card));
+    if (donor === -1) {
+      for (let other = 0; other < playerCount && donor === -1; other++) {
+        const spare = exitIndexes(other);
+        if (spare.length >= 2) donor = spare[spare.length - 1] ?? -1;
+      }
+    }
+    const target = player * STARTING_HAND_SIZE + STARTING_HAND_SIZE - 1;
+    const exit = deal[donor];
+    const replaced = deal[target];
+    if (exit === undefined || replaced === undefined) {
+      throw new Error(
+        `initializeGame: no Malkuth exit card left for player ${player + 1} of ${playerCount}`,
+      );
+    }
+    deal[target] = exit;
+    deal[donor] = replaced;
+  }
+  return deal;
+}
+
 export interface InitializeGameInput {
   readonly players: readonly PlayerSetup[];
   readonly rng: Rng;
@@ -135,7 +198,9 @@ export interface InitializeGameInput {
  * Steps:
  *   1. Build the draw pile by shuffling N copies of the 22 Major
  *      Arcana (N from `deckCountFor(playerCount)`).
- *   2. Deal `STARTING_HAND_SIZE` cards to each player from the top.
+ *   2. Deal `STARTING_HAND_SIZE` cards to each player from the top,
+ *      then make sure every hand holds a Malkuth exit (#357, see
+ *      `guaranteeMalkuthExits`).
  *   3. Place every player at Malkuth, apply the zodiac dignity
  *      deltas, initialize counter / shell / streak fields to empty.
  */
@@ -150,7 +215,7 @@ export function initializeGame(input: InitializeGameInput): GameState {
   for (let d = 0; d < decks; d++) {
     for (const a of arcana) fullDeck.push(a.number);
   }
-  const shuffled = shuffle(fullDeck, rng);
+  const shuffled = guaranteeMalkuthExits(shuffle(fullDeck, rng), players.length);
 
   const playerStates: PlayerState[] = players.map((p, idx) => {
     const start = idx * STARTING_HAND_SIZE;

@@ -95,9 +95,8 @@ test('meditate-over-cap discards populate the pile and the overlay shows the dis
     await page.locator('[data-action="meditate"]').click();
     // #24: confirm the dialog before turn.meditate() fires.
     await page.locator('[data-meditate-confirm-confirm]').click();
-    // After meditate the End-turn button shows up because
-    // `meditatedThisTurn === true` (still in `'move'` phase per
-    // #503). Click it to rotate to the other seat.
+    // After meditate the turn is still in `'move'` (#503). End turn
+    // is open there (#357); click it to rotate to the other seat.
     await page.locator('[data-action="end-turn"]').click();
   }
 

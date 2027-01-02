@@ -81,6 +81,10 @@ async function callEvent(code: string, action: unknown): Promise<RouteResponse> 
 }
 
 /**
+ * #357 note: end-turn is accepted from a fresh `'move'` phase now,
+ * so this helper is no longer needed for the rotation to land. It
+ * stays because the tests below pin the `'end'`-phase path.
+ *
  * #522: flip the live in-memory snapshot's phase to `'end'`. The
  * `/start` route lands the snapshot at `'move'` (the engine's setup
  * default), and post-rotation `applyClientAction` resets it to
@@ -148,12 +152,10 @@ describe('multiplayer flow — start → events integration', () => {
     seedLobby('ABCDEF');
     await callStart('ABCDEF');
 
-    // #522: end-turn now rejects from phase 'move' without
-    // meditatedThisTurn. The start route lands the snapshot at
-    // phase 'move'; force it to 'end' so this test exercises the
-    // events-pipeline plumbing rather than the new wrong-phase
-    // guard. (The rotation contract — last_event_id / snapshot
-    // update / seat advance — is what the test is really pinning.)
+    // The start route lands the snapshot at phase 'move'. Since #357
+    // end-turn is accepted there too; this test keeps the 'end'-phase
+    // shape it was written for. The rotation contract (last_event_id,
+    // snapshot update, seat advance) is what it pins.
     forceSnapshotPhaseEnd();
     // Active player (p1) ends their turn — the simplest action that
     // mutates snapshot without needing a card / move-path lookup.
@@ -201,10 +203,9 @@ describe('multiplayer flow — start → events integration', () => {
   });
 
   it('meditate then end-turn rotates the seat (real move-phase exit, #522)', async () => {
-    // Reviewer flagged on #522 that `forceSnapshotPhaseEnd` lets the
-    // sibling rotation tests bypass the only legitimate move-phase
-    // path to end-turn (meditate → meditatedThisTurn=true → end-turn
-    // allowed). This test pins that real path end-to-end through the
+    // The sibling rotation tests force phase 'end'. This one ends
+    // the turn from 'move' after a Meditate (before #357 the only
+    // move-phase way to end a turn) and pins that path through the
     // events route — meditate first, then end-turn — without
     // forcing the snapshot phase.
     seedLobby('ABCDEF');
@@ -235,9 +236,9 @@ describe('multiplayer flow — start → events integration', () => {
     await callStart('ABCDEF');
 
     callerId = 'p1';
-    // #522: see "first event after start" — force phase to 'end'
-    // before each end-turn since the dispatcher resets it to 'move'
-    // for the new active player after each rotation.
+    // See "first event after start": phase is set to 'end' before
+    // each end-turn, as the dispatcher resets it to 'move' for the new
+    // active player. Not required since #357, kept as written.
     forceSnapshotPhaseEnd();
     const r1 = await callEvent('ABCDEF', {
       kind: 'end-turn',

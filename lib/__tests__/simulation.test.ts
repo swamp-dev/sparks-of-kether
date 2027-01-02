@@ -173,15 +173,17 @@ describe('simulation — balance summary', () => {
  * `stranded` game in the same 6,000, with no stall and no rejected
  * action among them, nor in 300 seeds each for one, three and four
  * players.
+ *
+ * #357 changed the opening deal (every hand holds a Malkuth exit), so
+ * the same seeds deal different games. The same sweep now strands
+ * four games where it stranded nine, all of them explorer; the list
+ * below is again every `stranded` game in it, with no stall.
  */
-const FORMER_DEADLOCKS: readonly SimulationKey[] = [
-  ...[218, 775, 1050, 1167, 1244, 1280, 2593].map((seed) => ({
-    playerCount: 2,
-    policy: 'greedy' as const,
-    seed,
-  })),
-  ...[1473, 1498].map((seed) => ({ playerCount: 2, policy: 'explorer' as const, seed })),
-];
+const FORMER_DEADLOCKS: readonly SimulationKey[] = [1015, 1467, 1935, 2226].map((seed) => ({
+  playerCount: 2,
+  policy: 'explorer' as const,
+  seed,
+}));
 
 describe('simulation — former deadlock seeds end as a stranded loss (#376)', () => {
   for (const { playerCount, policy, seed } of FORMER_DEADLOCKS) {

@@ -129,6 +129,16 @@ player. The remaining cards form the face-down draw pile.
 | 5 | 3 | 66 | 20 | 46 |
 | 6 | 3 | 66 | 24 | 42 |
 
+**Every opening hand holds a way out of Malkuth.** Malkuth has three
+exits: The Moon (18), Judgement (20) and The World (21), one of each
+per deck. After the deal, a hand with none of them swaps its last card
+for an exit: the topmost one in the draw pile, or, when the pile holds
+none, a spare from a hand that holds two or more. The swap is part of
+the seeded deal, so the same seed always gives the same hands. This is
+an opening guarantee only. The card is spent when it is played, and a
+gift or a discard can leave a player at Malkuth without one; Meditate
+and the discard reshuffle are the way back.
+
 Hand-size cap is **6**; starting at 4 leaves a 2-card buffer for early
 gifts and draws before the cap starts to bite.
 
@@ -241,7 +251,9 @@ On your turn, in order:
    are usable immediately. If an arrival triggers a Challenge, resolve it
    before the next Move is available. Drawing stops at the hand-size cap
    of 6 unless Meditate pushes you over (trim to 6 before end-of-turn).
-   Click **End Turn** when you are done moving and meditating.
+   Click **End Turn** when you are done moving and meditating. You may
+   also **pass**: End Turn is open from the start of the turn, so a
+   player with no playable card does not have to Meditate first.
 3. **Challenge** (if you arrived at an uncleared Sefirah). See below.
 4. **Assist** (optional). Spend Sparks to help allies.
 5. **End turn.**

@@ -68,11 +68,19 @@ describe('turnReducer — phase guards', () => {
     expect(result.ok).toBe(false);
   });
 
-  it('rejects end-turn when phase is move and player has not meditated', () => {
-    // #503: end-turn is permitted from `'move'` only when
-    // `meditatedThisTurn === true`. A fresh-move player has
-    // `meditatedThisTurn === false`, so the gate rejects.
-    const result = turnReducer(snapshotAt('move'), { kind: 'end-turn' }, RNG);
+  it('allows end-turn from a fresh move phase: a turn may be passed (#357)', () => {
+    // #357: a player with no playable card ends the turn without
+    // Meditating first. The seat rotates as on any other end-turn.
+    const fresh = snapshotAt('move');
+    const result = turnReducer(fresh, { kind: 'end-turn' }, RNG);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.next.state.activePlayerId).not.toBe(fresh.state.activePlayerId);
+    expect(result.value.next.state.phase).toBe('move');
+  });
+
+  it.each(['challenge', 'kether'] as const)('still rejects end-turn from phase %s', (phase) => {
+    const result = turnReducer(snapshotAt(phase), { kind: 'end-turn' }, RNG);
     expect(result.ok).toBe(false);
   });
 });
