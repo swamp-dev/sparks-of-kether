@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { JourneySummary } from '../JourneySummary';
+import { JourneySummary, LOW_CONTRAST_DOT_RING, playAgainHref } from '../JourneySummary';
 import { makePlayer, makeState, statSheet } from '@/test/fixtures';
 import type { FinalThresholdResult } from '@/engine/endgame';
 
@@ -106,5 +106,151 @@ describe('JourneySummary — rejected branch', () => {
     const outcome: FinalThresholdResult = { ok: false, reason: 'not-all-at-kether' };
     render(<JourneySummary state={state} outcome={outcome} reflections={{}} />);
     expect(screen.getByText(/Not yet ready/i)).toBeTruthy();
+  });
+});
+
+/**
+ * #427: the summary was a dead end (no control at all), printed a
+ * "(silent)" row per player in hot-seat where nobody can write a
+ * reflection, and drew the Understanding dot near-black on the dark
+ * panel.
+ */
+
+/** WCAG 2.x relative luminance of a `#rrggbb` colour. */
+function luminance(hex: string): number {
+  const channel = (i: number): number => {
+    const c = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+}
+
+function contrastRatio(a: string, b: string): number {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+  return (hi + 0.05) / (lo + 0.05);
+}
+
+// The panel is transparent over the app background: `ground` on
+// cards and panels, `void` on the body (tailwind.config.ts).
+const PANEL_TONES = ['#0e0a1f', '#0b0a1f'];
+
+describe('JourneySummary — controls (#427)', () => {
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  it('shows a "Play again" link that starts a new hot-seat game', () => {
+    window.history.replaceState(null, '', '/play?seed=7');
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
+    const link = screen.getByRole('link', { name: 'Play again' });
+    // A bare /play: the hard navigation resets the setup state and
+    // dropping ?seed deals a fresh game.
+    expect(link.getAttribute('href')).toBe('/play');
+  });
+
+  it('shows a "Home" link to /', () => {
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/');
+  });
+
+  it('points "Play again" at the room lobby in multiplayer', () => {
+    window.history.replaceState(null, '', '/rooms/ABCD/play');
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
+    expect(screen.getByRole('link', { name: 'Play again' }).getAttribute('href')).toBe(
+      '/rooms/ABCD/lobby',
+    );
+  });
+
+  it('shows both controls on the lost and rejected branches', () => {
+    const state = makeState({}, { players: TWO_PLAYERS });
+    const { unmount } = render(
+      <JourneySummary state={state} outcome={makeLostOutcome()} reflections={{}} />,
+    );
+    expect(screen.getByRole('link', { name: 'Play again' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+    unmount();
+    render(
+      <JourneySummary
+        state={state}
+        outcome={{ ok: false, reason: 'not-all-at-kether' }}
+        reflections={{}}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'Play again' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeTruthy();
+  });
+});
+
+describe('playAgainHref (#427)', () => {
+  it.each([
+    ['/play', '/play'],
+    ['/', '/play'],
+    ['/rooms/ABCD/play', '/rooms/ABCD/lobby'],
+    ['/rooms/ABCD/play/', '/rooms/ABCD/lobby'],
+    ['/rooms', '/play'],
+    ['/rooms/', '/play'],
+    ['/rooms//play', '/play'],
+  ])('%s → %s', (pathname, expected) => {
+    expect(playAgainHref(pathname)).toBe(expected);
+  });
+});
+
+describe('JourneySummary — reflections (#427)', () => {
+  it('shows no Reflections section and no "(silent)" row when nobody wrote one', () => {
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(
+      <JourneySummary state={state} outcome={makeWonOutcome()} reflections={{ p1: '   ' }} />,
+    );
+    expect(screen.queryByText('(silent)')).toBeNull();
+    expect(screen.queryByText('Reflections')).toBeNull();
+    expect(document.querySelectorAll('[data-reflection-of]').length).toBe(0);
+  });
+
+  it('shows a row only for the players who wrote a reflection', () => {
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(
+      <JourneySummary
+        state={state}
+        outcome={makeWonOutcome()}
+        reflections={{ p2: ' We carried each other. ' }}
+      />,
+    );
+    expect(screen.getByText('Reflections')).toBeTruthy();
+    expect(screen.getByText('"We carried each other."')).toBeTruthy();
+    expect(document.querySelector('[data-reflection-of="p2"]')).not.toBeNull();
+    expect(document.querySelector('[data-reflection-of="p1"]')).toBeNull();
+    expect(screen.queryByText('(silent)')).toBeNull();
+  });
+});
+
+describe('JourneySummary — Understanding dot (#427)', () => {
+  it('Understanding dot meets 3:1 contrast against the summary panel', () => {
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
+    for (const tone of PANEL_TONES) {
+      expect(contrastRatio(LOW_CONTRAST_DOT_RING, tone)).toBeGreaterThanOrEqual(3);
+    }
+    const dots = document.querySelectorAll<HTMLElement>('[data-sefirah-dot="binah"]');
+    expect(dots.length).toBe(state.players.length);
+    for (const dot of dots) {
+      // The ring is what reads, so it must be drawn at full strength:
+      // an opacity below 1 would thin the measured contrast.
+      expect(dot.style.boxShadow).toContain(LOW_CONTRAST_DOT_RING);
+      expect(dot.style.opacity).toBe('1');
+      // The dot keeps Binah's own colour (reference/sefirot.md).
+      expect(dot.style.background).toBe('rgb(26, 26, 26)');
+    }
+  });
+
+  it('leaves the other nine dots without a ring', () => {
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
+    const ringed = [...document.querySelectorAll<HTMLElement>('[data-sefirah-dot]')].filter(
+      (dot) => dot.style.boxShadow !== '',
+    );
+    expect(ringed.length).toBe(state.players.length);
   });
 });
