@@ -42,8 +42,20 @@ import { GameEventToast } from '@/components/game/GameEventToast';
 import type { Rng } from '@/engine/rng';
 import type { GameState, PlayerState } from '@/engine/types';
 import { checkEndgame } from '@/engine/endgame';
+import type { EndgameStatus } from '@/engine/endgame';
 import { soulDoorDcDelta } from '@/engine/soul-door-bonus';
 import { MobilePlaySurface } from './MobilePlaySurface';
+
+/**
+ * The loss screen's sentence for each loss reason the engine returns
+ * (#405). Keyed by the engine's own union, so a new reason fails the
+ * typecheck until it has a sentence: no catch-all can mislabel a loss.
+ */
+const LOSS_COPY: Record<NonNullable<EndgameStatus['reason']>, (state: GameState) => string> = {
+  'separation-overflow': () => 'Separation overflowed the Tree.',
+  stranded: strandedLossCopy,
+  'illumination-gap': () => 'Illumination did not rise far enough above Separation.',
+};
 
 /**
  * Top-level play surface. Composes every Phase 3 component around the
@@ -536,9 +548,7 @@ export function PlayScreen({
       >
         <h2 className="font-display text-3xl tracking-widest">The light fell.</h2>
         <p className="mt-2 italic opacity-80">
-          {endgame.reason === 'separation-overflow'
-            ? 'Separation overflowed the Tree.'
-            : strandedLossCopy(turn.state)}
+          {endgame.reason !== undefined && LOSS_COPY[endgame.reason](turn.state)}
         </p>
       </section>
     );
