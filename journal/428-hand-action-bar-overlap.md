@@ -33,3 +33,32 @@ the bar's text crossed the raised cards (permanent under reduced motion).
   named `sok-428-hand-action-bar-overlap`. Use `-g <title>` with
   `--update-snapshots` so only the intended baselines are rewritten.
 **Commit(s):** `b09ddef..dfe77e3`
+
+## 2027-01-02T07:27:40-05:00 — push 1, continued: fixes from the first review
+
+**Pushed:** Same push as the entry above (nothing had been pushed yet).
+`GameEventToast` takes `belowActionBar`; the play screen sets it, so the
+peer toast starts at 6.25rem from md up. The bar's button group is
+`shrink-0`. The e2e spec also asserts that the bar has a real size and
+that the Tree ends above the resting fan. `design/tutorial-and-hints.md`
+no longer names a z-index for the bar.
+**Why:** code-reviewer's first pass said fix: the toast's `top-4` band is
+where the bar now sits, so a peer event printed across the turn
+indicator, the same kind of defect this ticket removes.
+**Notes:**
+- Correction to the entry above: the post-Meditate callout is not
+  "unchanged". With the bar gone from below the Tree it starts about
+  44 px higher (about y = 738 at 1280x800) and its left part sits under
+  the cards at rest. Noted on #355; not fixed here.
+- Not taken from the review: moving `walkToPlayScreen` to
+  `e2e/helpers/`. Three specs carry their own copy on purpose (see the
+  comment in `e2e/visual-regression.spec.ts`); a shared helper is its
+  own change.
+- Still possible: the crown-waiting line can wrap and make the bar about
+  12 px taller, which puts Malkuth's tokens just under the peek while a
+  player waits at the Crown.
+- The first full `pnpm ci:local` failed at `supabase start` (Docker
+  prune race, containers gone mid-start). Every worktree shares the one
+  local Supabase project name, so two sessions running the integration
+  stage at once stop each other's stack.
+**Commit(s):** `c00eeb5..f370e9f`
