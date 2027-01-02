@@ -20,6 +20,7 @@ import { KetherCelebration } from '@/components/game/KetherCelebration';
 import { JourneySummary } from '@/components/game/JourneySummary';
 import { isKetherHeld } from '@/engine/kether';
 import { isHoardingActive } from '@/engine/shells';
+import { playableHand } from '@/engine/turn';
 import { isHandVisible } from '@/components/hand/visibility';
 import { useTurn, type DispatchClientAction, type TurnPhase } from '@/lib/use-turn';
 import { getSupabaseBrowserClient } from '@/lib/supabase';
@@ -1280,7 +1281,8 @@ function buildChallengeContext(state: GameState, playerId: string): ChallengeCon
     stat: player.stats[sefirahData.stat],
     statLabel: sefirahData.stat,
     availableAllies: allies,
-    availableCardBurns: player.hand.length,
+    // #347: a card a setback returned this turn cannot be burned yet.
+    availableCardBurns: playableHand(state, player).length,
     availableSparkBurns: player.sparksHeld.size,
     playerSign: player.zodiacSign,
     ...(doorDelta !== 0 ? { soulDoorDelta: doorDelta } : {}),

@@ -25,6 +25,7 @@ import {
   type CheckOutcome,
 } from '@/engine/checks';
 import { isHoardingActive } from '@/engine/shells';
+import { playableHand } from '@/engine/turn';
 import type { Rng } from '@/engine/rng';
 import type { PlayerState } from '@/engine/types';
 import { StatSheet } from '@/components/player/StatSheet';
@@ -558,8 +559,8 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   // the player has cards. We read from `turn.state.encounter` (not just
   // `context.sefirah`) to match the engine condition exactly — test fixtures
   // that manually construct challenge states without setting `encounter` are
-  // unaffected. `maxCardBurns > 0` proxies `player.hand.length > 0` because
-  // PlayScreen sets `availableCardBurns = player.hand.length`; if that
+  // unaffected. `maxCardBurns > 0` proxies a non-empty playable hand because
+  // PlayScreen sets `availableCardBurns = playableHand(...).length`; if that
   // contract ever changes, revisit these gates.
   const requiresBurnSefirah = (['gevurah', 'tiferet', 'binah'] as const).find(
     (s) => s === turn.state.encounter?.sefirah,
@@ -1159,7 +1160,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
                 This card burns for +3 — select it below, then confirm your choice.
               </p>
               <Hand
-                hand={withoutEach(player.hand, burnDiscardChosen)}
+                hand={withoutEach(playableHand(turn.state, player), burnDiscardChosen)}
                 visible={true}
                 layout="inline"
                 onCardSelect={(n) => setBurnDiscardSelected(n)}
