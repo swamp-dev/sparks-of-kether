@@ -20,14 +20,15 @@
 #   pnpm e2e:ci                                         # whole suite
 #   pnpm e2e:ci visual-regression --update-snapshots    # new baselines
 #
+# `E2E_OFFLINE=1 pnpm e2e:ci ...` starts the container with no network
+# at all (`--network none`; its own `localhost` still works). The suite
+# must pass that way: the image is already pulled, and the app's web
+# fonts are files in `app/fonts/`, not a download (#438).
+#
 # Limits:
 #   - Linux hosts only: the checkout's `node_modules` is mounted into a
 #     Linux container, and a macOS or Windows install holds the wrong
 #     native binaries.
-#   - The dev server downloads the app's web fonts from Google Fonts
-#     (`next/font/google`). Without network, text falls back to a
-#     system font and the text baselines fail. Never commit baselines
-#     from such a run.
 #   - The container's dev server writes `.next/` in this checkout. Stop
 #     a `pnpm dev` running in the same checkout first.
 #   - The image's Node is newer than the Node 20 the hosted job sets
@@ -70,6 +71,11 @@ if [[ -t 0 && -t 1 ]]; then
   tty_flags=(-it)
 fi
 
+network_flags=()
+if [[ "${E2E_OFFLINE:-}" == 1 ]]; then
+  network_flags=(--network none)
+fi
+
 # `--user` keeps the files the run writes into the mounted checkout
 # (`.next/`, `test-results/`, `playwright-report/`, new baselines)
 # owned by the caller. HOME must then point somewhere writable.
@@ -81,6 +87,7 @@ fi
 # under `set -u`. PLAYWRIGHT_RUN_REVIEW passes through when set, so the
 # review-capture specs can run here too.
 exec docker run --rm --init --ipc=host ${tty_flags[@]+"${tty_flags[@]}"} \
+  ${network_flags[@]+"${network_flags[@]}"} \
   --user "$(id -u):$(id -g)" \
   -e HOME=/tmp \
   -e CI=1 \
