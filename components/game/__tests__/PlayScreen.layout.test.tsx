@@ -71,6 +71,14 @@ describe('PlayScreen — fit-on-screen layout (#411)', () => {
     expect(cls).not.toMatch(/pointer-events-none/);
   });
 
+  it('keeps the peer toast below the action bar on the play screen (#428)', () => {
+    // The toast's default band (top-4) is where the bar now sits.
+    const { container } = renderPlay();
+    const region = container.querySelector('[data-testid="game-event-toast-region"]');
+    expect(region, 'toast region present').not.toBeNull();
+    expect(region?.getAttribute('class') ?? '').toMatch(/md:top-\[6\.25rem\]/);
+  });
+
   it('compacts the right-column aside at lg+ while preserving mobile spacing', () => {
     const { container } = renderPlay();
     const aside = container.querySelector('aside[aria-label="Game status"]');

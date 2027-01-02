@@ -787,8 +787,8 @@ export function PlayScreen({
           through the bar at rest, and the bar's text was printed
           across the raised cards. Up here the two never share pixels,
           so the bar needs no z-index or pointer-events handling.
-          `lg:py-2` keeps it one 62 px row; the Tree's height budget
-          below counts on that.
+          `lg:py-2` makes it a 62 px row at lg+; the Tree's height
+          budget below counts on that.
         */}
             <div
               data-action-bar
@@ -811,7 +811,10 @@ export function PlayScreen({
                   </span>
                 </span>
               )}
-              <div className="flex gap-2">
+              {/* shrink-0: in a tight row the hint text wraps, not the
+                  button labels. A wrapped label makes the bar taller
+                  than the 62 px the Tree's height budget allows. */}
+              <div className="flex shrink-0 gap-2">
                 {turn.phase === 'move' && turn.state.players.length > 1 ? (
                   <button
                     type="button"
@@ -898,7 +901,7 @@ export function PlayScreen({
                 onSefirahClick={(key) => setOpenSefirah(key)}
                 // #129: only highlight paths during the move phase. Once
                 // the player has moved, the board is decorative until the
-                // next turn begins; the action panel below carries the
+                // next turn begins; the action bar above carries the
                 // available affordances (End Turn, etc.).
                 movesEnabled={turn.phase === 'move' && isMyTurn}
                 // #312 + #405: light the corresponding paths on the Tree
@@ -1322,8 +1325,9 @@ export function PlayScreen({
         <TurnBanner playerName={activePlayer.name} onDismiss={handleDismissTurnBanner} />
       ) : null}
       {/* #299: GameEventToast — peer narrative pills for non-active
-          multiplayer players. usePeerEvents handles debounce + dismiss. */}
-      <GameEventToast event={peerEvent} />
+          multiplayer players. usePeerEvents handles debounce + dismiss.
+          #428: below the action bar, which now leads the Tree column. */}
+      <GameEventToast event={peerEvent} belowActionBar />
     </main>
   );
 }
