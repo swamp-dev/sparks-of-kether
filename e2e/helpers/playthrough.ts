@@ -804,9 +804,17 @@ export async function playthrough(page: Page, testInfo: TestInfo): Promise<Playt
           .poll(
             async () => {
               const after = await readView(page);
-              // Stepping into Kether swaps the Tree for the Crown's screen.
-              const atCrown = move.to === 'kether' && after.screen === 'threshold';
-              return atCrown ? 'kether' : positionOf(after, player);
+              if (move.to !== 'kether') return positionOf(after, player);
+              // The arrival banner (#349) renders one pass after the
+              // token reaches the Crown, and then covers the next
+              // player's surface. A view read in between offers buttons
+              // the banner is about to cover, and a click on one waits
+              // out its timeout (#442). So the step has landed only when
+              // the banner is up. The last player's step opens the
+              // ritual directly.
+              return after.screen === 'kether-arrival' || after.screen === 'threshold'
+                ? 'kether'
+                : undefined;
             },
             { timeout: 5_000 },
           )
@@ -827,6 +835,12 @@ export async function playthrough(page: Page, testInfo: TestInfo): Promise<Playt
         // A step that ends the game in a loss takes the Tree away: the
         // top of the loop reports the loss.
         if (after.screen === 'lost') continue;
+        if (move.to === 'kether' && positionOf(after, player) === 'kether') {
+          await fail(
+            after,
+            `"${what}" reached the Crown, but neither the arrival banner nor the ritual appeared`,
+          );
+        }
         if (JSON.stringify(after) !== before) {
           // A card spent without a step, or a token on the wrong Sefirah:
           // the game went on, but not where the Tree said it would.
