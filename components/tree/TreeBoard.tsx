@@ -8,6 +8,9 @@ import {
   type NodeLayout,
 } from '@/data/tree-layout';
 import { GROUND, VEIL } from '@/data/colors';
+import { resolveTreeSkinFields, type TreeSkin } from '@/data/skins/tree';
+import { classic } from '@/data/skins/tree/classic';
+import { CARD_LIT_HALO } from '@/data/skins/tree/contrast';
 import type { SefirahKey } from '@/data';
 import type { GameState } from '@/engine/types';
 import { contrastTextColour } from './contrast-text-colour';
@@ -230,6 +233,15 @@ interface TreeBoardProps {
    * persisted gameplay state to come back to.
    */
   readonly onSefirahClick?: (key: SefirahKey) => void;
+  /**
+   * #415 — the tree skin to draw. It sets the resting path stroke, the
+   * node ring, the starfield, an optional ground and two optional
+   * artwork layers; every field it leaves out comes from the classic
+   * skin. Defaults to classic, which is the board as it was before
+   * skins. The card-lit gradient and its gold halo are not a skin's to
+   * change.
+   */
+  readonly skin?: TreeSkin;
 }
 
 export function TreeBoard({
@@ -240,7 +252,9 @@ export function TreeBoard({
   movesEnabled = true,
   highlightedCard,
   onSefirahClick,
+  skin = classic,
 }: TreeBoardProps): JSX.Element {
+  const resolvedSkin = resolveTreeSkinFields(skin);
   // Scope IDs per render so two TreeBoards in the same DOM don't fight
   // over global gradient references (used by the per-path card-lit
   // gradients below). The background-rect gradient was removed (#636);
@@ -359,7 +373,26 @@ export function TreeBoard({
           })}
         </defs>
 
-        <Starfield />
+        {/*
+          #415 — skin layers, back to front: ground, starfield,
+          backdrop, then the paths. The classic skin sets no ground
+          and no artwork, so it adds no element here.
+        */}
+        {resolvedSkin.ground !== undefined ? (
+          <rect
+            x={0}
+            y={0}
+            width={TREE_VIEW_W}
+            height={TREE_VIEW_H}
+            fill={resolvedSkin.ground}
+            aria-hidden="true"
+            pointerEvents="none"
+          />
+        ) : null}
+
+        {resolvedSkin.starfield ? <Starfield /> : null}
+
+        <SkinLayer layer="backdrop" href={resolvedSkin.layers.backdrop} />
 
         <g data-layer="paths">
           {paths.map((path) => {
@@ -415,9 +448,12 @@ export function TreeBoard({
             // figure out for themselves whether they hold a path key.
             // `isValid` is still computed above because it gates
             // `clickable` (clicks only dispatch on legal moves).
-            const stroke = isCardLit ? `url(#card-lit-${path.number}-${reactId})` : VEIL;
-            const strokeOpacity = isCardLit ? 0.95 : 0.45;
-            const strokeWidth = isCardLit ? 3.5 : 1.5;
+            // #415: the resting stroke is the skin's; the card-lit
+            // stroke is the same for every skin.
+            const resting = resolvedSkin.path;
+            const stroke = isCardLit ? `url(#card-lit-${path.number}-${reactId})` : resting.stroke;
+            const strokeOpacity = isCardLit ? 0.95 : resting.opacity;
+            const strokeWidth = isCardLit ? 3.5 : resting.width;
             return (
               <g
                 key={path.number}
@@ -476,9 +512,9 @@ export function TreeBoard({
                     y1={a.y}
                     x2={b.x}
                     y2={b.y}
-                    stroke="#d4a017"
+                    stroke={CARD_LIT_HALO.stroke}
                     strokeWidth={6}
-                    strokeOpacity={0.45}
+                    strokeOpacity={CARD_LIT_HALO.opacity}
                     strokeLinecap="round"
                     pointerEvents="none"
                     style={{ transition: 'stroke-opacity 300ms ease-out' }}
@@ -492,6 +528,8 @@ export function TreeBoard({
                   stroke={stroke}
                   strokeOpacity={strokeOpacity}
                   strokeWidth={strokeWidth}
+                  strokeLinecap={isCardLit ? undefined : resting.linecap}
+                  strokeDasharray={isCardLit ? undefined : resting.dash}
                   pointerEvents="none"
                   style={{
                     transition:
@@ -513,6 +551,8 @@ export function TreeBoard({
           path's stroke colour, the lit gradient when card-eligible,
           and the Sefirot it connects.
         */}
+
+        <SkinLayer layer="foreground" href={resolvedSkin.layers.foreground} />
 
         <PlayerTokens state={state} activePlayerId={activePlayerId} />
 
@@ -546,8 +586,8 @@ export function TreeBoard({
                   cy={pos.y}
                   r={NODE_RADIUS}
                   fill={sefirah.color}
-                  stroke={VEIL}
-                  strokeOpacity={0.6}
+                  stroke={resolvedSkin.nodeRing.stroke}
+                  strokeOpacity={resolvedSkin.nodeRing.opacity}
                   strokeWidth={1.5}
                   className={
                     cleared ? 'animate-sefirah-clear-pulse motion-reduce:animate-none' : ''
@@ -906,6 +946,34 @@ function Starfield(): JSX.Element {
         <circle key={i} cx={cx} cy={cy} r={r} fill={VEIL} fillOpacity={opacity} />
       ))}
     </g>
+  );
+}
+
+/**
+ * #415 — one artwork layer of a tree skin: an SVG file drawn across the
+ * whole viewBox. Decorative, so AT skips it, and it takes no pointer
+ * events: the path hit lines under it stay clickable. Renders nothing
+ * when the skin has no file for the layer.
+ */
+function SkinLayer({
+  layer,
+  href,
+}: {
+  layer: 'backdrop' | 'foreground';
+  href: string | undefined;
+}): JSX.Element | null {
+  if (href === undefined) return null;
+  return (
+    <image
+      data-layer={layer}
+      href={href}
+      x={0}
+      y={0}
+      width={TREE_VIEW_W}
+      height={TREE_VIEW_H}
+      aria-hidden="true"
+      pointerEvents="none"
+    />
   );
 }
 
