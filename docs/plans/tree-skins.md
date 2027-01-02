@@ -143,16 +143,28 @@ defines no second one. A tree skin is a typed manifest in the repo plus
 its asset files:
 
 - `TreeSkin` extends `SkinManifestBase` with `kind: 'tree'`. The base
-  gives `id`, `name`, `provenance` and `licence`. #422 creates it in
-  `data/skins/types.ts`, so the first tree ticket (#415) needs #422.
+  gives `id`, `name`, the optional `culturalNote`, `provenance` and
+  `licence`. #422 creates it in `data/skins/types.ts`, so the first
+  tree ticket (#415) needs #422.
 - **Licence.** `licence.status` is one of `public-domain`, `cc0`,
-  `cc-by` or `project-original`; nothing else ships. Hand-authored and
-  generated tree art is `project-original`; generated art also records
-  its model and prompt (#409) in the skin's `LICENSE.md`.
-- **Cultural source note.** A skin that borrows from a tradition names
-  it in its `LICENSE.md`: the tradition, the sources consulted, and a
-  link to the owner's approval. A botanical skin has none. This is a
-  tree-plan rule; the envelope has no field for it.
+  `cc-by` or `project-original`; nothing else ships. Hand-authored
+  tree art is `project-original`. Generated tree art follows the tarot
+  plan's rule for model-made art: `cc0` if the owner keeps the CC0
+  waiver (question 7 of `docs/plans/pantheon-image-generation.md`, not
+  yet answered), `project-original` if not. Either way it sets
+  `provenance.generatorRecord`.
+- **Cultural source note.** A skin that borrows from a tradition sets
+  the envelope's `culturalNote`: the tradition it draws on and what it
+  leaves out. The credits show it. The skin's `LICENSE.md` adds what
+  the credits do not need: the sources consulted and a link to the
+  owner's approval. A botanical skin sets no `culturalNote`.
+- **Validation.** `validateTreeSkin(skin)` (#415) returns a list of
+  problems. It runs `validateSkinEnvelope(skin, shipsAssets)` from #422
+  (`data/skins/validate.ts`), with `shipsAssets` true when the skin
+  sets a layer, then adds the tree problems: a reserved field that is
+  set. It reads no files. A unit test runs it over every registered
+  tree skin. `classic` sets no layer, so it ships no asset files and
+  needs no `provenance.licenceFile`; every skin with a layer needs one.
 
 The tree-specific fields:
 
@@ -170,26 +182,29 @@ The tree-specific fields:
 
 Rules:
 
-- **Assets are SVG.** A layer is drawn through an SVG `<image>`, and an
-  SVG drawn that way cannot fetch other files. A raster texture must
-  therefore be embedded in the layer's SVG as a `data:` URI. It counts
-  toward the layer's 60 kB budget and carries its own provenance entry.
+- **Assets are vector SVG.** A layer is drawn through an SVG `<image>`,
+  and an SVG drawn that way cannot fetch other files. A layer holds no
+  raster texture: the SVG check below refuses `<image>` and every
+  `href` other than `#id`, `data:` URIs included.
 - **The ground is one flat, dark colour.** The contrast rules in
-  [Accessibility](#accessibility) hold `tokens.ground` near black.
+  [Accessibility](#accessibility) need a dark `tokens.ground`.
   Lighter scenery (a horizon, a sky) belongs in the backdrop layer,
   clear of the paths.
 - **Location.** As the envelope rules: the manifest is
   `data/skins/tree/<id>.ts`, registered in `data/skins/tree/index.ts`;
-  the shipped layers are in `public/skins/tree/<id>/`; `LICENSE.md` and
-  `SHA1SUMS` are in `assets/skins/tree/<id>/`, with any source file
-  that differs from the shipped one.
+  the shipped layers are in `public/skins/tree/<id>/`; `LICENSE.md`
+  (the manifest's `provenance.licenceFile`) and `SHA1SUMS` are in
+  `assets/skins/tree/<id>/`, with any source file that differs from the
+  shipped one. `SHA1SUMS` lists the shipped layer files, and the skin's
+  asset test compares each file with it. A generated skin has its
+  `generatorRecord` and no `SHA1SUMS`, as in the tarot plan.
 - **Layer files follow the tarot plan's SVG rules**, because they load
   the same way: no `<text>`, no scripts, no reference that leaves the
-  file. #425 adds a check for card skins (`checkSkinSvg`); tree skins
-  reuse it once it has merged.
+  file. #425 adds a check for card skins (`checkSkinSvg`); each tree
+  skin's asset test runs it over the skin's layers once it has merged.
 - **No labels.** A skin carries no node names or captions. See
   [Open questions](#open-questions) Q4.
-- **Fallback.** Every field is optional and falls back to the `classic`
+- **Fallback.** Every tree-specific field is optional and falls back to the `classic`
   skin, which is today's look expressed in this format. An unknown skin
   id resolves to `classic`, as an unknown pantheon id resolves to
   Greco-Roman in `lib/settings/pantheon.tsx`.
@@ -302,9 +317,18 @@ Generated art (#409) arrives as assets inside a skin.
 **Selection: per player.** A skin is cosmetic and changes no game state,
 so each player picks their own, as they pick a pantheon today.
 
-**Storage: local.** `localStorage` key `sok.treeSkinId`, with the same
-provider pattern as `lib/settings/pantheon.tsx` (`sok.pantheonId`). The
-control is a radio group in the Settings dialog
+**Storage: local.** `localStorage` key `sok.treeSkinId`, with a
+provider modelled on `lib/settings/pantheon.tsx` (`sok.pantheonId`): a
+context, a no-op stub when no provider is mounted, an unknown stored id
+kept in storage and resolved to `classic`. It differs from the pantheon
+provider in one way, as the card skin provider does (tarot plan
+§ Selection and persistence): it does not read `localStorage` in
+`useState`'s initializer. It starts from `classic` on server and client
+alike and reads the stored id in an effect after mount, because React
+does not patch a mismatched attribute during hydration and a
+server-rendered board would keep the `classic` layers and strokes. A
+player with another skin sees `classic` for the first paint, then their
+own. The control is a radio group in the Settings dialog
 (`components/play/SettingsButton.tsx`), under Pantheon. `PlayScreen`
 renders that button only on a non-mobile layout, so a player on a phone
 has no Settings control during a game today. #416 does not add one.
@@ -320,7 +344,9 @@ a `rooms.tree_skin text` column and a migration; it is not recommended
 
 **Alignment with #410.** The tarot plan names the same key
 (`sok.treeSkinId`), the same `/demo/tree?skin=<id>` route and the same
-fallback, so nothing here changes. Its tickets are #422 to #426.
+fallback. #422 gives the envelope type and `validateSkinEnvelope`,
+#425 the SVG check, #426 the card art credits that the tree art
+credits sit beside. Its tickets are #422 to #426.
 
 ## Accessibility
 
