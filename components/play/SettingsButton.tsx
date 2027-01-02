@@ -3,11 +3,106 @@ import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 're
 import { useSoundEnabled } from '@/lib/sound/settings';
 import { pantheons } from '@/data/pantheons';
 import { usePantheon } from '@/lib/settings/pantheon';
+import { useCardSkin } from '@/lib/settings/card-skin';
 
-const PANTHEON_OPTIONS: readonly { readonly id: string; readonly label: string }[] = [
+interface RadioOption {
+  readonly id: string;
+  readonly label: string;
+}
+
+const PANTHEON_OPTIONS: readonly RadioOption[] = [
   { id: 'greco-roman', label: pantheons['greco-roman'].displayName },
   { id: 'egyptian', label: pantheons['egyptian'].displayName },
 ];
+
+/**
+ * A labelled radio group in the popover. Arrow keys move the choice and
+ * the focus together and wrap at both ends. Only one radio is a tab stop:
+ * the selected one, or the first when `selectedId` matches no option (an
+ * id stored by another version), so the group stays reachable by Tab.
+ *
+ * `name` prefixes the label id and the `data-` hooks: `pantheon` gives
+ * `pantheon-label`, `data-pantheon-group` and `select-pantheon-<id>`.
+ */
+function RadioGroup({
+  name,
+  label,
+  options,
+  selectedId,
+  onSelect,
+}: {
+  readonly name: string;
+  readonly label: string;
+  readonly options: readonly RadioOption[];
+  readonly selectedId: string;
+  readonly onSelect: (id: string) => void;
+}): JSX.Element {
+  const groupRef = useRef<HTMLDivElement | null>(null);
+  const labelId = `${name}-label`;
+  const focusId = options.some((o) => o.id === selectedId) ? selectedId : options[0]?.id;
+
+  const handleKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const current = options.findIndex((o) => o.id === selectedId);
+    let next = -1;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+      e.preventDefault();
+      next = current < 0 ? 0 : (current + 1) % options.length;
+    } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+      e.preventDefault();
+      next = current < 0 ? options.length - 1 : (current - 1 + options.length) % options.length;
+    }
+    const nextOption = options[next];
+    if (nextOption === undefined) return;
+    onSelect(nextOption.id);
+    groupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]')[next]?.focus();
+  };
+
+  return (
+    <div className="mb-3">
+      <p id={labelId} className="mb-2 text-sm">
+        {label}
+      </p>
+      <div
+        ref={groupRef}
+        role="radiogroup"
+        aria-labelledby={labelId}
+        {...{ [`data-${name}-group`]: true }}
+        onKeyDown={handleKey}
+        className="flex flex-col gap-1"
+      >
+        {options.map((opt) => {
+          const checked = selectedId === opt.id;
+          return (
+            <button
+              key={opt.id}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              tabIndex={opt.id === focusId ? 0 : -1}
+              onClick={() => onSelect(opt.id)}
+              data-action={`select-${name}-${opt.id}`}
+              className={`flex items-center gap-2 rounded px-2 py-1 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-illumination ${
+                checked ? 'bg-illumination/20 text-illumination' : 'opacity-70 hover:opacity-100'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className={`flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-full border ${
+                  checked ? 'border-illumination bg-illumination/30' : 'border-veil/40'
+                }`}
+              >
+                {checked ? (
+                  <span className="block h-1.5 w-1.5 rounded-full bg-illumination" />
+                ) : null}
+              </span>
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 function Toggle({
   checked,
@@ -59,6 +154,9 @@ function Toggle({
  *   - **Pantheon** — radio group (Greco-Roman / Egyptian). Persists to
  *     `localStorage` via `usePantheon()`. Default Greco-Roman.
  *     Arrow keys navigate and immediately select within the group.
+ *   - **Card art** — radio group, one radio per card skin the card skin
+ *     provider lists (`useCardSkin()`), with the Pantheon group's keyboard
+ *     behaviour. Persists to `localStorage`. Hidden while there is one skin.
  *   - **Reduced motion** — read-only status. The OS-level
  *     `prefers-reduced-motion` value is system-driven; we surface
  *     it here so the player knows the game is honoring their
@@ -85,19 +183,17 @@ export function SettingsButton({ onQuit }: { readonly onQuit?: () => void } = {}
     setVoiceEnabled,
   } = useSoundEnabled();
   const { pantheonId, setPantheonId } = usePantheon();
-  // When pantheonId is an unknown id (stale localStorage from a future version),
-  // no radio would match and all would get tabIndex=-1, making the group
-  // unreachable by Tab. Fall back to the first option as the tab stop.
-  const pantheonFocusId = PANTHEON_OPTIONS.some((o) => o.id === pantheonId)
-    ? pantheonId
-    : (PANTHEON_OPTIONS[0]?.id ?? 'greco-roman');
+  // The card skins come from the provider, so the picker lists the same
+  // skins the provider resolves against. `cardSkin` is the resolved skin:
+  // an unknown stored id shows the default skin as selected, which is
+  // what the cards draw.
+  const { cardSkin, cardSkins, setCardSkinId } = useCardSkin();
   const [open, setOpen] = useState(false);
   const [confirmingQuit, setConfirmingQuit] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const confirmBtnRef = useRef<HTMLButtonElement | null>(null);
-  const pantheonGroupRef = useRef<HTMLDivElement | null>(null);
 
   // OS-level reduced-motion read-out. Refreshed on every popover
   // open so a user toggling their system setting between sessions
@@ -152,33 +248,11 @@ export function SettingsButton({ onQuit }: { readonly onQuit?: () => void } = {}
     }
   }, [confirmingQuit]);
 
-  const handlePantheonKey = useCallback(
-    (e: KeyboardEvent<HTMLDivElement>): void => {
-      const ids = PANTHEON_OPTIONS.map((o) => o.id);
-      const current = ids.indexOf(pantheonId);
-      let next = -1;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
-        e.preventDefault();
-        next = current < 0 ? 0 : (current + 1) % ids.length;
-      } else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
-        e.preventDefault();
-        next = current < 0 ? ids.length - 1 : (current - 1 + ids.length) % ids.length;
-      }
-      if (next >= 0) {
-        const nextId = ids[next];
-        if (nextId !== undefined) setPantheonId(nextId);
-        const buttons =
-          pantheonGroupRef.current?.querySelectorAll<HTMLButtonElement>('[role="radio"]');
-        buttons?.[next]?.focus();
-      }
-    },
-    [pantheonId, setPantheonId],
-  );
-
   // Minimal focus trap: Tab from the last focusable element loops
   // back to the close button; Shift+Tab from the close button loops
   // to the last focusable element. The selector captures all buttons
   // and switches dynamically (close + sfx + music + voice + 1 pantheon radio;
+  // +1 card art radio when that group is shown;
   // +1 Leave Game when onQuit is provided; +2 Confirm + Cancel when
   // confirmingQuit is active), so a full focus-trap library would be
   // overkill but the count must not be hardcoded.
@@ -278,51 +352,24 @@ export function SettingsButton({ onQuit }: { readonly onQuit?: () => void } = {}
             />
           </div>
 
-          <div className="mb-3">
-            <p id="pantheon-label" className="mb-2 text-sm">
-              Pantheon
-            </p>
-            <div
-              ref={pantheonGroupRef}
-              role="radiogroup"
-              aria-labelledby="pantheon-label"
-              data-pantheon-group
-              onKeyDown={handlePantheonKey}
-              className="flex flex-col gap-1"
-            >
-              {PANTHEON_OPTIONS.map((opt) => {
-                const checked = pantheonId === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={checked}
-                    tabIndex={opt.id === pantheonFocusId ? 0 : -1}
-                    onClick={() => setPantheonId(opt.id)}
-                    data-action={`select-pantheon-${opt.id}`}
-                    className={`flex items-center gap-2 rounded px-2 py-1 text-left text-sm transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-illumination ${
-                      checked
-                        ? 'bg-illumination/20 text-illumination'
-                        : 'opacity-70 hover:opacity-100'
-                    }`}
-                  >
-                    <span
-                      aria-hidden="true"
-                      className={`flex h-3.5 w-3.5 flex-shrink-0 items-center justify-center rounded-full border ${
-                        checked ? 'border-illumination bg-illumination/30' : 'border-veil/40'
-                      }`}
-                    >
-                      {checked ? (
-                        <span className="block h-1.5 w-1.5 rounded-full bg-illumination" />
-                      ) : null}
-                    </span>
-                    {opt.label}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <RadioGroup
+            name="pantheon"
+            label="Pantheon"
+            options={PANTHEON_OPTIONS}
+            selectedId={pantheonId}
+            onSelect={setPantheonId}
+          />
+
+          {/* Card art (#423): hidden while there is nothing to choose. */}
+          {cardSkins.length > 1 ? (
+            <RadioGroup
+              name="card-skin"
+              label="Card art"
+              options={cardSkins.map((skin) => ({ id: skin.id, label: skin.name }))}
+              selectedId={cardSkin.id}
+              onSelect={setCardSkinId}
+            />
+          ) : null}
 
           {/* Reduced motion — system-driven, read-only. Surface the
               current state so the player knows the game is honoring
