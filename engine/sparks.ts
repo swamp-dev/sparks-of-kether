@@ -5,6 +5,7 @@ import { isKetherHeld } from './kether';
 import type { Rng } from './rng';
 import { HAND_CAP } from './setup';
 import { isHoardingActive, isVanityActive } from './shells';
+import { playableCopies } from './turn';
 import type { GameState, PlayerAbilityFlags, PlayerState, Result, SpentSpark } from './types';
 
 // ──────────────── Public types ────────────────
@@ -223,7 +224,8 @@ function applyChesedGrace(
   toPlayerId: string,
   arcanumNumber: number,
 ): Result<GameState, SparkRejection> {
-  if (!giver.hand.includes(arcanumNumber)) {
+  // #347: a card a setback returned this turn is not playable yet.
+  if (playableCopies(state, giver, arcanumNumber) === 0) {
     return {
       ok: false,
       reason: { kind: 'payload-invalid', detail: `giver does not hold arcanum ${arcanumNumber}` },

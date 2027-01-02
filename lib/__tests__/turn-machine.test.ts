@@ -1080,8 +1080,13 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
     const setback = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, rng);
     expect(setback.ok).toBe(true);
     if (!setback.ok) return;
-    // Same turn: the card is not in hand, so it cannot be played.
-    expect(setback.value.next.state.players[0]?.hand).toEqual([]);
+    // Same turn: the card is back in hand but listed as returned, and
+    // the path it opens leads to the Sefirah closed for this turn.
+    expect(setback.value.next.state.players[0]?.hand).toEqual([19]);
+    expect(setback.value.next.state.setbackCardsThisTurn).toEqual([19]);
+    expect(setback.value.next.state.discardPile).toEqual([]);
+    const sameTurn = turnReducer(setback.value.next, { kind: 'move', pathNumber: 30 }, rng);
+    expect(sameTurn.ok).toBe(false);
 
     const p1Done = turnReducer(setback.value.next, { kind: 'end-turn' }, rng);
     expect(p1Done.ok).toBe(true);
@@ -1104,28 +1109,59 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
     expect(retry.value.next.state.phase).toBe('challenge');
   });
 
-  it('end-turn asks for a discard when the returned setback card would put the hand over the cap (#347)', () => {
+  it('a card returned by a setback cannot be burned in another challenge the same turn (#347)', () => {
+    // After the setback the player moved on to another uncleared
+    // Sefirah. The returned Sun (19) is in hand but not playable yet;
+    // the Chariot (7) is.
     const state = makeState(
       {},
       {
-        players: [
-          makePlayer({
-            id: 'p1',
-            hand: Array.from({ length: HAND_CAP }, (_, i) => i),
-            setbackCards: [19],
-          }),
-          makePlayer({ id: 'p2' }),
-        ],
-        activePlayerId: 'p1',
-        phase: 'move',
-        movedThisTurn: true,
+        players: [makePlayer({ id: 'p1', position: 'gevurah', hand: [19, 7] })],
+        setbackCardsThisTurn: [19],
+        phase: 'challenge',
+        challengeSubPhase: 'prep',
       },
     );
-    const result = turnReducer({ state }, { kind: 'end-turn' }, seededRng(1));
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    expect(result.value.next.state.pendingDiscard).toEqual({ count: 1, requiredBy: 'end-of-turn' });
-    expect(result.value.next.state.activePlayerId).toBe('p1');
+    const locked = turnReducer(
+      { state },
+      { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 19 } },
+      RNG,
+    );
+    expect(locked.ok).toBe(false);
+    if (locked.ok) return;
+    expect(locked.reason.kind).toBe('card-not-in-hand');
+
+    const free = turnReducer(
+      { state },
+      { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 7 } },
+      RNG,
+    );
+    expect(free.ok).toBe(true);
+  });
+
+  it('rejects accept-setback after a passed roll (#347)', () => {
+    // A setback moves the player and returns a card; it needs a failure.
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1', position: 'yesod', lastArrivalPathNumber: 30 })],
+        discardPile: [19],
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+        lastOutcome: {
+          rolled: 20,
+          statContribution: 1,
+          modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+          total: 21,
+          effectiveDC: 12,
+          pass: true,
+        },
+      },
+    );
+    const result = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, RNG);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason.kind).toBe('accept-setback-on-pass');
   });
 });
 
@@ -2615,14 +2651,14 @@ describe('turnReducer — edge cases: react-retry preserves prep state on top of
   });
 });
 
-describe('turnReducer — edge cases: full pass → accept-setback teardown is idempotent', () => {
+describe('turnReducer — edge cases: full pass → teardown goes through react-continue', () => {
   // After a successful prep-confirm the snapshot is at
-  // (phase=challenge, sub-phase=react, lastOutcome=pass). Hot-seat /
-  // multiplayer code typically advances directly to 'draw' next, but
-  // an accept-setback dispatched from this state should still tear
-  // down both the sub-phase and the pendingModifiers cleanly. This
-  // is the "pin every teardown path" test.
-  it('clears challengeSubPhase, pendingModifiers, and lastOutcome even after a passed challenge', () => {
+  // (phase=challenge, sub-phase=react, lastOutcome=pass). The pass
+  // path out is `react-continue` (#385). `accept-setback` from this
+  // state is rejected since #347: a setback moves the player and
+  // returns a card, so it needs a failed roll. Before #347 it was
+  // accepted and only tore the sub-phase down.
+  it('rejects accept-setback after a passed challenge; react-continue clears the challenge machinery', () => {
     const player = makePlayer({
       id: 'p1',
       position: 'gevurah',
@@ -2665,16 +2701,19 @@ describe('turnReducer — edge cases: full pass → accept-setback teardown is i
     expect(confirm.ok).toBe(true);
     if (!confirm.ok) return;
     snap = confirm.value.next;
-    // Now in react with pass. accept-setback at this point is
-    // unusual but the teardown still has to do its job.
+    // Now in react with pass.
     const setback = turnReducer(snap, { kind: 'accept-setback', sefirah: 'gevurah' }, RNG);
-    expect(setback.ok).toBe(true);
-    if (!setback.ok) return;
-    // #298: returns to 'move' instead of 'end'.
-    expect(setback.value.next.state.phase).toBe('move');
-    expect(setback.value.next.state.challengeSubPhase).toBeUndefined();
-    expect(setback.value.next.state.lastOutcome).toBeUndefined();
-    expect(setback.value.next.state.pendingModifiers).toEqual({
+    expect(setback.ok).toBe(false);
+    if (setback.ok) return;
+    expect(setback.reason.kind).toBe('accept-setback-on-pass');
+
+    const done = turnReducer(snap, { kind: 'react-continue' }, RNG);
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    expect(done.value.next.state.phase).not.toBe('challenge');
+    expect(done.value.next.state.challengeSubPhase).toBeUndefined();
+    expect(done.value.next.state.lastOutcome).toBeUndefined();
+    expect(done.value.next.state.pendingModifiers).toEqual({
       cardBurns: [],
       sparkBurns: [],
       assistRequests: [],

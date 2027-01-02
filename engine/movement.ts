@@ -224,7 +224,11 @@ export function applyMove(
     // `ChallengeContext.shortcut`, which in turn drives the +3 DC
     // penalty on the check and the +2 Separation tick on
     // accept-setback (vs. the regular +1 tick).
-    lastArrivalPathNumber: pathNumber,
+    // #347: under Illusion the player did not arrive anywhere, so the
+    // record of how they reached `position` stays as it was. A setback
+    // pushes back along this path and must not send them forward.
+    lastArrivalPathNumber:
+      destination === player.position ? player.lastArrivalPathNumber : pathNumber,
     arrivedAtKetherAt,
   };
 

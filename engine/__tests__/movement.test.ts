@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adjacentSefirot, canTravelPath, applyMove, adjacentPaths } from '../movement';
 import { makePlayer, makeState } from '@/test/fixtures';
+import { EMPTY_SHELL_STATE } from '../types';
 import type { GameState } from '../types';
 
 // ──────────────── adjacentSefirot ────────────────
@@ -236,6 +237,23 @@ describe('applyMove', () => {
 });
 
 // ──────────────── adjacentPaths ────────────────
+
+describe('applyMove — Shell of Yesod (Illusion) and the arrival record (#347)', () => {
+  it('keeps the earlier arrival path when the illusory path leads nowhere', () => {
+    // The player reached Hod by path 27 (from Netzach). Path 30 is
+    // illusory: the card is spent and they stay at Hod. A setback
+    // pushes back along the arrival record, so it must still say 27.
+    const state = makeState(
+      { position: 'hod', hand: [19], lastArrivalPathNumber: 27 },
+      { shells: { ...EMPTY_SHELL_STATE, yesod: 'active' }, illusoryPath: 30 },
+    );
+    const result = applyMove(state, 'p1', 30);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.players[0]?.position).toBe('hod');
+    expect(result.value.players[0]?.lastArrivalPathNumber).toBe(27);
+  });
+});
 
 describe('adjacentPaths', () => {
   it('returns only paths the player can actually travel', () => {

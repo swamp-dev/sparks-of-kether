@@ -1347,9 +1347,11 @@ export function acceptHoardingSetback(
  * `canTravelPath` holds the retry until the player's next turn.
  *
  * Path card: unless the path is a central-pillar shortcut, the card
- * the player travelled on leaves the discard pile and is set aside in
- * `player.setbackCards`; `endTurn` puts it back in their hand, so it
- * is playable from their next turn. The shortcut test reads the path
+ * the player travelled on goes from the discard pile back to their
+ * hand, and is listed in `setbackCardsThisTurn` so it cannot be burned
+ * or gifted before their next turn (`playableCopies`). It stays in the
+ * hand, so everything that counts hands (endgame reachability, the
+ * hand cap, a Kether hold) sees it. The shortcut test reads the path
  * itself, never the caller's flag. Only the most recent copy is taken
  * (the Inertia extra card stays discarded), and nothing is returned
  * if the card is no longer in the discard pile.
@@ -1388,15 +1390,18 @@ function pushBackAfterSetback(state: GameState, playerId: string): GameState {
     ...player,
     position: origin,
     lastArrivalPathNumber: undefined,
-    ...(cardReturned ? { setbackCards: [...(player.setbackCards ?? []), path.arcanumNumber] } : {}),
+    hand: cardReturned ? [...player.hand, path.arcanumNumber] : player.hand,
   };
 
   return {
     ...state,
     players: state.players.map((p) => (p.id === playerId ? updatedPlayer : p)),
-    discardPile: cardReturned
-      ? state.discardPile.filter((_, i) => i !== discardIndex)
-      : state.discardPile,
+    ...(cardReturned
+      ? {
+          discardPile: state.discardPile.filter((_, i) => i !== discardIndex),
+          setbackCardsThisTurn: [...(state.setbackCardsThisTurn ?? []), path.arcanumNumber],
+        }
+      : {}),
     setbackSefirotThisTurn: [...(state.setbackSefirotThisTurn ?? []), player.position],
   };
 }

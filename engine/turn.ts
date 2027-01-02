@@ -86,20 +86,15 @@ export function endTurn(state: GameState): GameState {
   // seats are passed through unchanged. Rebuild the `players` array
   // ONLY when there's actually a buff to clear, so the common case
   // preserves `next.players === state.players` referential equality.
-  //
-  // #347 — cards set aside by a setback this turn come back into the
-  // outgoing player's hand here, ready for their next turn.
   const outgoing = state.players[currentIdx];
   const playersWithBuffExpired =
-    outgoing?.pendingStatBuff !== undefined || outgoing?.setbackCards !== undefined
+    outgoing?.pendingStatBuff !== undefined
       ? state.players.map((p) => {
           if (p.id !== state.activePlayerId) return p;
           // `exactOptionalPropertyTypes: true` rejects `pendingStatBuff:
           // undefined` — omit the key entirely via destructure-and-rest.
-          const { pendingStatBuff: _, setbackCards, ...rest } = p;
-          return setbackCards === undefined
-            ? rest
-            : { ...rest, hand: [...rest.hand, ...setbackCards] };
+          const { pendingStatBuff: _, ...rest } = p;
+          return rest;
         })
       : state.players;
   return {
@@ -114,19 +109,28 @@ export function endTurn(state: GameState): GameState {
     // seat rotation so the restriction resets for the next player.
     drawnThisTurn: undefined,
     // #347: a Sefirah the outgoing player was pushed off may be
-    // retried from their next turn on.
+    // retried from their next turn on, with the card the setback
+    // returned.
     setbackSefirotThisTurn: undefined,
+    setbackCardsThisTurn: undefined,
   };
 }
 
 /**
- * The hand size a player will hold once their turn ends: the hand plus
- * any cards a setback set aside this turn (#347), which `endTurn`
- * returns. The end-of-turn hand-cap check reads this, so the returned
- * cards cannot carry a hand over the cap.
+ * How many copies of `arcanum` the player may play right now: the
+ * copies in hand, minus any a setback returned to the active player
+ * this turn (#347 — those wait for the player's next turn). Burn and
+ * gift checks read this instead of the raw hand.
+ *
+ * Travel needs no such check: a returned card opens one path only, and
+ * from where the player was pushed back it leads to the Sefirah
+ * `setbackSefirotThisTurn` already closes for the turn.
  */
-export function handSizeAtTurnEnd(player: PlayerState): number {
-  return player.hand.length + (player.setbackCards?.length ?? 0);
+export function playableCopies(state: GameState, player: PlayerState, arcanum: number): number {
+  const held = player.hand.filter((c) => c === arcanum).length;
+  if (player.id !== state.activePlayerId) return held;
+  const locked = (state.setbackCardsThisTurn ?? []).filter((c) => c === arcanum).length;
+  return Math.max(0, held - locked);
 }
 
 /**

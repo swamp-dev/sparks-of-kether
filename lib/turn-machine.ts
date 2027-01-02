@@ -19,7 +19,7 @@ import {
 import {
   discard as discardReducer,
   endTurn as endTurnReducer,
-  handSizeAtTurnEnd,
+  playableCopies,
 } from '@/engine/turn';
 import { applyEvent } from '@/engine/counters';
 import { isHoardingActive } from '@/engine/shells';
@@ -435,6 +435,9 @@ export type TurnReducerError =
        */
       readonly kind: 'react-continue-on-fail';
     }
+  // #347: `accept-setback` was dispatched after a passed roll. A
+  // setback moves the player and returns a card, so it needs a failure.
+  | { readonly kind: 'accept-setback-on-pass' }
   | { readonly kind: 'move-rejected'; readonly cause: MoveRejection }
   | { readonly kind: 'challenge-rejected'; readonly cause: ChallengeRejection }
   | {
@@ -1134,7 +1137,8 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           // fabricated arcanum (never in hand) would slip through the
           // retry inference and silently inflate the d20 modifier.
           const arcanum = event.modifier.arcanum;
-          const heldCount = player.hand.filter((c) => c === arcanum).length;
+          // #347: a card a setback returned this turn is not playable yet.
+          const heldCount = playableCopies(state, player, arcanum);
           // #345: only this round's staged copies count against the
           // hand. A paid copy left the hand when it was consumed, so
           // counting it would lock out its twin in a multi-deck game.
@@ -1840,6 +1844,9 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           },
         };
       }
+      if (state.lastOutcome?.pass === true) {
+        return { ok: false, reason: { kind: 'accept-setback-on-pass' } };
+      }
       // #332 — Chesed hoarding: route through the dedicated hoarding
       // setback function which applies +2 Separation (chesed-hoarding-fail
       // event) instead of the standard +1. Use state.encounter.sefirah
@@ -1849,7 +1856,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
         ? acceptHoardingSetback(state, player.id, state.encounter.sefirah)
         : acceptSetback(state, {
             playerId: player.id,
-            sefirah: event.sefirah,
+            sefirah: state.encounter?.sefirah ?? event.sefirah,
             shortcut: event.shortcut ?? false,
           });
       // Phase leaves 'challenge' → clear prep machinery and the
@@ -1891,7 +1898,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       if (isHoardingActive(state)) {
         return { ok: false, reason: { kind: 'gift-hoarding-shell-active' } };
       }
-      if (!player.hand.includes(event.arcanum)) {
+      if (playableCopies(state, player, event.arcanum) === 0) {
         return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
       }
       const recipient = state.players.find((p) => p.id === event.recipientId && p.id !== player.id);
@@ -1932,7 +1939,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       if (isHoardingActive(state)) {
         return { ok: false, reason: { kind: 'gift-hoarding-shell-active' } };
       }
-      if (!player.hand.includes(event.arcanum)) {
+      if (playableCopies(state, player, event.arcanum) === 0) {
         return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
       }
       const recipient = state.players.find((p) => p.id === event.recipientId && p.id !== player.id);
@@ -2010,10 +2017,10 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       const activeForCap = activePlayer(state);
       if (
         activeForCap !== undefined &&
-        handSizeAtTurnEnd(activeForCap) > HAND_CAP &&
+        activeForCap.hand.length > HAND_CAP &&
         (state.pendingDiscard?.count ?? 0) === 0
       ) {
-        const excess = handSizeAtTurnEnd(activeForCap) - HAND_CAP;
+        const excess = activeForCap.hand.length - HAND_CAP;
         const stateWithDiscard: GameState = {
           ...state,
           pendingDiscard: { count: excess, requiredBy: 'end-of-turn' },

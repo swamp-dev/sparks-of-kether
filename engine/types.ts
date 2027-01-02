@@ -183,14 +183,6 @@ export interface PlayerState {
    */
   readonly lastArrivalPathNumber?: number | undefined;
   /**
-   * #347 — path cards returned by a non-shortcut setback this turn
-   * (`design/mechanics.md` § On failure). Set aside by
-   * `pushBackAfterSetback`: out of the discard pile, not yet in
-   * `hand`, so they cannot be played before the next turn. `endTurn`
-   * moves them into `hand` when this player's turn ends.
-   */
-  readonly setbackCards?: readonly number[] | undefined;
-  /**
    * Timestamp (ms since epoch) at which this player's `position`
    * flipped to `'kether'`. Set by `applyMove` on the move that lands
    * the player at Kether; remains `undefined` for any player who has
@@ -543,6 +535,14 @@ export interface GameState {
    * these until `endTurn` clears the list on seat rotation.
    */
   readonly setbackSefirotThisTurn?: readonly SefirahKey[] | undefined;
+  /**
+   * #347 — path cards a non-shortcut setback returned to the active
+   * player's hand this turn (`design/mechanics.md` § On failure), one
+   * entry per returned copy. They are in `hand` but not playable until
+   * the player's next turn: `playableCopies` subtracts them, and the
+   * burn and gift checks read that. `endTurn` clears the list.
+   */
+  readonly setbackCardsThisTurn?: readonly number[] | undefined;
 }
 
 /**
