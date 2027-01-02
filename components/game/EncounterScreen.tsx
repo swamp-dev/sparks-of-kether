@@ -1196,7 +1196,9 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
                 data-burn-discard-picker
                 role="region"
                 aria-label="Choose a card to release"
-                className={`mt-4 rounded border-2 bg-veil/5 p-4 ${frameTokens.frameBorder}`}
+                // `scroll-mb-6`: scrolled into view, the picker keeps the body's
+                // bottom padding below it instead of sitting on the frame (#353).
+                className={`mt-4 scroll-mb-6 rounded border-2 bg-veil/5 p-4 ${frameTokens.frameBorder}`}
               >
                 <p className="mb-1 font-display text-base tracking-widest">
                   Choose a card to release
