@@ -19,6 +19,7 @@ import {
   type KetherRejection,
 } from '@/engine/kether';
 import type { Rng } from '@/engine/rng';
+import { playableHand } from '@/engine/turn';
 import type {
   ChallengeSubPhase,
   GameState,
@@ -563,7 +564,8 @@ export function useTurn(opts: UseTurnOptions): UseTurnReturn {
       const pending =
         working.state.phase === 'challenge' ? working.state.pendingModifiers : undefined;
       const live = pending ? partitionPendingBurns(working.state, player) : undefined;
-      const unstagedHand = [...player.hand];
+      // #347: a card a setback returned this turn cannot be burned.
+      const unstagedHand = [...playableHand(working.state, player)];
       for (const arcanum of live?.cardsToConsume ?? []) {
         const idx = unstagedHand.indexOf(arcanum);
         if (idx >= 0) unstagedHand.splice(idx, 1);

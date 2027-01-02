@@ -638,7 +638,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
       // Synthesize add/remove events for the diff. Card-burn modifiers
       // need an arcanum; we take from the head of the player's hand
       // (deterministic; matches the hot-seat wrapper).
-      const playerHand = player?.hand ?? [];
+      const playerHand = player ? playableHand(turn.state, player) : [];
       if (clamped > stagedCardBurns) {
         for (let i = stagedCardBurns; i < clamped; i++) {
           const arcanum = playerHand[i];
@@ -1132,7 +1132,8 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
             {...(isChesed
               ? {
                   sefirah: context.sefirah,
-                  playerHand: player?.hand ?? [],
+                  // #347: a card a setback returned this turn is not a gift.
+                  playerHand: player ? playableHand(turn.state, player) : [],
                   chesedShellActive,
                   stagedGiftCards,
                   giftPickStep,

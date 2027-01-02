@@ -1260,6 +1260,18 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           if (isKetherHeld(state, event.modifier.recipientId)) {
             return { ok: false, reason: { kind: 'gift-invalid-recipient' } };
           }
+          // #347: the card must be in hand and playable — not one a
+          // setback returned this turn — and not already promised: each
+          // staged gift or unpaid burn of it takes one copy.
+          {
+            const arcanum = event.modifier.arcanum;
+            const promised =
+              pending.giftCards.filter((g) => g.arcanum === arcanum).length +
+              pending.cardBurns.slice(paidCardBurnCount(state)).filter((c) => c === arcanum).length;
+            if (promised >= playableCopies(state, player, arcanum)) {
+              return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
+            }
+          }
           nextPending = {
             ...pending,
             giftCards: [

@@ -122,9 +122,10 @@ export function endTurn(state: GameState): GameState {
  * this turn (#347 — those wait for the player's next turn). Burn and
  * gift checks read this instead of the raw hand.
  *
- * Travel needs no such check: a returned card opens one path only, and
- * from where the player was pushed back it leads to the Sefirah
- * `setbackSefirotThisTurn` already closes for the turn.
+ * Travel as the path card needs no such check: a returned card opens
+ * one path only, and from where the player was pushed back it leads to
+ * the Sefirah `setbackSefirotThisTurn` already closes for the turn.
+ * Inertia's second card does read the playable hand (`engine/movement.ts`).
  */
 export function playableCopies(state: GameState, player: PlayerState, arcanum: number): number {
   return playableHand(state, player).filter((c) => c === arcanum).length;

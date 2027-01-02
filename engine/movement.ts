@@ -8,6 +8,7 @@ import {
   isParalysisActive,
   maybeActivateShell,
 } from './shells';
+import { playableHand } from './turn';
 import type { GameState, MoveRejection, MoveResult, PlayerState, Result } from './types';
 
 // ──────────────── Pure derivations ────────────────
@@ -97,7 +98,8 @@ export function canTravelPath(
 
   // #17: Shell of Malkuth (Inertia) — movement costs two cards. If the
   // player holds only the path-card, they cannot move (must Meditate).
-  if (isInertiaActive(state) && player.hand.length === 1) {
+  // #347: a card a setback returned this turn cannot pay that cost.
+  if (isInertiaActive(state) && inertiaExtraCandidates(state, player, path).length === 0) {
     return { ok: false, reason: { kind: 'inertia-one-card' } };
   }
 
@@ -148,6 +150,22 @@ export interface ApplyMoveOptions {
 // Paths adjacent to Netzach. Traveling these is blocked by Obsession.
 const NETZACH_ADJACENT_PATHS = new Set([21, 24, 28, 29]);
 
+/**
+ * The cards that can pay Inertia's second card for a move on `path`:
+ * the playable hand (#347 — a card a setback returned this turn is not
+ * in it) without the path card itself.
+ */
+function inertiaExtraCandidates(
+  state: GameState,
+  player: PlayerState,
+  path: Path,
+): readonly number[] {
+  const playable = [...playableHand(state, player)];
+  const idx = playable.indexOf(path.arcanumNumber);
+  if (idx >= 0) playable.splice(idx, 1);
+  return playable;
+}
+
 export function applyMove(
   state: GameState,
   playerId: string,
@@ -192,13 +210,21 @@ export function applyMove(
       : trueDestination;
 
   // #17: Shell of Malkuth (Inertia) — movement costs two cards.
-  // `canTravelPath` already rejected the 1-card case; here we discard the
-  // last remaining card in hand as the extra cost.
-  const inertiaExtra: number | undefined =
-    isInertiaActive(state) && handMinusPathCard.length > 0
-      ? handMinusPathCard[handMinusPathCard.length - 1]
-      : undefined;
-  const nextHand = inertiaExtra !== undefined ? handMinusPathCard.slice(0, -1) : handMinusPathCard;
+  // `canTravelPath` already rejected the case with no second card; here
+  // we discard the last playable card in hand as the extra cost (#347:
+  // never a card a setback returned this turn).
+  const inertiaExtra: number | undefined = isInertiaActive(state)
+    ? inertiaExtraCandidates(state, player, path).at(-1)
+    : undefined;
+  const inertiaExtraIndex =
+    inertiaExtra !== undefined ? handMinusPathCard.lastIndexOf(inertiaExtra) : -1;
+  const nextHand =
+    inertiaExtraIndex >= 0
+      ? [
+          ...handMinusPathCard.slice(0, inertiaExtraIndex),
+          ...handMinusPathCard.slice(inertiaExtraIndex + 1),
+        ]
+      : handMinusPathCard;
 
   const fromSefirah = sefirahByKey(player.position);
   const toSefirah = sefirahByKey(destination);
