@@ -46,3 +46,20 @@ Entry 1 was written before a push that did not happen: review round 1 on `49b16a
 - The test "full pass → accept-setback teardown is idempotent" (`lib/__tests__/turn-machine.test.ts`) pinned the old behaviour and now expects the rejection.
 
 **Commit(s):** `611afb1..HEAD`
+
+---
+
+## 2027-01-02T01:53:00-05:00 — push 1 (addendum): the encounter screen shows the engine's pass when Chesed unfolds
+
+**Pushed:**
+- `doRoll` in `components/game/EncounterScreen.tsx` sets `pass: true` when a gift is staged at Chesed, as the engine does (unfolding, `engine/checks.ts`). Component test in `components/game/__tests__/EncounterScreen.test.tsx`.
+
+**Why:** the first full `pnpm ci:local` on this branch failed in e2e: `e2e/full-playthrough.spec.ts` (seed 375) stalled on turn 19 at Chesed react. With a gift staged the engine passes the roll whatever the number, but the screen judged the roll on its own arithmetic, showed a fail and offered Accept setback. The new `accept-setback-on-pass` guard rejected that click, and `acceptChallengeSetback` (`lib/use-turn.ts`) drops a rejection without a message, so nothing changed on screen.
+
+**Notes:**
+- On `main` the same click went through and applied a Separation tick after a roll the engine had passed. The guard turned that wrong tick into a stall, which is how the playthrough found it.
+- Kept the guard and fixed the screen. A relaxed reducer would leave the screen showing "Fail" for a passed roll.
+- The playthrough spec passes on the host with the fix (`PLAYWRIGHT_BROWSERS_INSTALLED=1 pnpm e2e full-playthrough --retries=0`).
+- Not checked: the screen does not pass `chesedGiftDcReduction` to its pre-roll, so the DC it shows may differ from the engine's. Predates this branch.
+
+**Commit(s):** `b4c046a..aeb2918`
