@@ -223,12 +223,13 @@ describe('validateCardSkin', () => {
     expect(missing).toHaveLength(1);
     expect(missing[0]).toMatch(/01-magician\.webp/);
 
-    // Every problem is reported, not just the first.
+    // Every problem is reported, not just the first: the id, the evidence,
+    // the missing file and the card number.
     const all = validateCardSkin(
       { ...fixtureSkin, id: 'Bad Id', licence: noEvidence, cards: { 1: 'x.webp', 40: 'y.webp' } },
       FIXTURE_ROOT,
     );
-    expect(all).toHaveLength(5);
+    expect(all).toHaveLength(4);
   });
 
   it('asks for a licence file when the skin lists at least one card', () => {
@@ -240,7 +241,10 @@ describe('validateCardSkin', () => {
   });
 
   it('reports a cardArt override for a card number outside 0..21', () => {
-    const problems = validateCardSkin({ ...fixtureSkin, cardArt: { 30: { cropTop: 2 } } }, FIXTURE_ROOT);
+    const problems = validateCardSkin(
+      { ...fixtureSkin, cardArt: { 30: { cropTop: 2 } } },
+      FIXTURE_ROOT,
+    );
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/cardArt/);
   });

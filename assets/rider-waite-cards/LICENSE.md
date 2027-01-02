@@ -89,10 +89,12 @@ sha1sum assets/rider-waite-cards/*.jpg
 ## Runtime use
 
 `components/cards/ArcanumCard.tsx` renders the art zone from
-`public/rider-waite-cards/<NN>-<name>.webp`, mapped by
-`components/cards/rw-image-map.ts`. Those WebPs are **derived** from the
-source JPEGs in this directory; the originals stay untouched so the SHA-1
-table above remains valid.
+`public/rider-waite-cards/<NN>-<name>.webp`. The default card skin,
+`data/skins/cards/waite-smith.ts`, maps each card to its file and
+restates this file's provenance and licence basis in its `provenance`
+and `licence` fields; keep the two in step. Those WebPs are **derived**
+from the source JPEGs in this directory; the originals stay untouched so
+the SHA-1 table above remains valid.
 
 Rebuild recipe (reproducible: the same ffmpeg/libwebp build produces
 byte-identical output, so a developer can regenerate without diff churn;
