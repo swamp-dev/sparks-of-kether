@@ -8,8 +8,9 @@ import { HAND_CAP } from '@/engine/setup';
 
 /**
  * #24 — Meditate must show a confirmation step before mutating state.
- * A misclick on the wrong turn otherwise loses the player's move and
- * rotates the seat with no recourse.
+ * When #24 landed, a misclick lost the player's move and rotated the
+ * seat. Since #297/#298 Meditate keeps the move; the step stays because
+ * the draw is once per turn and cannot be undone (#351).
  *
  * Option A: confirmation modal. Clicking Meditate opens a dialog;
  * Cancel closes with no state change; Confirm fires turn.meditate().
