@@ -3,7 +3,7 @@ import { fireEvent, render } from '@testing-library/react';
 import { TreeBoard } from '../TreeBoard';
 import { contrastTextColour } from '../contrast-text-colour';
 import { letterByKey, paths, sefirahByKey, sefirot } from '@/data';
-import { makeState } from '@/test/fixtures';
+import { makePlayer, makeState } from '@/test/fixtures';
 
 describe('TreeBoard', () => {
   it('renders an accessible SVG root using the figure pattern', () => {
@@ -250,5 +250,116 @@ describe('TreeBoard — #384 mode-aware Sefirah click', () => {
     fireEvent.click(tiferetButton);
     expect(onSefirahClick).toHaveBeenCalledTimes(1);
     expect(onSefirahClick).toHaveBeenCalledWith('tiferet');
+  });
+});
+
+// #348: a token at Yesod sat on Malkuth's top edge and was painted
+// under it (the player layer draws before the node layer), so it was
+// mostly hidden. Pin the geometry for every Sefirah and every group
+// size the board can show: no token, including the active ring, may
+// touch any Sefirah circle, and tokens sharing a node must not touch
+// each other.
+describe('TreeBoard — #348 player tokens stay clear of the nodes', () => {
+  const NODE_RADIUS = 28;
+  const TOKEN_RADIUS = 10;
+  const ACTIVE_RING_RADIUS = TOKEN_RADIUS + 3;
+  const VIEW_W = 400;
+  const VIEW_H = 620;
+
+  function nodeCentres(container: HTMLElement): { key: string; x: number; y: number }[] {
+    return sefirot.map((sefirah) => {
+      const circle = container.querySelector(`[data-sefirah="${sefirah.key}"] circle`);
+      return {
+        key: sefirah.key,
+        x: Number(circle?.getAttribute('cx')),
+        y: Number(circle?.getAttribute('cy')),
+      };
+    });
+  }
+
+  function tokenCentres(container: HTMLElement): { id: string; x: number; y: number }[] {
+    return Array.from(container.querySelectorAll<SVGGElement>('[data-player]')).map((group) => {
+      const disc = group.querySelector(`circle[r="${TOKEN_RADIUS}"]`);
+      return {
+        id: group.dataset.player ?? '',
+        x: Number(disc?.getAttribute('cx')),
+        y: Number(disc?.getAttribute('cy')),
+      };
+    });
+  }
+
+  function renderGroup(position: (typeof sefirot)[number]['key'], size: number): HTMLElement {
+    const players = Array.from({ length: size }, (_, i) =>
+      makePlayer({ id: `p${i}`, name: `Player ${i}`, position }),
+    );
+    return render(<TreeBoard state={makeState({}, { players })} activePlayerId="p0" />).container;
+  }
+
+  for (const sefirah of sefirot) {
+    for (const size of [1, 2, 3, 4, 5, 6]) {
+      it(`${size} token(s) at ${sefirah.key} clear every node and each other`, () => {
+        const container = renderGroup(sefirah.key, size);
+        const nodes = nodeCentres(container);
+        const tokens = tokenCentres(container);
+        expect(tokens).toHaveLength(size);
+        for (const token of tokens) {
+          for (const node of nodes) {
+            const distance = Math.hypot(token.x - node.x, token.y - node.y);
+            expect(
+              distance,
+              `token ${token.id} at ${sefirah.key} vs node ${node.key}`,
+            ).toBeGreaterThanOrEqual(NODE_RADIUS + ACTIVE_RING_RADIUS);
+          }
+          expect(token.x - TOKEN_RADIUS, `token ${token.id} left edge`).toBeGreaterThanOrEqual(0);
+          expect(token.x + TOKEN_RADIUS, `token ${token.id} right edge`).toBeLessThanOrEqual(
+            VIEW_W,
+          );
+          expect(token.y + TOKEN_RADIUS, `token ${token.id} bottom edge`).toBeLessThanOrEqual(
+            VIEW_H,
+          );
+        }
+        for (const [i, a] of tokens.entries()) {
+          for (const b of tokens.slice(i + 1)) {
+            expect(
+              Math.hypot(a.x - b.x, a.y - b.y),
+              `tokens ${a.id} and ${b.id} at ${sefirah.key}`,
+            ).toBeGreaterThanOrEqual(TOKEN_RADIUS * 2);
+          }
+        }
+      });
+    }
+  }
+
+  // Tokens on two neighbouring nodes must not run into each other
+  // either: Yesod's tokens sit beside the node, at the height where
+  // the rows under Hod and Netzach end.
+  it('tokens at Yesod stay clear of tokens at Hod and Netzach', () => {
+    for (const neighbour of ['hod', 'netzach'] as const) {
+      for (const atNeighbour of [1, 2, 3, 4, 5]) {
+        const players = Array.from({ length: 6 }, (_, i) =>
+          makePlayer({
+            id: `p${i}`,
+            name: `Player ${i}`,
+            position: i < atNeighbour ? neighbour : 'yesod',
+          }),
+        );
+        const { container, unmount } = render(
+          <TreeBoard state={makeState({}, { players })} activePlayerId="p0" />,
+        );
+        const tokens = tokenCentres(container);
+        const atNeighbourNode = tokens.slice(0, atNeighbour);
+        const atYesod = tokens.slice(atNeighbour);
+        expect(atYesod).toHaveLength(6 - atNeighbour);
+        for (const a of atNeighbourNode) {
+          for (const b of atYesod) {
+            expect(
+              Math.hypot(a.x - b.x, a.y - b.y),
+              `${atNeighbour} at ${neighbour}: tokens ${a.id} and ${b.id}`,
+            ).toBeGreaterThanOrEqual(TOKEN_RADIUS + ACTIVE_RING_RADIUS);
+          }
+        }
+        unmount();
+      }
+    }
   });
 });
