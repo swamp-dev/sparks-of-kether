@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { JourneySummary, LOW_CONTRAST_DOT_RING, playAgainHref } from '../JourneySummary';
 import { makePlayer, makeState, statSheet } from '@/test/fixtures';
 import type { FinalThresholdResult } from '@/engine/endgame';
+import { LAST_GAME_KEY, writeLastGame } from '@/lib/last-game';
 
 /**
  * Pinning the decorative additions for Issue E (#74):
@@ -137,6 +138,7 @@ const PANEL_TONES = ['#0e0a1f', '#0b0a1f'];
 describe('JourneySummary — controls (#427)', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
+    window.localStorage.clear();
   });
 
   it('shows a "Play again" link that starts a new hot-seat game', () => {
@@ -155,13 +157,39 @@ describe('JourneySummary — controls (#427)', () => {
     expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/');
   });
 
-  it('points "Play again" at the room lobby in multiplayer', () => {
+  it('offers no "Play again" in a room, only "Home"', () => {
+    // Nothing moves a won room out of 'playing', and the lobby sends a
+    // 'playing' room straight back to the play page: a lobby link
+    // would loop into the game just won. The room reset is the
+    // lobby's own flow, so a room gets "Home" alone.
     window.history.replaceState(null, '', '/rooms/ABCD/play');
     const state = makeState({}, { players: TWO_PLAYERS });
     render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
-    expect(screen.getByRole('link', { name: 'Play again' }).getAttribute('href')).toBe(
-      '/rooms/ABCD/lobby',
-    );
+    expect(screen.queryByRole('link', { name: 'Play again' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Home' }).getAttribute('href')).toBe('/');
+  });
+
+  it('"Home" in a room forgets the finished game, as Leave does', () => {
+    window.history.replaceState(null, '', '/rooms/ABCD/play');
+    writeLastGame({ code: 'ABCD', nickname: 'Alex', roomState: 'playing', writtenAt: 1 });
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
+    const home = screen.getByRole('link', { name: 'Home' });
+    // jsdom does not navigate; stop the click at the link itself.
+    home.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(home);
+    expect(window.localStorage.getItem(LAST_GAME_KEY)).toBeNull();
+  });
+
+  it('"Home" in hot-seat leaves a stored room game alone', () => {
+    window.history.replaceState(null, '', '/play');
+    writeLastGame({ code: 'ABCD', nickname: 'Alex', roomState: 'paused', writtenAt: 1 });
+    const state = makeState({}, { players: TWO_PLAYERS });
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{}} />);
+    const home = screen.getByRole('link', { name: 'Home' });
+    home.addEventListener('click', (event) => event.preventDefault());
+    fireEvent.click(home);
+    expect(window.localStorage.getItem(LAST_GAME_KEY)).not.toBeNull();
   });
 
   it('shows both controls on the lost and rejected branches', () => {
@@ -188,11 +216,11 @@ describe('playAgainHref (#427)', () => {
   it.each([
     ['/play', '/play'],
     ['/', '/play'],
-    ['/rooms/ABCD/play', '/rooms/ABCD/lobby'],
-    ['/rooms/ABCD/play/', '/rooms/ABCD/lobby'],
+    ['/rooms/ABCD/play', null],
+    ['/rooms/ABCD/play/', null],
+    ['/rooms/ABCD', null],
     ['/rooms', '/play'],
     ['/rooms/', '/play'],
-    ['/rooms//play', '/play'],
   ])('%s → %s', (pathname, expected) => {
     expect(playAgainHref(pathname)).toBe(expected);
   });
