@@ -1088,7 +1088,14 @@ function PlayerTokens({
       </g>,
     );
   }
-  return <g data-layer="players">{tokens}</g>;
+  // Tokens are indicators only. At Yesod they lie over the
+  // Hod–Malkuth and Netzach–Malkuth paths, so a click or a drop on a
+  // token must reach the path under it.
+  return (
+    <g data-layer="players" pointerEvents="none">
+      {tokens}
+    </g>
+  );
 }
 
 /**

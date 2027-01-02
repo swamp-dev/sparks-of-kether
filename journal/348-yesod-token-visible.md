@@ -20,3 +20,16 @@ own token row out of the 400x620 viewBox. `makeState` takes
 renders one default player. No existing visual baseline shows a token at
 Yesod.
 **Commit(s):** `6460645..52beb7a`, plus this entry's commit
+
+## 2027-01-02T03:57:32-05:00 — push 1 (same push): review minors
+
+**Pushed:** `pointerEvents="none"` on the player layer; tests that pin
+the Yesod placement (height, player order, floor/ceil split), the row
+below every other Sefirah, and the click-through layer; `NODE_RADIUS`
+imported in the test instead of redeclared.
+**Why:** code-reviewer on `406f96f`: ship, three minors, all fixed here.
+Flanked tokens lie over the Hod–Malkuth and Netzach–Malkuth path hit
+lines (about 20 of 121 units each) and took the click.
+**Notes:** nothing was pushed before this entry; both entries go out in
+the first push.
+**Commit(s):** `406f96f..HEAD`
