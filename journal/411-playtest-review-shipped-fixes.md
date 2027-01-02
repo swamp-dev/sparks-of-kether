@@ -9,7 +9,7 @@ on this branch.
 
 **Pushed:** `docs/playtest/2027-01-02/README.md` with 12 captures: the
 review of the fixes shipped since the 2026-10-14 playtest, 17 new bugs,
-10 feel findings and 19 proposed tickets. No game code.
+10 feel findings and 18 proposed tickets. No game code.
 **Why:** the deliverable of #411.
 **Notes:**
 
@@ -31,4 +31,4 @@ review of the fixes shipped since the 2026-10-14 playtest, 17 new bugs,
 - The main checkout's `node_modules` is broken; run `pnpm install` in the
   worktree.
 
-**Commit(s):** `b6be157`
+**Commit(s):** `b6be157`, `c1143e3` (review fixes)
