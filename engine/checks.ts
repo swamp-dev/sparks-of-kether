@@ -11,6 +11,7 @@ import {
   maybeActivateShell,
 } from './shells';
 import { soulDoorDcDelta } from './soul-door-bonus';
+import { playableHand } from './turn';
 import type { CheckOutcome, GameState, PlayerState, Result } from './types';
 
 // Re-exported so existing callers keep importing `CheckOutcome` from
@@ -996,7 +997,8 @@ export function resolveChallenge(
   if (!effectiveOutcome.pass) {
     // #332 — Chesed Hoarding. Mark hoardingFail on the encounter envelope
     // when: failed at Chesed, no gifts staged (not unfolding), and the
-    // player had cards in hand they could have given. The turn-machine
+    // player had cards in hand they could have given (a card a setback
+    // returned this turn cannot be given, so it does not count). The turn-machine
     // reads this to block react-retry and route accept-setback to +2 Sep.
     // Gated on encounter being present and at Chesed so test fixtures
     // that omit an envelope pass through unchanged (same reference).
@@ -1004,7 +1006,7 @@ export function resolveChallenge(
     const chesedHoardingFail =
       sefirah === 'chesed' &&
       !chesedUnfolding &&
-      player.hand.length > 0 &&
+      playableHand(state, player).length > 0 &&
       hoardingEncounter !== undefined &&
       hoardingEncounter.sefirah === 'chesed';
     const stateAfterHoardingMark =

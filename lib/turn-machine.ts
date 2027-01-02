@@ -20,6 +20,7 @@ import {
   discard as discardReducer,
   endTurn as endTurnReducer,
   playableCopies,
+  playableHand,
 } from '@/engine/turn';
 import { applyEvent } from '@/engine/counters';
 import { isHoardingActive } from '@/engine/shells';
@@ -1469,7 +1470,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // so the rejection surfaces fast without doing unrelated work.
       if (
         state.encounter?.sefirah === 'gevurah' &&
-        player.hand.length > 0 &&
+        playableHand(state, player).length > 0 &&
         state.pendingModifiers.cardBurns.length === 0
       ) {
         return { ok: false, reason: { kind: 'gevurah-requires-burn' } };
@@ -1478,7 +1479,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // card-burn. Same pattern as Gevurah; empty-hand waiver applies.
       if (
         state.encounter?.sefirah === 'tiferet' &&
-        player.hand.length > 0 &&
+        playableHand(state, player).length > 0 &&
         state.pendingModifiers.cardBurns.length === 0
       ) {
         return { ok: false, reason: { kind: 'tiferet-requires-burn' } };
@@ -1488,7 +1489,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // at prep-add-modifier). Empty-hand waiver applies.
       if (
         state.encounter?.sefirah === 'binah' &&
-        player.hand.length > 0 &&
+        playableHand(state, player).length > 0 &&
         state.pendingModifiers.cardBurns.length === 0
       ) {
         return { ok: false, reason: { kind: 'binah-requires-burn' } };
@@ -1720,7 +1721,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // react-only, so refuse the retry here while Accept is still
       // available. Mirrors PlayScreen's `availableCardBurns` /
       // `availableSparkBurns` (own hand, own Sparks).
-      if (player.hand.length === 0 && player.sparksHeld.size === 0) {
+      if (playableHand(state, player).length === 0 && player.sparksHeld.size === 0) {
         return { ok: false, reason: { kind: 'retry-nothing-to-burn' } };
       }
       // Loop back to prep. `pendingModifiers` is preserved because

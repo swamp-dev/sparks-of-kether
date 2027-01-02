@@ -349,7 +349,10 @@ describe('playableHand (#347)', () => {
     const state = makeState(
       {},
       {
-        players: [makePlayer({ id: 'p1', hand: [19, 3, 19] }), makePlayer({ id: 'p2', hand: [19] })],
+        players: [
+          makePlayer({ id: 'p1', hand: [19, 3, 19] }),
+          makePlayer({ id: 'p2', hand: [19] }),
+        ],
         activePlayerId: 'p1',
         setbackCardsThisTurn: [19],
       },
