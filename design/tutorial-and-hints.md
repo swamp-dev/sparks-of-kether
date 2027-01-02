@@ -356,7 +356,7 @@ Hint overlays use the project's existing Tailwind token vocabulary. Follow `docs
 
 ### Z-index stack (hint layer)
 
-The project's z-index convention (action-bar z-40, Hand z-30, status z-50) must not be broken. Hint layers sit above everything:
+The project's z-index convention (Hand z-30, status z-50; the action bar sits above the Tree in normal flow since #428 and has no z-index) must not be broken. Hint layers sit above everything:
 
 | Layer | z-index | Tailwind |
 |---|---|---|
