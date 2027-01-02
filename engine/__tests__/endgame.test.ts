@@ -6,7 +6,9 @@ import {
   REQUIRED_ILLUMINATION_MARGIN,
   SEPARATION_LOSS_THRESHOLD,
 } from '../endgame';
+import { pathByArcanum } from '@/data';
 import { makePlayer, makeState } from '@/test/fixtures';
+import { acceptSetback } from '../checks';
 import { EMPTY_SHELL_STATE } from '../types';
 import type { GameState } from '../types';
 
@@ -327,6 +329,28 @@ describe('checkEndgame — stranded behind a Kether-held hand (#376)', () => {
     const climber = makePlayer({ id: 'p2', position: 'tiferet', hand: [5] });
     const state = makeState({}, { players: [held, climber], deck: [], discardPile: [2] });
     expect(checkEndgame(state).status).toBe('ongoing');
+  });
+
+  it('stays ongoing after a setback returns the only card that leads on (#347)', () => {
+    // p1 climbed Netzach → Tiferet on Death (13) and failed there. The
+    // setback pushes them back to Netzach and returns the card. It is
+    // locked for the turn, but it is in the hand, so Kether is still
+    // reachable: 13 back to Tiferet, then 2 from the deck.
+    const held = makePlayer({ id: 'p2', position: 'kether', hand: [0, 1] });
+    const climber = makePlayer({
+      id: 'p1',
+      position: 'tiferet',
+      hand: [],
+      lastArrivalPathNumber: pathByArcanum(13).number,
+    });
+    const before = makeState(
+      {},
+      { players: [climber, held], activePlayerId: 'p1', deck: [2], discardPile: [13] },
+    );
+    const after = acceptSetback(before, { playerId: 'p1', sefirah: 'tiferet' });
+    expect(after.players[0]?.position).toBe('netzach');
+    expect(after.players[0]?.hand).toEqual([13]);
+    expect(checkEndgame(after).status).toBe('ongoing');
   });
 
   it('is lost when one of two climbers can never reach Kether', () => {
