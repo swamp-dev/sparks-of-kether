@@ -50,6 +50,27 @@ describe('PlayScreen — fit-on-screen layout (#411)', () => {
     expect(cls).toMatch(/\bmax-w-2xl\b/);
   });
 
+  it('puts the action bar before the Tree, clear of the floating Hand (#428)', () => {
+    // The Hand is a fixed overlay on the viewport's bottom edge. The
+    // bar used to follow the Tree and landed under it. The pixel
+    // check is `e2e/hand-action-bar.spec.ts`; this pins the order.
+    const { container } = renderPlay();
+    const bar = container.querySelector('[data-action-bar]');
+    const treeWrapper = container.querySelector(TREE_ROOT_SELECTOR)?.parentElement;
+    expect(bar, 'action bar present').not.toBeNull();
+    expect(treeWrapper, 'tree wrapper present').not.toBeNull();
+    if (!bar || !treeWrapper) return;
+    expect(bar.parentElement).toBe(treeWrapper.parentElement);
+    expect(
+      bar.compareDocumentPosition(treeWrapper) & Node.DOCUMENT_POSITION_FOLLOWING,
+      'the Tree follows the bar in document order',
+    ).toBeTruthy();
+    // No stacking or pointer-events workaround is left on the bar.
+    const cls = bar.getAttribute('class') ?? '';
+    expect(cls).not.toMatch(/\bz-\d+\b/);
+    expect(cls).not.toMatch(/pointer-events-none/);
+  });
+
   it('compacts the right-column aside at lg+ while preserving mobile spacing', () => {
     const { container } = renderPlay();
     const aside = container.querySelector('aside[aria-label="Game status"]');
