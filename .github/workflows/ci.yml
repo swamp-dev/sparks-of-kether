@@ -232,10 +232,8 @@ jobs:
     # no `playwright install --with-deps`, and no dependence on which
     # Ubuntu release the runner image is (#381).
     #
-    # One input stays outside the image: the dev server downloads the
-    # app's web fonts from Google Fonts (`next/font/google`). If that
-    # download fails, text falls back to a system font and the text
-    # baselines fail.
+    # The app's web fonts are files in `app/fonts/` (#438), so the dev
+    # server downloads nothing that the baselines depend on.
     container:
       image: mcr.microsoft.com/playwright:v${{ needs.changes.outputs.playwright }}-noble
       # Playwright's recommendation for Chromium in Docker: the default
