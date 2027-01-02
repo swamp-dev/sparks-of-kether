@@ -304,7 +304,24 @@ function checkElement(element: Element): string[] {
   );
 
   if (name === 'style') {
-    problems.push(...checkCss(element.textContent ?? '', '<style>', true));
+    // A browser builds the sheet from the element's own text nodes. An
+    // element child would split the CSS the check reads from the CSS the
+    // browser reads, so it is refused, and only the own text is checked.
+    const children = Array.from(element.childNodes);
+    for (const child of children) {
+      if (child.nodeType === child.ELEMENT_NODE) {
+        problems.push(`element ${tag(child as Element)} inside <style>`);
+      }
+    }
+    const ownText = children
+      .filter(
+        (child) =>
+          child.nodeType === child.TEXT_NODE || child.nodeType === child.CDATA_SECTION_NODE,
+      )
+      .map((child) => child.nodeValue ?? '')
+      .join('');
+    problems.push(...checkCss(ownText, '<style>', true));
+    return problems;
   }
 
   for (const child of Array.from(element.childNodes)) {
@@ -318,14 +335,15 @@ function checkElement(element: Element): string[] {
   return problems;
 }
 
+/** A decimal number as SVG writes one: no hex, no `Infinity`. */
+const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+
 function isViewBox(value: string | null): boolean {
   if (value === null) return false;
   const parts = value.trim().split(/[\s,]+/);
-  if (parts.length !== 4 || parts.some((part) => part === '')) return false;
+  if (parts.length !== 4 || !parts.every((part) => NUMBER.test(part))) return false;
   const [, , width, height] = parts.map(Number);
-  return (
-    parts.every((part) => Number.isFinite(Number(part))) && (width ?? 0) > 0 && (height ?? 0) > 0
-  );
+  return (width ?? 0) > 0 && (height ?? 0) > 0;
 }
 
 /**
