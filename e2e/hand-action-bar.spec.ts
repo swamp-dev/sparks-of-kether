@@ -64,7 +64,7 @@ async function handSettled(page: Page): Promise<void> {
   });
 }
 
-async function measure(page: Page): Promise<{ bar: Box; hand: Box[] }> {
+async function measure(page: Page): Promise<{ bar: Box; tree: Box; hand: Box[] }> {
   return page.evaluate(() => {
     const box = (el: Element, label: string) => {
       const r = el.getBoundingClientRect();
@@ -74,9 +74,12 @@ async function measure(page: Page): Promise<{ bar: Box; hand: Box[] }> {
     const fan = document.querySelector('[data-hand-fan]');
     if (!bar) throw new Error('no [data-action-bar] on the page');
     if (!fan) throw new Error('no [data-hand-fan] on the page');
+    const tree = document.querySelector('[data-tree-root]');
+    if (!tree) throw new Error('no [data-tree-root] on the page');
     const slots = [...document.querySelectorAll('[data-hand-fan] [data-card-slot]')];
     return {
       bar: box(bar, 'action bar'),
+      tree: box(tree, 'tree'),
       hand: [
         box(fan, 'hand fan'),
         ...slots.map((slot) => box(slot, `card slot ${slot.getAttribute('data-card-slot')}`)),
@@ -112,7 +115,15 @@ for (const viewport of VIEWPORTS) {
       const fanAtRest = rest.hand[0];
       expect(fanAtRest?.top, 'the fan is at rest (peeking)').toBeGreaterThan(viewport.height - 100);
       expect(rest.hand.length, 'the hand has cards to measure').toBeGreaterThan(1);
+      // A hidden bar (an empty box) would pass every overlap check.
+      expect(rest.bar.bottom - rest.bar.top, 'the action bar is on screen').toBeGreaterThan(40);
+      expect(rest.bar.right - rest.bar.left, 'the action bar is on screen').toBeGreaterThan(200);
       expect(overlapping(rest.bar, rest.hand), 'overlap with the hand at rest').toEqual([]);
+      // The bar's move must not push the Tree under the resting hand:
+      // Malkuth, where every player starts, is the Tree's bottom node.
+      expect(rest.tree.bottom, 'the Tree ends above the resting hand').toBeLessThanOrEqual(
+        fanAtRest?.top ?? 0,
+      );
 
       // Hover the part of the first card that peeks into the viewport.
       const card = await firstCard.boundingBox();
