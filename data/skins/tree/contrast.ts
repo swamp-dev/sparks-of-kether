@@ -4,7 +4,7 @@
  * over every registered skin.
  */
 
-import { contrastRatio, hexToRgb } from '@/components/tree/contrast-text-colour';
+import { contrastRatio, hexToRgb } from '@/lib/colour-contrast';
 
 import { resolveTreeSkinFields } from './index';
 import type { TreeSkin } from './types';

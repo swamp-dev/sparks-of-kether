@@ -2,12 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { VEIL } from '@/data/colors';
 
-import {
-  DEFAULT_TREE_SKIN_ID,
-  TREE_SKINS,
-  resolveTreeSkin,
-  resolveTreeSkinFields,
-} from '../tree';
+import { DEFAULT_TREE_SKIN_ID, TREE_SKINS, resolveTreeSkin, resolveTreeSkinFields } from '../tree';
 import { checkTreeSkinContrast, treeSkinContrast } from '../tree/contrast';
 import type { TreeSkin } from '../tree/types';
 import { validateTreeSkin } from '../tree/validate';

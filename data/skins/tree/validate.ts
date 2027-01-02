@@ -13,8 +13,7 @@ const RESERVED_FIELDS = ['layout', 'nodeFrame', 'motion'] as const;
  * one must name its `provenance.licenceFile`.
  */
 export function validateTreeSkin(skin: TreeSkin): string[] {
-  const shipsAssets =
-    skin.layers?.backdrop !== undefined || skin.layers?.foreground !== undefined;
+  const shipsAssets = skin.layers?.backdrop !== undefined || skin.layers?.foreground !== undefined;
   const problems = validateSkinEnvelope(skin, shipsAssets);
 
   for (const field of RESERVED_FIELDS) {
