@@ -2,9 +2,8 @@
 
 Ticket: #412. Status: plan, no game code changed. Companion plans: tarot
 card skins (#410, `docs/plans/tarot-skins.md`) and pantheon image
-generation (#409). Neither companion document existed when this one was
-written; see [Shared skin system](#shared-skin-system) for how the three
-line up.
+generation (#409). See [Shared skin system](#shared-skin-system) for how
+the three line up.
 
 The owner's request, 2027-01-02: "I also want a skinnable tree, a nordic
 tree, an african tree, an oak tree, etc."
@@ -29,32 +28,39 @@ and 320 (Mercy), ten `{x, y}` positions in `treeNodeLayout`, and
 | `components/atmosphere/LobbyBackdrop.tsx` | Behind the lobby                     | A silhouette at 12% opacity                                      |
 
 `components/game/PlayScreen.tsx` also reads `NODE_RADIUS` and
-`TREE_VIEW_W` to scale the drag-to-play drop zones to the on-screen SVG
-width. Path geometry is not stored: each path is a straight `<line>`
-between its two nodes, trimmed by `NODE_RADIUS` at each end
-(`trimEndpoints`).
+`TREE_VIEW_W`: when a card is dropped on a node, it scales a set of
+probe offsets to the on-screen SVG width to find the drop zone of a path
+beside that node. Path geometry is not stored: each visible path is a
+straight `<line>` from node centre to node centre. Only the invisible
+hit line is trimmed by `NODE_RADIUS` at each end (`trimEndpoints`), and
+the hit line of path 32 (Yesod to Malkuth) is not trimmed.
 
 ### Layers of `TreeBoard`
 
 All inside one `<svg viewBox="0 0 400 620" role="figure">`, except the
-overlay:
+overlay. The board paints no ground of its own: the background rect was
+removed in #636, and the SVG sits on the page's `Substrate`, whose
+colour is `void` (`#0b0a1f`).
 
 1. **Starfield**: a fixed list of small circles in `VEIL`, decorative,
    `aria-hidden`.
 2. **`data-layer="paths"`**: per path, a transparent hit line 28 units
-   wide (`PATH_HIT_WIDTH`), a gold halo when a move is legal, and the
+   wide (`PATH_HIT_WIDTH`), which carries `data-drop-zone`, and the
    visible line. The resting stroke is `VEIL` (`#f8f8ff`) at 0.45
-   opacity, 1.5 wide. A path whose card the player is considering takes
-   a gradient between its two Sefirot colours, 0.95 opacity, 3.5 wide.
-   Each path group carries the drop-zone and `aria-label` attributes.
-3. **`data-layer="nodes"`**: per Sefirah, a disc filled with
+   opacity, 1.5 wide. A **card-lit** path (one whose card the player is
+   considering) takes a gradient between its two Sefirot colours, 0.95
+   opacity, 3.5 wide, over a gold halo (`#d4a017` at 0.45). A legal move
+   has no mark of its own: that preview was removed on purpose. Each
+   path group carries the `aria-label`.
+3. **`data-layer="players"`**: player tokens below each node.
+4. **`data-layer="nodes"`**: per Sefirah, a disc filled with
    `sefirah.color`, a `VEIL` ring, a shared radial "gleam" gradient, an
    inner ring, and the Hebrew name in `--font-hebrew`. The text colour
    comes from `contrastTextColour(sefirah.color)`.
-4. **`data-layer="players"`**: player tokens below each node.
 5. **`data-layer="tree-overlay"`**: an HTML layer over the SVG with the
    breath halos (`shadow-glow-*` tokens), the per-node link or button,
-   the hover glow and the tooltip.
+   the hover glow and the tooltip. It exists only when the board is
+   given game state, so `/demo/tree` has none.
 
 ### SVG, CSS and tokens
 
@@ -66,11 +72,13 @@ overlay:
   as `kether` … `malkuth`, add the pillar accents, the `shadow-glow-*`
   scale, and the keyframes (`sefirah-clear-pulse`, `path-travel-pulse`,
   `breath`, `victory-glow`).
-- **CSS** (`app/globals.css`) holds only the home-page path surge.
+- **CSS** (`app/globals.css`) has one tree rule: the home-page path
+  surge.
 - **Motion and atmosphere** (`docs/motion.md`): the page background is
   the static `Substrate`; `Starfield` and `OrreryBackdrop` sit behind
-  the content. Every animation is authored under `motion-safe:`. The
-  mobile cost rules forbid `filter: blur`, more than three layered
+  the content. Reduced motion suppresses every animation: each is
+  authored under `motion-safe:` or carries
+  `motion-reduce:animate-none`. The mobile cost rules forbid `filter: blur`, more than three layered
   box-shadows on one element, and animated filters on viewport-sized
   layers.
 
@@ -78,8 +86,8 @@ overlay:
 
 - `e2e/visual-regression.spec.ts` compares every public route at three
   viewports (1280×800, 768×1024, 375×667) with `maxDiffPixels: 300`.
-  The tree is in `home` (Hero), `demo-tree` and `play-mid-game`
-  (TreeBoard), and wherever `LobbyBackdrop` is mounted on `play`.
+  The tree is in `home` (Hero), and in `demo-tree` and `play-mid-game`
+  (TreeBoard). No baseline captures `LobbyBackdrop`.
 - `components/tree/__tests__/__snapshots__/TreeBoard.test.tsx.snap`
   pins the board's DOM.
 
@@ -100,20 +108,22 @@ byte-identical changes neither.
 
 ### Open to a skin
 
-- The ground behind the tree and whether the starfield shows.
+- A ground behind the tree (the board paints none today) and whether
+  the starfield shows.
 - Artwork layers: a backdrop under the paths (trunk, boughs, roots,
-  ground line) and a foreground over the paths and under the nodes
-  (leaves, fruit, mist).
+  ground line) and a foreground over the paths and under the player
+  tokens and nodes (leaves, fruit, mist).
 - The resting path stroke: colour, opacity, width, line cap, dash.
-- The node frame: the ring colour and an optional ornament drawn outside
-  the disc.
-- One idle motion on the artwork layers.
+- The colour and opacity of the ring around each disc.
+
+Not open yet: an ornament around each node and motion on the artwork.
+Both fields are reserved (see [Skin format](#skin-format)).
 
 ### May a skin move the nodes?
 
 | Option                                                                 | For                                                                                                                                                  | Against                                                                                                                                                                                                                                 |
 | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Fixed layout**: the artwork is drawn to pass through the ten positions | No change to hit lines, drop zones, tokens, tooltips, Hero or LobbyBackdrop. One set of layout tests. Players keep one mental map across skins.     | The tree must suit a three-pillar lattice. Roots get only the 60 units below Malkuth.                                                                                                                                                   |
+| **A. Fixed layout**: the artwork is drawn to pass through the ten positions | No change to hit lines, drop zones, tokens, tooltips, Hero or LobbyBackdrop. One set of layout tests. Players keep one mental map across skins.     | The tree must suit a three-pillar lattice. Roots get little room: the viewBox ends 32 units below Malkuth's disc, and player tokens (up to six across) take y = 592 to 612 of that. Only the bottom corners are free.                                                                                                                                                   |
 | **B. Per-skin layout**: a skin supplies its own ten positions          | A tree can take its natural shape.                                                                                                                   | Every geometry consumer must read the skin. Each layout needs checks (inside the viewBox, no overlapping nodes, no path crossing a third node, tokens still visible: see #348). The pillars stop reading as pillars. Baselines multiply. |
 
 **Recommendation: A for the first skins.** The three requested trees all
@@ -146,20 +156,24 @@ The tree section:
 
 | Field              | Type                                                                                     | Notes                                                                                                             |
 | ------------------ | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `tokens.ground`    | colour, optional                                                                         | Replaces `GROUND` behind the board only.                                                                          |
-| `tokens.path`      | `{ stroke, opacity, width, linecap, dash }`, each optional                               | Resting stroke only. The card-lit gradient and the legal-move halo stay.                                          |
+| `tokens.ground`    | colour, optional                                                                         | The board paints no ground today. `classic` leaves this unset. When a skin sets it, the board paints one rect of that colour behind everything else. Contrast checks fall back to `void` (`#0b0a1f`) when it is unset. |
+| `tokens.path`      | `{ stroke, opacity, width, linecap, dash }`, each optional                               | Resting stroke only. The card-lit gradient and its gold halo stay. A skin adds no mark for a legal move.           |
 | `tokens.nodeRing`  | `{ stroke, opacity }`, optional                                                          | The ring around each disc.                                                                                        |
 | `starfield`        | boolean, optional                                                                        | Default `true`.                                                                                                   |
 | `layers.backdrop`  | SVG asset, optional                                                                      | Drawn under the paths. ViewBox `0 0 400 620`. `aria-hidden`, no pointer events.                                   |
-| `layers.foreground` | SVG asset, optional                                                                     | Drawn over the paths and under the nodes. Same rules. Must keep clear of the node discs and the player tokens.    |
-| `nodeFrame`        | SVG symbol, optional                                                                     | Drawn around each node between r = 28 and r = 36. One symbol for all ten nodes.                                   |
-| `motion`           | one named animation on a layer, optional                                                 | Applied under `motion-safe:` only.                                                                                |
+| `layers.foreground` | SVG asset, optional                                                                     | Drawn over the paths and under the player tokens and nodes. Same rules. Must keep clear of the node discs and the player tokens. |
+| `nodeFrame`        | reserved                                                                                 | Rejected by the loader. No ticket renders it. An ornament outside the disc has little room: Yesod and Malkuth are 70 units apart, and tokens start 32 units from a node's centre. |
+| `motion`           | reserved                                                                                 | Rejected by the loader. No ticket renders it. Skin artwork is static for now.                                     |
 | `layout`           | reserved                                                                                 | Rejected by the loader until option B is decided.                                                                 |
 
 Rules:
 
-- **Assets are SVG.** A raster texture may be referenced from inside a
-  layer's SVG, and then carries its own provenance entry.
+- **Assets are SVG.** A layer is drawn through an SVG `<image>`, and an
+  SVG drawn that way cannot fetch other files. A raster texture must
+  therefore be embedded in the layer's SVG as a `data:` URI. It counts
+  toward the layer's 60 kB budget and carries its own provenance entry.
+- **Location.** A skin's files and its `LICENSE.md` live in
+  `public/tree-skins/<id>/`.
 - **No labels.** A skin carries no node names or captions. See
   [Open questions](#open-questions) Q4.
 - **Fallback.** Every field is optional and falls back to the `classic`
@@ -186,9 +200,9 @@ Sefirah means in another tradition:
 | y = 60, centre                 | Kether                    | Top of the crown          |
 
 `reference/correspondences.md` maps Sefirot to planets, colours, body,
-stats, letters, arcana, the Four Worlds and Shell keywords. It maps them
-to no other tradition's cosmology. Every skin below therefore keeps the
-Sefirot as they are and claims no equivalence.
+stats and Shell keywords, and letters and arcana to paths. It maps
+neither Sefirot nor paths to Norse or African cosmology. Every skin
+below therefore keeps the Sefirot as they are and claims no equivalence.
 
 ### Classic
 
@@ -221,9 +235,10 @@ fallback.
   palette: ash-grey bark, frost blue, a night ground. Drawn in the
   manner of Viking Age carving only if the owner approves a named style
   and source.
-- **Node placement**: as the table. The three roots fan out in the 60
-  units below Malkuth, so they are short; the wells and the serpent sit
-  in the bottom corners, clear of Malkuth's token area.
+- **Node placement**: as the table. The viewBox ends 32 units below
+  Malkuth's disc, and player tokens take most of that strip, so the
+  three roots are short and fan out to the sides. The well and the
+  serpent sit in the bottom corners, clear of Malkuth's token area.
 - **Not done**: the nine worlds are not assigned to nodes, and no rune
   is placed on a node or path. Neither correspondence is in
   `reference/correspondences.md`; the sources give no fixed list of the
@@ -242,9 +257,9 @@ fallback.
   savanna ground in ochre and deep violet. Hanging fruit pods in the
   foreground layer.
 - **Node placement**: as the table. The trunk is widest between Yesod
-  and Tiferet, so it fills the centre column; the branches leave the
-  trunk high, so the Hod and Netzach boughs are drawn as the lowest,
-  near-horizontal limbs.
+  and Tiferet, so it fills the centre column. A baobab has no low
+  limbs, so the artwork adds two near-horizontal ones for Hod and
+  Netzach.
 - **If the owner wants a named tradition instead**, each candidate needs
   a cited source and, ideally, a reader from that tradition before any
   art is made. Candidates to research, none of them verified here: the
@@ -255,10 +270,10 @@ fallback.
 
 | Skin                    | Visual idea                                                                                           | Tradition and flag                                                                                                                       |
 | ----------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pomegranate**         | An orchard tree with the ten nodes as ripe fruit.                                                     | The game's own tradition: Cordovero's _Pardes Rimonim_ ("Orchard of Pomegranates"). Jewish Kabbalah is living; owner's decision, low risk. |
+| **Pomegranate**         | An orchard tree with the ten nodes as ripe fruit.                                                     | Jewish Kabbalah: Cordovero's _Pardes Rimonim_ ("Orchard of Pomegranates"). Jewish Kabbalah is living; owner's decision, low risk. |
 | **Olive**               | A gnarled, twisted trunk, silver-green leaves.                                                        | Botanical. None borrowed.                                                                                                                |
 | **Constellation**       | No trunk: the lattice as a star chart with fine ruled lines, reusing `data/zodiac-constellations.ts`. | None borrowed beyond what the game already uses.                                                                                         |
-| **Banyan or Bodhi fig** | Aerial roots dropping from the boughs.                                                                | Sacred in living Hindu and Buddhist practice. Not recommended without the owner's explicit choice and a source review.                   |
+| **Banyan** | Aerial roots dropping from the boughs.                                                                | Sacred in living Hindu and Buddhist practice. Not recommended without the owner's explicit choice and a source review.                   |
 
 ## Shared skin system
 
@@ -266,7 +281,8 @@ fallback.
 **slots**: a card skin and a tree skin. A manifest may fill either slot
 or both, so a themed pack (a Nordic tree with a matching deck) is one
 skin, and a player can still mix an oak tree with Marseille cards. The
-pantheon setting stays separate: it changes text and avatars, not art.
+pantheon setting stays separate: it changes avatars and their text, not
+the board or the cards.
 Generated art (#409) arrives as assets inside a skin.
 
 **Selection: per player.** A skin is cosmetic and changes no game state,
@@ -291,26 +307,36 @@ key.
 
 - **Contrast.** The board meets these with every skin, checked by a unit
   test over every registered skin:
-  - Resting path stroke against `tokens.ground`: at least 3:1 (WCAG 2.2
+  - Resting path stroke against the ground: at least 3:1 (WCAG 2.2
     SC 1.4.11, non-text contrast), computed with the stroke's opacity
-    applied.
-  - Node ring against `tokens.ground`: at least 3:1.
+    applied. The ground is `tokens.ground`, or `void` (`#0b0a1f`) when
+    the skin sets none.
+  - Node ring against the ground: at least 3:1.
+  - The card-lit path must stay visible on the skin's ground. Its
+    gradient may end in Binah's `#1a1a1a`, which is close to any dark
+    ground, so the check is on its gold halo (`#d4a017` at 0.45
+    opacity) against the ground: no lower than on today's board, where
+    it is about 2.4:1 on `void`.
   - Hebrew labels are unaffected: they sit on the Sefirah disc, whose
     colour a skin cannot change.
   - Artwork layers cannot be checked by formula. Each art skin gets a
     manual check that no path, node, token or tooltip is hard to see
     over the artwork, at all three viewports.
-- **Colour is not the only signal.** A legal move and a card-lit path
-  already differ from a resting path by width and halo, not only hue. A
-  skin may not change those.
-- **Touch targets.** Unchanged by a skin: node radius 28 and path hit
-  width 28, in viewBox units. On a 375-pixel-wide phone with the board
-  at full width, a node is about 52 CSS pixels across and a path hit
-  line about 26, above the 24-pixel minimum of WCAG 2.2 SC 2.5.8.
-  Artwork layers take no pointer events.
-- **Reduced motion.** A skin's one idle animation runs under
-  `motion-safe:` only, per `docs/motion.md`. A reduced-motion player
-  sees the static artwork.
+- **Colour is not the only signal.** A card-lit path already differs
+  from a resting path by width and halo, not only hue. A skin may not
+  change those. A legal move is deliberately unmarked, and a skin adds
+  no mark for it.
+- **Touch targets.** Unchanged by a skin. On a 375-pixel-wide phone the
+  board is at most 343 CSS pixels wide (the page has `p-4` padding). A
+  node's target is the overlay button, 48 CSS pixels square
+  (`h-12 w-12`). A path hit line, 28 viewBox units wide, is then about
+  24 CSS pixels: exactly the minimum of WCAG 2.2 SC 2.5.8, and about 20
+  on a 320-pixel screen. That is today's board, and a skin must not
+  narrow it. Artwork layers take no pointer events.
+- **Reduced motion.** Skin artwork is static: `motion` is reserved. The
+  board's own animations keep their reduced-motion rules. If `motion`
+  is opened later, it runs under `motion-safe:` only, per
+  `docs/motion.md`.
 - **Mobile.** Artwork layers follow the cost rules in `docs/motion.md`:
   no `filter: blur`, no animated filters on a board-sized layer. Budget:
   each layer at most 60 kB of SVG uncompressed, checked by a test. The
@@ -322,19 +348,20 @@ key.
 ## Open questions
 
 Each is the owner's to answer. The tickets below are written to the
-recommendations; a different answer changes the ticket named.
+recommendations; a different answer changes the ticket in the Affects
+column.
 
-| #   | Question                                                   | Options                                                                                                      | Recommendation                                                                                                   |
-| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| Q1  | May a skin move the nodes?                                 | A: fixed layout. B: per-skin layout.                                                                         | A. `layout` stays reserved.                                                                                      |
-| Q2  | Is the tree skin chosen per player or per room?            | Per player, local storage. Per room, host picks, `rooms.tree_skin` column.                                   | Per player. No schema change.                                                                                    |
-| Q3  | Do the home Hero and the lobby silhouette follow the skin? | Board only. Board, Hero and lobby.                                                                           | Board only at first. Hero is the brand image, and a first-time visitor has chosen no skin.                       |
-| Q4  | May a skin show its own captions on nodes?                 | None. Flavour captions written per skin.                                                                     | None. A caption beside a Sefirah reads as a correspondence, and `reference/correspondences.md` has none to give. |
-| Q5  | Nordic skin: how much Norse content?                       | Ash tree and the named creatures from the Eddas. A plain ash, no creatures. Add runes or the nine worlds.    | Ash and the named creatures. No runes, no worlds on nodes.                                                       |
-| Q6  | Should the nine worlds or runes ever map to the graph?     | Never. Later, as a sourced addition to `reference/correspondences.md`.                                       | Never, unless the owner writes the correspondence into `reference/` first.                                       |
-| Q7  | African tree: which tree, which tradition?                 | Botanical baobab, no symbols. A named tradition (Akan adinkra, Yoruba iroko, other) with sources and review. | Botanical baobab, named "Baobab".                                                                                |
-| Q8  | Who makes the artwork?                                     | Hand-authored SVG by an agent. Generated on the home server (#409) and traced to SVG. Commissioned.          | Hand-authored SVG for the oak; revisit when #409 lands.                                                          |
-| Q9  | Which of the other proposed skins are wanted?              | Pomegranate, olive, constellation, banyan: any or none.                                                      | Constellation and pomegranate next; file tickets when the first three ship.                                      |
+| #   | Question                                                   | Options                                                                                                      | Recommendation                                                                                                   | Affects |
+| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | --- |
+| Q1  | May a skin move the nodes?                                 | A: fixed layout. B: per-skin layout.                                                                         | A. `layout` stays reserved.                                                                                      | #415 |
+| Q2  | Is the tree skin chosen per player or per room?            | Per player, local storage. Per room, host picks, `rooms.tree_skin` column.                                   | Per player. No schema change.                                                                                    | #416 |
+| Q3  | Do the home Hero and the lobby silhouette follow the skin? | Board only. Board, Hero and lobby.                                                                           | Board only at first. Hero is the brand image, and a first-time visitor has chosen no skin.                       | New ticket |
+| Q4  | May a skin show its own captions on nodes?                 | None. Flavour captions written per skin.                                                                     | None. A caption beside a Sefirah reads as a correspondence, and `reference/correspondences.md` has none for another tradition. | #415 |
+| Q5  | Nordic skin: how much Norse content?                       | Ash tree and the named creatures from the Eddas. A plain ash, no creatures. Add runes or the nine worlds.    | Ash and the named creatures. No runes, no worlds on nodes.                                                       | #418 |
+| Q6  | Should the nine worlds or runes ever map to the graph?     | Never. Later, as a sourced addition to `reference/correspondences.md`.                                       | Never, unless the owner writes the correspondence into `reference/` first.                                       | #418 |
+| Q7  | African tree: which tree, which tradition?                 | Botanical baobab, no symbols. A named tradition (Akan adinkra, Yoruba iroko, other) with sources and review. | Botanical baobab, named "Baobab".                                                                                | #419 |
+| Q8  | Who makes the artwork?                                     | Hand-authored SVG by an agent. Generated on the home server (#409) and traced to SVG. Commissioned.          | Hand-authored SVG for the oak; revisit when #409 lands.                                                          | #417–#419 |
+| Q9  | Which of the other proposed skins are wanted?              | Pomegranate, olive, constellation, banyan: any or none.                                                      | Constellation and pomegranate next; file tickets when the first three ship.                                      | New tickets |
 
 ## Filed tickets
 
