@@ -34,13 +34,13 @@ describe('checkSkinSvg', () => {
     expect(checkSkinSvg(CLEAN)).toEqual([]);
 
     const cases: readonly (readonly [string, RegExp])[] = [
-      [svg('<script>alert(1)</script>'), /<script>/],
+      [svg('<script>alert(1)</script>'), /forbidden element <script>/],
       [
         svg('<foreignObject><div xmlns="http://www.w3.org/1999/xhtml" /></foreignObject>'),
-        /<foreignObject>/,
+        /forbidden element <foreignObject>/,
       ],
-      [svg('<text x="10" y="20">The Fool</text>'), /<text>/],
-      [svg('<image href="#a" width="10" height="10" />'), /<image>/],
+      [svg('<text x="10" y="20">The Fool</text>'), /forbidden element <text>/],
+      [svg('<image href="#a" width="10" height="10" />'), /forbidden element <image>/],
       [svg('<use href="other.svg#ray" />'), /href "other\.svg#ray" on <use>/],
       [
         svg('<rect width="1" height="1" />', 'onload="alert(1)"'),
@@ -117,7 +117,7 @@ describe('checkSkinSvg', () => {
 
   it('judges an element by its namespace, not its prefix', () => {
     const prefixed = `<s:svg xmlns:s="${SVG_NS}" viewBox="0 0 1 1"><s:script>alert(1)</s:script></s:svg>`;
-    expect(checkSkinSvg(prefixed)).toEqual([expect.stringMatching(/<script>/)]);
+    expect(checkSkinSvg(prefixed)).toEqual([expect.stringMatching(/forbidden element <script>/)]);
 
     // An allow-listed name in another namespace is a different element.
     const foreign = svg('<rect xmlns="http://www.w3.org/1999/xhtml" />');
@@ -167,6 +167,33 @@ describe('checkSkinSvg', () => {
     ];
     for (const [source, expected] of cases) {
       expect(checkSkinSvg(source), source).toContainEqual(expect.stringMatching(expected));
+    }
+  });
+
+  it('refuses an element inside <style>, which hides CSS from the check', () => {
+    // A browser builds the sheet from the <style> element's own text nodes,
+    // so it reads `url(` and `@import` here; the text of the whole subtree
+    // reads `urxl(` and `@media import`.
+    const cases = [
+      svg('<style>.a{fill:ur<g>x</g>l(https://example.org/p.svg#a)}</style>'),
+      svg('<style>@<g>media </g>import "https://example.org/a.css";</style>'),
+      svg('<style>.a{background:u<desc> </desc>rl(https://example.org/x.png)}</style>'),
+    ];
+    for (const source of cases) {
+      const problems = checkSkinSvg(source);
+      expect(problems, source).toContainEqual(expect.stringMatching(/inside <style>/));
+      // The CSS the browser reads is checked too.
+      expect(problems, source).toContainEqual(expect.stringMatching(/url\(\)|@import/));
+    }
+  });
+
+  it('reads a viewBox as plain decimal numbers', () => {
+    const withViewBox = (viewBox: string): string[] =>
+      checkSkinSvg(`<svg xmlns="${SVG_NS}" viewBox="${viewBox}" />`);
+    expect(withViewBox('0,0,180,142')).toEqual([]);
+    expect(withViewBox(' -10 -10 1.8e2 142.5 ')).toEqual([]);
+    for (const viewBox of ['0x0 0 0xB4 142', '0 0 0 142', '0 0 180 -1', '0 0 180 Infinity']) {
+      expect(withViewBox(viewBox), viewBox).toEqual([expect.stringMatching(/viewBox/)]);
     }
   });
 

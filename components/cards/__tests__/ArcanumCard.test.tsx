@@ -169,8 +169,10 @@ describe('ArcanumCard — card skins', () => {
     const draw = (treatment: 'void' | 'natural', tint: boolean) => {
       const skin: CardSkin = { ...testSkin, art: { ...art, treatment, tint } };
       const { container } = render(<ArcanumCard number={0} skin={skin} />);
+      const image = container.querySelector('image[href]');
+      expect(image).not.toBeNull();
       return {
-        imageFilter: container.querySelector('image[href]')?.getAttribute('filter') ?? null,
+        imageFilter: image?.getAttribute('filter') ?? null,
         filters: container.querySelectorAll('filter').length,
         overlays: container.querySelectorAll('rect[fill-opacity="0.12"]').length,
       };
