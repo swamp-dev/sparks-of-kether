@@ -85,9 +85,12 @@ export function recordGift(
 /**
  * Drop the gift marks of cards that are no longer in the hand (burned,
  * played or discarded), keeping at most one mark per copy held. Runs
- * at seat rotation, so a mark cannot outlive its card by more than a
- * turn and then fall on a copy drawn later. Returns the same array
- * when nothing changes.
+ * at seat rotation, not at each burn or discard site. One case slips
+ * through: a marked card leaves the hand and a copy of the same
+ * Arcanum comes back before the turn ends (a Meditate draw, a Yesod
+ * recovery). The mark then stays on that copy. That only ever
+ * withholds a reward; it cannot grant one. Returns the same array when
+ * nothing changes.
  */
 export function pruneGiftMarks(players: readonly PlayerState[]): readonly PlayerState[] {
   let changed = false;

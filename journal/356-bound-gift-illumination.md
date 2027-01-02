@@ -25,4 +25,4 @@ rotation and not at every burn or discard site; within one turn a mark
 can outlive its card, which only ever denies a reward. The gift modal
 half of the ticket is not in this PR (`PlayScreen.tsx` is held by
 #355), so the PR says `Refs #356`.
-**Commit(s):** `4aeb725..dc85599` plus this entry
+**Commit(s):** `4aeb725..HEAD` of push 1 (tests, rule, docs, this entry, review minors)

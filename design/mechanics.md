@@ -195,7 +195,10 @@ The hand-size cap is **6**.
   circle is not. Without these bounds two players could trade a hand
   back and forth for more Illumination than the climb itself gives.
   A card given at the Chesed gate (Overflow) or with the Chesed Spark
-  counts as received as a gift too.
+  counts as received as a gift too. A Chesed Spark gift is a gift like
+  any other under both bounds. An Overflow gift is part of the Chesed
+  check and has its own reward: it is not your first gift of the turn
+  and does not use it up.
 - **Refusing a gift** raises **Separation +1**. Refusing kindness is
   the cardinal anti-cooperative act.
 - **Receiving a gift while at the hand-size cap** forces a choice: the
