@@ -145,5 +145,16 @@ describe('PlayScreen — Meditate confirm dialog (#24)', () => {
     expect(text).toMatch(/once per turn/i);
     expect(text).toContain(`over ${HAND_CAP} cards`);
     expect(text).toMatch(/discard down/i);
+    expect(text).toMatch(/cannot be undone/i);
+  });
+
+  it('dialog is described by its cost text, so a screen reader announces it (#351)', () => {
+    renderPlay();
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: /^meditate$/i }));
+    });
+    const dialog = document.querySelector('[data-meditate-confirm]');
+    const body = document.getElementById(dialog?.getAttribute('aria-describedby') ?? '');
+    expect(body?.textContent).toMatch(/once per turn/i);
   });
 });

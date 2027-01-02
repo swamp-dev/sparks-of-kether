@@ -1546,6 +1546,7 @@ function MeditateConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="meditate-confirm-title"
+        aria-describedby="meditate-confirm-body"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-4 rounded-md border border-veil/30 bg-ground/95 px-5 py-4 text-veil shadow-2xl outline-none focus:outline-none"
@@ -1553,7 +1554,7 @@ function MeditateConfirmDialog({
         <p id="meditate-confirm-title" className="text-sm font-medium">
           Meditate?
         </p>
-        <p className="text-xs opacity-70">
+        <p id="meditate-confirm-body" className="text-xs opacity-70">
           Draw up to {MEDITATE_DRAW} cards. You can only Meditate once per turn, and if you end the
           turn over {HAND_CAP} cards you&apos;ll have to discard down. This cannot be undone.
         </p>
