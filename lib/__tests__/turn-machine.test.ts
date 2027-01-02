@@ -1139,6 +1139,53 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
     expect(free.ok).toBe(true);
   });
 
+  it.each(['gevurah', 'tiferet', 'binah'] as const)(
+    'waives the %s burn gate when the only card in hand is one a setback returned (#347)',
+    (sefirah) => {
+      // The returned Sun (19) cannot be staged, so the gate must not
+      // ask for it: the player could never confirm.
+      const state = makeState(
+        {},
+        {
+          players: [makePlayer({ id: 'p1', position: sefirah, hand: [19] })],
+          setbackCardsThisTurn: [19],
+          encounter: { sefirah, seed: 1, retryCount: 0 },
+          phase: 'challenge',
+          challengeSubPhase: 'prep',
+        },
+      );
+      const confirm = turnReducer({ state }, { kind: 'prep-confirm', sefirah }, RNG);
+      if (!confirm.ok) expect(confirm.reason.kind).not.toBe(`${sefirah}-requires-burn`);
+      expect(confirm.ok).toBe(true);
+    },
+  );
+
+  it('rejects react-retry when the only card in hand is one a setback returned (#347)', () => {
+    // Nothing can be burned, so the retried prep could never confirm.
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1', position: 'hod', hand: [19] })],
+        setbackCardsThisTurn: [19],
+        encounter: { sefirah: 'hod', seed: 1, retryCount: 0 },
+        lastOutcome: {
+          rolled: 1,
+          statContribution: 1,
+          modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+          total: 2,
+          effectiveDC: 12,
+          pass: false,
+        },
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+      },
+    );
+    const retry = turnReducer({ state }, { kind: 'react-retry' }, RNG);
+    expect(retry.ok).toBe(false);
+    if (retry.ok) return;
+    expect(retry.reason.kind).toBe('retry-nothing-to-burn');
+  });
+
   it('rejects accept-setback after a passed roll (#347)', () => {
     // A setback moves the player and returns a card; it needs a failure.
     const state = makeState(

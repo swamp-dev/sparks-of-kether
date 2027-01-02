@@ -2836,6 +2836,29 @@ describe('resolveChallenge — Chesed Overflow (#486)', () => {
     });
   });
 
+  it('no hoarding-fail when the only card in hand is one a setback returned (#347)', () => {
+    // The returned card cannot be given this turn, so keeping it is not hoarding.
+    const state = makeState(
+      { position: 'chesed', stats: statSheet({ lovingkindness: 0 }), hand: [19] },
+      {
+        pendingModifiers: EMPTY_PENDING_MODIFIERS,
+        encounter: { sefirah: 'chesed', seed: 1, retryCount: 0 },
+        setbackCardsThisTurn: [19],
+      },
+    );
+    const result = resolveChallenge({
+      state,
+      playerId: 'p1',
+      sefirah: 'chesed',
+      modifiers: blankMods,
+      rng: { d20: () => 1, int: () => 1 },
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.outcome.pass).toBe(false);
+    expect(result.value.newState.encounter?.hoardingFail).toBeUndefined();
+  });
+
   it('hoarding-fail (0 gifts, non-empty hand, d20 fail) → hoardingFail: true on encounter', () => {
     // Design § 3.3: when the player hoards (no gifts staged), has cards
     // in hand, and fails the d20 → mark hoardingFail on the encounter

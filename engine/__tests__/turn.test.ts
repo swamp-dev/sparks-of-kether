@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discard, endTurn, playableCopies } from '../turn';
+import { discard, endTurn, playableCopies, playableHand } from '../turn';
 import { makePlayer, makeState } from '@/test/fixtures';
 
 describe('endTurn', () => {
@@ -341,5 +341,27 @@ describe('playableCopies (#347)', () => {
 
   it('counts every copy once the list is cleared', () => {
     expect(playableCopies({ ...state, setbackCardsThisTurn: undefined }, p1!, 19)).toBe(2);
+  });
+});
+
+describe('playableHand (#347)', () => {
+  it('leaves out one copy per card a setback returned this turn', () => {
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1', hand: [19, 3, 19] }), makePlayer({ id: 'p2', hand: [19] })],
+        activePlayerId: 'p1',
+        setbackCardsThisTurn: [19],
+      },
+    );
+    const [p1, p2] = state.players;
+    expect(playableHand(state, p1!)).toEqual([3, 19]);
+    expect(playableHand(state, p2!)).toEqual([19]);
+  });
+
+  it('is the whole hand when no setback returned a card', () => {
+    const player = makePlayer({ id: 'p1', hand: [19, 3] });
+    const state = makeState({}, { players: [player], activePlayerId: 'p1' });
+    expect(playableHand(state, player)).toEqual([19, 3]);
   });
 });
