@@ -2608,3 +2608,112 @@ describe('EncounterScreen — retry must stage a new burn (#345)', () => {
     }
   });
 });
+
+describe('EncounterScreen — dialog fits the viewport (#353)', () => {
+  function makeState(): GameState {
+    const base = makeFullGame({ playerCount: 2, seed: 1 });
+    const activeIdx = base.players.findIndex((p) => p.id === base.activePlayerId);
+    const players = base.players.map((p, idx) =>
+      idx === activeIdx
+        ? {
+            ...p,
+            position: 'gevurah' as const,
+            hand: [0, 1] as readonly number[],
+            stats: { ...p.stats, strength: 6 },
+          }
+        : p,
+    );
+    return {
+      ...base,
+      players,
+      phase: 'challenge',
+      challengeSubPhase: 'prep',
+      pendingModifiers: EMPTY_PENDING_MODIFIERS,
+      lastOutcome: undefined,
+      encounter: { sefirah: 'gevurah', seed: 42, retryCount: 0 },
+    };
+  }
+
+  const context: ChallengeContext = {
+    sefirah: 'gevurah',
+    stat: 6,
+    statLabel: 'strength',
+    availableCardBurns: 2,
+    availableSparkBurns: 0,
+  };
+
+  function mount(): { rerender: () => void } {
+    const state = makeState();
+    const rng = seededRng(1);
+    const { result, rerender: rerenderHook } = renderHook(() =>
+      useTurn({ initialState: state, rng }),
+    );
+    const player = state.players.find((p) => p.id === state.activePlayerId);
+    if (!player) throw new Error('test setup: active player missing');
+    const Wrapper = (): JSX.Element => (
+      <EncounterScreen
+        context={context}
+        rng={rng}
+        mode="hot-seat"
+        turn={result.current}
+        onResolved={vi.fn()}
+        player={player}
+      />
+    );
+    const view = render(<Wrapper />);
+    return {
+      rerender: () => {
+        rerenderHook();
+        view.rerender(<Wrapper />);
+      },
+    };
+  }
+
+  it('keeps the title outside the scrolling body, and the prep controls inside it', () => {
+    mount();
+    const body = document.querySelector('[data-encounter-body]');
+    expect(body).not.toBeNull();
+    expect(body).toHaveClass('overflow-y-auto', 'min-h-0');
+    const title = screen.getByRole('heading', { name: /Challenge:/ });
+    expect(body?.contains(title)).toBe(false);
+    expect(body?.contains(screen.getByRole('button', { name: /^Roll$/ }))).toBe(true);
+  });
+
+  it('scrolls the release picker into view when it opens and when a card is selected', () => {
+    const scrollIntoView = vi.fn();
+    const original = Element.prototype.scrollIntoView;
+    Element.prototype.scrollIntoView = scrollIntoView;
+    vi.useFakeTimers();
+    try {
+      const { rerender } = mount();
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      act(() => {
+        fireEvent.click(
+          document.querySelector(
+            '[data-stepper="cardBurns"] button:last-of-type',
+          ) as HTMLButtonElement,
+        );
+      });
+      rerender();
+      act(() => {
+        fireEvent.click(screen.getByRole('button', { name: /^Roll$/ }));
+      });
+      rerender();
+
+      const picker = document.querySelector('[data-burn-discard-picker]');
+      expect(picker).not.toBeNull();
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView.mock.instances[0]).toBe(picker);
+
+      act(() => {
+        fireEvent.click(picker?.querySelector('[data-arcanum="0"]') as HTMLElement);
+      });
+      rerender();
+      expect(screen.getByRole('button', { name: 'Release this card' })).toBeInTheDocument();
+      expect(scrollIntoView).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+      Element.prototype.scrollIntoView = original;
+    }
+  });
+});
