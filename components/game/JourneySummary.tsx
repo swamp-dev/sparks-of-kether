@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { sefirot, zodiacSigns } from '@/data';
 import type { GameState } from '@/engine/types';
 import type { FinalThresholdResult } from '@/engine/endgame';
+import { clearLastGame } from '@/lib/last-game';
 
 /**
  * Post-resolution screen. Renders win/loss/rejection state with a
@@ -11,8 +12,9 @@ import type { FinalThresholdResult } from '@/engine/endgame';
  * feature. A player who wrote none gets no row, and with none at all
  * the section is left out: hot-seat has no way to write one (#427).
  *
- * Every branch ends with "Play again" and "Home" — before #427 the
- * page was a dead end that only a reload or a typed URL could leave.
+ * Every branch ends with "Play again" (hot-seat only) and "Home" —
+ * before #427 the page was a dead end that only a reload or a typed
+ * URL could leave.
  */
 
 interface JourneySummaryProps {
@@ -34,16 +36,18 @@ const zodiacByKey = new Map(zodiacSigns.map((s) => [s.key, s]));
 export const LOW_CONTRAST_DOT_RING = '#c0c0c0';
 const LOW_CONTRAST_DOTS: ReadonlySet<string> = new Set(['binah']);
 
-const ROOM_PATH_RE = /^\/rooms\/([^/]+)\//;
+const ROOM_PATH_RE = /^\/rooms\/[^/]+(\/|$)/;
 
 /**
- * Where "Play again" leads from the page at `pathname`. In a room it
- * is the room's lobby, which owns the multiplayer reset; anywhere
- * else it is a fresh hot-seat setup.
+ * Where "Play again" leads from the page at `pathname`: a fresh
+ * hot-seat setup, or `null` in a room, which gets no such control.
+ * Nothing moves a finished room out of `'playing'`, and the lobby
+ * sends a `'playing'` room straight back to the play page, so a link
+ * to the lobby would loop into the game just won. Starting a room
+ * over is the lobby's reset flow, not this screen's.
  */
-export function playAgainHref(pathname: string): string {
-  const room = ROOM_PATH_RE.exec(pathname);
-  return room ? `/rooms/${room[1]}/lobby` : '/play';
+export function playAgainHref(pathname: string): string | null {
+  return ROOM_PATH_RE.test(pathname) ? null : '/play';
 }
 
 const CONTROL_CLASS =
@@ -53,6 +57,8 @@ function SummaryControls(): JSX.Element {
   // The summary only renders after play in the browser, never on the
   // server, so reading the location here cannot mismatch hydration.
   const pathname = typeof window === 'undefined' ? '/play' : window.location.pathname;
+  const playAgain = playAgainHref(pathname);
+  const inRoom = playAgain === null;
   return (
     <nav
       aria-label="After the journey"
@@ -61,16 +67,22 @@ function SummaryControls(): JSX.Element {
     >
       {/* A plain anchor, not a <Link>: the hard navigation is what
           resets the hot-seat setup state held in app/play/page.tsx. */}
-      <a
-        href={playAgainHref(pathname)}
-        data-action="play-again"
-        className={`${CONTROL_CLASS} border-illumination/40 text-illumination hover:border-illumination/70 hover:bg-illumination/10 focus-visible:ring-illumination/70`}
-      >
-        Play again
-      </a>
+      {playAgain !== null && (
+        <a
+          href={playAgain}
+          data-action="play-again"
+          className={`${CONTROL_CLASS} border-illumination/40 text-illumination hover:border-illumination/70 hover:bg-illumination/10 focus-visible:ring-illumination/70`}
+        >
+          Play again
+        </a>
+      )}
+      {/* Leaving a room this way forgets it, as the play page's Leave
+          does: otherwise the home screen offers to continue a game
+          that is already over. */}
       <Link
         href="/"
         data-action="home"
+        {...(inRoom ? { onClick: clearLastGame } : {})}
         className={`${CONTROL_CLASS} border-veil/30 text-veil hover:border-veil/60 hover:bg-veil/10 focus-visible:ring-veil/70`}
       >
         Home
