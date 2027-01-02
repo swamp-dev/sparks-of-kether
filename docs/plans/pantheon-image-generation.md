@@ -52,7 +52,7 @@ pantheon.
 | Surface | Art today | Pantheon-specific? | Verdict |
 | --- | --- | --- | --- |
 | Avatar portraits | `public/portraits/<name>/{large,small}.webp`, ten Greco-Roman figures. `AvatarPortrait` builds the path from the active pantheon's primary avatar name, lowercased, and falls back to `AvatarSilhouette` when the file is missing. Kether and Malkuth are excluded in code, so the Hestia file is never rendered and a Bastet file would not be. | Yes, by construction. | **First.** The wiring exists, the Egyptian gap is already ticketed (#33), and nine images are enough to judge a look. |
-| Major Arcana cards | 22 public-domain Pam-A scans (#372), mapped in `components/cards/rw-image-map.ts`. | No. A pantheon-themed deck would be a new skin. | Later, and only through the card skin format #410 is planning. This plan defines no second format. |
+| Major Arcana cards | 22 public-domain Pam-A scans (#372), mapped in the default card skin, `data/skins/cards/waite-smith.ts`. | No. A pantheon-themed deck would be a new skin. | Later, and only through the card skin format #410 is planning. This plan defines no second format. |
 | Sefirah nodes and the Tree | Drawn in code with the per-Sefirah colour tokens; no raster art. | Could be. | Later, through the tree skin format #412 is planning. |
 | Shells | Drawn in code; no raster art. | No. Shells are not pantheon figures. | Optional, abstract only: see the Shell rule under Constraints. |
 | Backgrounds | Layered CSS atmosphere (`docs/motion.md` § Substrate). | Could be. | Last. A raster background costs bytes on every screen and fights the motion layers; needs its own design pass. |

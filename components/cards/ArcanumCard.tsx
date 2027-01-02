@@ -2,15 +2,21 @@ import { useId } from 'react';
 import { arcanumByNumber, attributionColor, attributionLabel, letterByKey } from '@/data';
 import type { Arcanum } from '@/data';
 import { GROUND, VEIL } from '@/data/colors';
-import { RW_IMAGE_FILE } from './rw-image-map';
+import { DEFAULT_CARD_SKIN_ID, cardArtFor, cardSkinById } from '@/data/skins/cards';
+import type { CardSkin } from '@/data/skins/cards';
 
 /**
- * Single Arcanum card — Rider-Waite art, dark-filtered to the void aesthetic.
+ * Single Arcanum card. The art comes from a card skin (`data/skins/cards`);
+ * the default is the Waite-Smith deck, dark-filtered to the void aesthetic.
  *
  * Layout (200×320 viewBox, 5:8 portrait):
  *   - Top zone  (y 0..88):   large Hebrew letter with radial accent glow.
- *   - Art zone  (y 88..230): Waite-Smith WebP, desaturated + darkened + accent tint.
+ *   - Art zone  (y 88..230): the skin's image for this card. The skin sets
+ *     its aspect, top crop, filter ('void' = desaturated + darkened) and tint.
  *   - Footer    (y 230..320): card name (display font) + attribution (small-caps).
+ *
+ * A skin replaces the art only: the letter, name, attribution and accent
+ * colour are game data.
  *
  * The arcana number is omitted — the Hebrew letter uniquely identifies each card
  * and the card numbers (0–21) don't align with Kabbalistic path numbers (11–32).
@@ -24,15 +30,13 @@ const ART_ZONE_HEIGHT = ART_ZONE_BOTTOM - LETTER_ZONE_BOTTOM; // 142px
 const ART_ZONE_W = VIEW_W - 20; // 180px (10px margin each side)
 const ART_ZONE_X = 10;
 
-// Amount to shift the RW image upward so the original card's top border and
-// roman numeral scroll out above the clip rect.
-const CROP_TOP_PX = 10;
-
 interface ArcanumCardProps {
   /** Either pass an arcanum number 0..21 or a full Arcanum record. */
   readonly number?: number;
   readonly arcanum?: Arcanum;
   readonly className?: string;
+  /** The card skin to draw the art from. Defaults to the default skin. */
+  readonly skin?: CardSkin;
 }
 
 export function ArcanumCard(props: ArcanumCardProps): JSX.Element {
@@ -47,13 +51,11 @@ export function ArcanumCard(props: ArcanumCardProps): JSX.Element {
   const clipId = `arcanum-clip-${useId()}`;
   const glowId = `arcanum-glow-${useId()}`;
 
-  const imageFile = RW_IMAGE_FILE[arcanum.number];
-  if (!imageFile) throw new Error(`No Rider-Waite image mapped for arcanum ${arcanum.number}`);
+  const art = cardArtFor(props.skin ?? cardSkinById(DEFAULT_CARD_SKIN_ID), arcanum.number);
 
-  // Scale image so its width fills ART_ZONE_W. The 1910 Pam-A scans are ~1:1.68
-  // (w:h); 1.74 leaves a little vertical headroom and the slice crop absorbs it.
+  // Scale the image so its width fills ART_ZONE_W; the skin states its aspect.
   const imgW = ART_ZONE_W;
-  const imgH = Math.round(ART_ZONE_W * 1.74);
+  const imgH = Math.round(ART_ZONE_W * art.aspect);
 
   return (
     <svg
@@ -74,14 +76,16 @@ export function ArcanumCard(props: ArcanumCardProps): JSX.Element {
         </linearGradient>
 
         {/* Dark duotone filter: near-monochrome + darken with cool blue tint */}
-        <filter id={filtId} colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1">
-          <feColorMatrix type="saturate" values="0.2" result="desat" />
-          <feComponentTransfer in="desat">
-            <feFuncR type="linear" slope="0.5" />
-            <feFuncG type="linear" slope="0.48" />
-            <feFuncB type="linear" slope="0.62" />
-          </feComponentTransfer>
-        </filter>
+        {art.treatment === 'void' && (
+          <filter id={filtId} colorInterpolationFilters="sRGB" x="0" y="0" width="1" height="1">
+            <feColorMatrix type="saturate" values="0.2" result="desat" />
+            <feComponentTransfer in="desat">
+              <feFuncR type="linear" slope="0.5" />
+              <feFuncG type="linear" slope="0.48" />
+              <feFuncB type="linear" slope="0.62" />
+            </feComponentTransfer>
+          </filter>
+        )}
 
         {/* Clip art zone to its rect */}
         <clipPath id={clipId}>
@@ -137,28 +141,30 @@ export function ArcanumCard(props: ArcanumCardProps): JSX.Element {
         strokeWidth={0.8}
       />
 
-      {/* Art zone: Rider-Waite image, dark-filtered and tinted */}
+      {/* Art zone: the skin's image, shifted up by its top crop */}
       <image
-        href={`/rider-waite-cards/${imageFile}`}
+        href={art.url}
         x={ART_ZONE_X}
-        y={LETTER_ZONE_BOTTOM - CROP_TOP_PX}
+        y={LETTER_ZONE_BOTTOM - art.cropTop}
         width={imgW}
         height={imgH}
         preserveAspectRatio="xMidYMin slice"
         clipPath={`url(#${clipId})`}
-        filter={`url(#${filtId})`}
+        filter={art.treatment === 'void' ? `url(#${filtId})` : undefined}
       />
       {/* Accent tint overlay — ties the image to this card's colour identity */}
-      <rect
-        x={ART_ZONE_X}
-        y={LETTER_ZONE_BOTTOM}
-        width={ART_ZONE_W}
-        height={ART_ZONE_HEIGHT}
-        fill={accent}
-        fillOpacity={0.12}
-        clipPath={`url(#${clipId})`}
-        style={{ mixBlendMode: 'screen' }}
-      />
+      {art.tint && (
+        <rect
+          x={ART_ZONE_X}
+          y={LETTER_ZONE_BOTTOM}
+          width={ART_ZONE_W}
+          height={ART_ZONE_HEIGHT}
+          fill={accent}
+          fillOpacity={0.12}
+          clipPath={`url(#${clipId})`}
+          style={{ mixBlendMode: 'screen' }}
+        />
+      )}
 
       {/* Divider 2 */}
       <line
