@@ -1211,7 +1211,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
                 data-burn-discard-picker
                 role="region"
                 aria-label="Choose a card to release"
-                // `scroll-mb-6`: scrolled into view, the picker keeps the body's
+                // `scroll-mb-2`: scrolled into view, the picker keeps the body's
                 // bottom padding below it instead of sitting on the frame (#353).
                 className={`mt-4 scroll-mb-2 rounded border-2 bg-veil/5 p-4 ${frameTokens.frameBorder}`}
               >
@@ -1235,7 +1235,12 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
                   ariaLabel="Cards available to discard"
                 />
                 {burnDiscardSelected !== undefined ? (
-                  <div ref={burnConfirmRef} className="mt-3 flex scroll-mb-2 items-center gap-3">
+                  <div
+                    ref={burnConfirmRef}
+                    // `scroll-mb-5`: the picker's padding and bottom border stay
+                    // in view below the row (#353).
+                    className="mt-3 flex scroll-mb-5 items-center gap-3"
+                  >
                     <p className="font-display text-sm">
                       {arcanumByNumber(burnDiscardSelected).name} — confirm release?
                     </p>
