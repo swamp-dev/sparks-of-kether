@@ -26,7 +26,7 @@ on this branch.
 
 ---
 
-## 2027-01-02T01:40:00-05:00 — push 1 (rework): returned card goes to the hand with a this-turn lock
+## 2027-01-02T01:30:00-05:00 — push 1 (rework): returned card goes to the hand with a this-turn lock
 
 Entry 1 was written before a push that did not happen: review round 1 on `49b16a7` said not ship, so nothing was pushed. This entry describes what the first push carries.
 
