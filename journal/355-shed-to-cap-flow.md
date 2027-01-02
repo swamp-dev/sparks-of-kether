@@ -26,3 +26,23 @@ on this branch.
 - `pnpm e2e <name>` ran the whole suite here; `pnpm exec playwright test e2e/<file>` filters.
 
 **Commit(s):** `c1f73e7..2eaa8d0`
+
+---
+
+## 2027-01-02T08:59:39-05:00 — push 1, addendum: review round 1 before the push
+
+**Pushed:**
+- `shed-to-cap` e2e flow runs at 1024 px as well as 1440 px (the action bar must stay one row at both).
+- Unit test for the seat-change guard of the auto End turn; checked by removing the guard (the test fails without it).
+- The multiplayer unit test is renamed: it proves the client sends `end-turn` again, not that the server honours it.
+- `Hand` `className` doc covers `anchor="parent"`.
+
+**Why:** code-reviewer round 1 on `7816dae`: verdict fix, one significant finding and five minors.
+
+**Notes:**
+- The significant finding: online, the shed cannot be completed. `useTurn.discard` never reaches the server, so the server still counts the card as owed and ignores the second `end-turn`. This was so before the branch (#373 lists `discard` among the actions never sent). Left to #373; criterion 2 holds in hot-seat only.
+- For #373: sending the discard is not enough. The dispatch is fire-and-forget and the events route reads, changes and writes without a lock, so the last `discard` and the auto `end-turn` can race. The reviewer's notes are on #373.
+- A test of a guard proves nothing until the guarded call would otherwise go through: the first version of the seat-change test passed with the guard removed, because the fixture's phase made `end-turn` illegal anyway.
+- Not added: a test of the mobile banner's copy and glyph.
+
+**Commit(s):** `7816dae..b1de3c9`
