@@ -168,3 +168,28 @@ describe('diffPeerEvent', () => {
     });
   });
 });
+
+describe('diffPeerEvent — Kether arrival (#349)', () => {
+  it('reports the arrival over the turn rotation it causes', () => {
+    const climbing = makePlayer({ id: 'p1', name: 'Alex', position: 'tiferet' });
+    const prev = makeState({}, { players: [climbing, p2], activePlayerId: 'p1', phase: 'move' });
+    const next = makeState(
+      {},
+      {
+        players: [{ ...climbing, position: 'kether' }, p2],
+        activePlayerId: 'p2',
+        phase: 'move',
+      },
+    );
+    const event = diffPeerEvent(prev, next);
+    expect(event?.kind).toBe('kether-arrival');
+    expect(event?.playerName).toBe('Alex');
+  });
+
+  it('outranks every other peer event', () => {
+    const others = Object.entries(PEER_EVENT_PRIORITY).filter(([k]) => k !== 'kether-arrival');
+    for (const [, priority] of others) {
+      expect(PEER_EVENT_PRIORITY['kether-arrival']).toBeGreaterThan(priority);
+    }
+  });
+});

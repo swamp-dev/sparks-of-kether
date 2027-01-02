@@ -7,6 +7,8 @@ import type { TurnPhase } from '@/lib/use-turn';
 export interface MobileHudProps {
   readonly phase: TurnPhase;
   readonly activePlayerName: string;
+  /** #349: "Alex waits at the Crown"; absent while nobody is held. */
+  readonly crownWaiting?: string;
   readonly illumination: number;
   readonly separation: number;
   readonly shells: ShellStateMap;
@@ -37,6 +39,7 @@ function phaseHint(phase: TurnPhase): string {
 export function MobileHud({
   phase,
   activePlayerName,
+  crownWaiting,
   illumination,
   separation,
   shells,
@@ -76,6 +79,11 @@ export function MobileHud({
           {activePlayerName}&apos;s turn
         </span>
       </div>
+      {crownWaiting !== undefined ? (
+        <p data-crown-waiting className="text-right text-xs text-illumination/80">
+          {crownWaiting}
+        </p>
+      ) : null}
 
       <div className="flex items-center justify-between gap-2">
         <div className="flex gap-3 text-xs">

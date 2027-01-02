@@ -67,6 +67,7 @@ const STUCK_TURNS_BEFORE_SIDESTEP = 2;
 
 type Screen =
   | 'turn-banner'
+  | 'kether-arrival'
   | 'celebration'
   | 'summary'
   | 'lost'
@@ -158,7 +159,8 @@ async function readView(page: Page): Promise<View> {
     const summary = one('[data-journey-summary]');
 
     let screen: Screen = 'unknown';
-    if (one('[data-testid="turn-banner"]')) screen = 'turn-banner';
+    if (one('[data-kether-arrival]')) screen = 'kether-arrival';
+    else if (one('[data-testid="turn-banner"]')) screen = 'turn-banner';
     else if (summary) screen = 'summary';
     else if (celebration) screen = 'celebration';
     else if (thresholdEl) screen = 'threshold';
@@ -550,6 +552,14 @@ export async function playthrough(page: Page, testInfo: TestInfo): Promise<Playt
         finalIllumination: lastMeters.illumination,
         finalSeparation: lastMeters.separation,
       };
+    }
+
+    if (view.screen === 'kether-arrival') {
+      // #349: the arriving player reads the hold copy, then passes the device.
+      await act(view, 'pass from the Crown', () =>
+        page.locator('[data-action="kether-arrival-continue"]').click(),
+      );
+      continue;
     }
 
     if (view.screen === 'turn-banner') {

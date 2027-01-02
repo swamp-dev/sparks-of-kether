@@ -24,6 +24,7 @@ import {
   type CheckModifiers,
   type CheckOutcome,
 } from '@/engine/checks';
+import { isKetherHeld } from '@/engine/kether';
 import { isHoardingActive } from '@/engine/shells';
 import { playableHand } from '@/engine/turn';
 import type { Rng } from '@/engine/rng';
@@ -583,7 +584,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   const giftRecipientCandidates = useMemo(() => {
     const activeId = turn.state.activePlayerId;
     return turn.state.players
-      .filter((p) => p.id !== activeId)
+      .filter((p) => p.id !== activeId && !isKetherHeld(turn.state, p.id))
       .map((p) => ({ id: p.id, name: p.name }));
   }, [turn.state]);
 
@@ -1165,6 +1166,8 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
                   onGiftRecipientSelect: addGiftCard,
                   onGiftRemove: removeGiftCard,
                   giftRecipientCandidates,
+                  alliesAllHeld:
+                    turn.state.players.length > 1 && giftRecipientCandidates.length === 0,
                   // The DC the roll faces before the gifts: Soul Door
                   // and shortcut tilts included (#396).
                   dcBeforeGifts: effectiveDC,
@@ -1313,6 +1316,8 @@ interface PrepPanelProps {
   readonly onGiftRecipientSelect?: (arcanum: number, recipientId: string) => void;
   readonly onGiftRemove?: (arcanum: number, recipientId: string) => void;
   readonly giftRecipientCandidates?: readonly { readonly id: string; readonly name: string }[];
+  /** #349 — there are allies, and every one of them is Kether-held (cannot receive a gift). */
+  readonly alliesAllHeld?: boolean;
   /** #396 — the DC before Chesed's gifts lower it; the gift preview starts from it. */
   readonly dcBeforeGifts?: number;
 }
@@ -1356,6 +1361,7 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
     onGiftRecipientSelect,
     onGiftRemove,
     giftRecipientCandidates,
+    alliesAllHeld,
     dcBeforeGifts,
   } = props;
   return (
@@ -1444,7 +1450,12 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
                   </button>
                 </div>
               ))}
-              {giftPickStep === 'idle' ? (
+              {alliesAllHeld === true ? (
+                // #349: a Kether-held ally cannot receive a gift (#376).
+                <p data-no-gift-recipient className="text-xs opacity-70">
+                  No ally can receive a gift: everyone else waits at the Crown.
+                </p>
+              ) : giftPickStep === 'idle' ? (
                 <button
                   type="button"
                   data-action="add-gift"

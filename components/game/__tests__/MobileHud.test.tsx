@@ -26,6 +26,18 @@ describe('MobileHud', () => {
     expect(screen.getByTestId('mobile-phase-hint').textContent).toMatch(/card.*path|meditate/i);
   });
 
+  it('shows who waits at the Crown when a seat is held (#349)', () => {
+    const { container } = renderHud({ crownWaiting: 'Alex waits at the Crown' });
+    expect(container.querySelector('[data-crown-waiting]')?.textContent).toBe(
+      'Alex waits at the Crown',
+    );
+  });
+
+  it('shows no waiting line while nobody is held (#349)', () => {
+    const { container } = renderHud();
+    expect(container.querySelector('[data-crown-waiting]')).toBeNull();
+  });
+
   it('shows the active player name', () => {
     renderHud({ activePlayerName: 'Bob' });
     expect(screen.getByTestId('mobile-player-name').textContent).toMatch(/Bob/);
