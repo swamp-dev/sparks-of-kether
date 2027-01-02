@@ -96,11 +96,13 @@ interface HandBaseProps {
    */
   readonly anchor?: 'viewport' | 'parent';
   /**
-   * Applied to the outer wrapper in both modes. In floating mode the
-   * wrapper has `position:fixed; left:0; right:0` (`inset-x-0`). Width
-   * classes like `max-w-xl` are honoured (they cap the wrapper and
-   * left-align it), but centering or `width` classes may not behave as
-   * expected — test on a wide viewport before relying on them.
+   * Applied to the outer wrapper in both modes. In floating mode with
+   * `anchor="viewport"` the wrapper has `position:fixed; left:0;
+   * right:0` (`inset-x-0`). Width classes like `max-w-xl` are honoured
+   * there (they cap the wrapper and left-align it), but centering or
+   * `width` classes may not behave as expected — test on a wide
+   * viewport before relying on them. With `anchor="parent"` the
+   * wrapper has no `left` or `right` and takes the fan's width.
    */
   readonly className?: string;
 }
