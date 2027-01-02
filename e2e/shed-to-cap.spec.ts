@@ -123,42 +123,46 @@ for (const viewport of VIEWPORTS) {
   });
 }
 
-test.describe('shed-to-cap', () => {
-  test.use({ viewport: { width: 1440, height: 900 } });
+for (const viewport of VIEWPORTS) {
+  test.describe(`shed-to-cap at ${viewport.width}x${viewport.height}`, () => {
+    test.use({ viewport });
 
-  test('the last owed discard ends the turn without a second End turn click', async ({ page }) => {
-    await page.goto('/play?seed=1492');
-    await page.waitForLoadState('networkidle');
-    await walkToPlayScreen(page);
-    await meditateToSevenCards(page);
+    test('the last owed discard ends the turn without a second End turn click', async ({
+      page,
+    }) => {
+      await page.goto('/play?seed=1492');
+      await page.waitForLoadState('networkidle');
+      await walkToPlayScreen(page);
+      await meditateToSevenCards(page);
 
-    const screen = page.locator('[data-play-screen]');
-    const playerOne = await screen.getAttribute('data-active-player');
-    expect(playerOne).not.toBeNull();
+      const screen = page.locator('[data-play-screen]');
+      const playerOne = await screen.getAttribute('data-active-player');
+      expect(playerOne).not.toBeNull();
 
-    const bar = page.locator('[data-action-bar]');
-    const barBefore = await bar.boundingBox();
+      const bar = page.locator('[data-action-bar]');
+      const barBefore = await bar.boundingBox();
 
-    await page.locator('[data-action="end-turn"]').click();
-    const banner = page.locator('[data-discard-status]');
-    await expect(banner).toContainText('Shed 2 Cards');
-    // The status sits in the action bar, clear of the Tree and of the
-    // raised hand, and does not make the bar taller: the Tree's height
-    // budget counts on a one-row bar.
-    await expect(bar.locator('[data-discard-status]')).toBeVisible();
-    expect((await bar.boundingBox())?.height).toBe(barBefore?.height);
-    // The banner shows the same icon as the overlay on each card.
-    await expect(banner.locator('[data-discard-glyph]')).toBeVisible();
-    await expect(banner).not.toContainText('✕');
-    // A discard is owed: End turn cannot do anything until it is paid.
-    await expect(page.locator('[data-action="end-turn"]')).toBeDisabled();
+      await page.locator('[data-action="end-turn"]').click();
+      const banner = page.locator('[data-discard-status]');
+      await expect(banner).toContainText('Shed 2 Cards');
+      // The status sits in the action bar, clear of the Tree and of the
+      // raised hand, and does not make the bar taller: the Tree's height
+      // budget counts on a one-row bar.
+      await expect(bar.locator('[data-discard-status]')).toBeVisible();
+      expect((await bar.boundingBox())?.height).toBe(barBefore?.height);
+      // The banner shows the same icon as the overlay on each card.
+      await expect(banner.locator('[data-discard-glyph]')).toBeVisible();
+      await expect(banner).not.toContainText('✕');
+      // A discard is owed: End turn cannot do anything until it is paid.
+      await expect(page.locator('[data-action="end-turn"]')).toBeDisabled();
 
-    await page.locator('[data-discard-icon]').first().click();
-    await expect(banner).toContainText('Shed 1 Card');
-    await expect(screen).toHaveAttribute('data-active-player', playerOne ?? '');
+      await page.locator('[data-discard-icon]').first().click();
+      await expect(banner).toContainText('Shed 1 Card');
+      await expect(screen).toHaveAttribute('data-active-player', playerOne ?? '');
 
-    await page.locator('[data-discard-icon]').first().click();
-    await expect(banner).toHaveCount(0);
-    await expect(screen).not.toHaveAttribute('data-active-player', playerOne ?? '');
+      await page.locator('[data-discard-icon]').first().click();
+      await expect(banner).toHaveCount(0);
+      await expect(screen).not.toHaveAttribute('data-active-player', playerOne ?? '');
+    });
   });
-});
+}

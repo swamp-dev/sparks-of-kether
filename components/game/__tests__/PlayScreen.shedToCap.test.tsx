@@ -130,7 +130,11 @@ describe('PlayScreen — shed-to-cap (#355)', () => {
     expect(endTurn().every((button) => button.disabled)).toBe(true);
   });
 
-  it('multiplayer: the last owed discard sends end-turn to the server again', async () => {
+  // What this checks is the client's side only: the second `end-turn`
+  // leaves the client. The server does not honour it yet, because
+  // `useTurn.discard` never sends the discard (#373), so online the
+  // shed still cannot be completed.
+  it('multiplayer: the client sends end-turn again after the last owed discard (the server ignores it until #373)', async () => {
     const fetchSpy = spyOnFetch();
     const state = makeOverCapState(HAND_CAP + 1);
     const { container } = render(
@@ -177,5 +181,36 @@ describe('PlayScreen — shed-to-cap (#355)', () => {
 
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(activePlayer(container)).toBe(base.activePlayerId);
+  });
+
+  it('the next player does not end their own turn when a push clears the shed and passes the seat', async () => {
+    const fetchSpy = spyOnFetch();
+    const base = makeOverCapState(HAND_CAP + 1);
+    const next = base.players.find((p) => p.id !== base.activePlayerId);
+    if (next === undefined) throw new Error('fixture has no second player');
+    const owing: GameState = { ...base, pendingDiscard: { count: 1, requiredBy: 'end-of-turn' } };
+    const passed: GameState = {
+      ...base,
+      pendingDiscard: undefined,
+      activePlayerId: next.id,
+      players: base.players.map((p) =>
+        p.id === base.activePlayerId ? { ...p, hand: p.hand.slice(1) } : p,
+      ),
+    };
+    const props = {
+      initialState: owing,
+      rng: seededRng(2),
+      roomCode: 'ABCD',
+      currentPlayerId: next.id,
+    };
+    const { container, rerender } = render(<PlayScreen {...props} remoteState={owing} />);
+    await act(async () => {
+      rerender(<PlayScreen {...props} remoteState={passed} />);
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(activePlayer(container)).toBe(next.id);
   });
 });
