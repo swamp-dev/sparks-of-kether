@@ -131,9 +131,19 @@ is its version.
 
 `validateSkinEnvelope` is the check both kinds share: the id, the
 licence evidence, and a `licenceFile` when the skin ships asset files.
-It reads no files, so it is safe to import anywhere. A skin made only of
-colour tokens (the tree's `classic` skin, #415) ships no files and needs
-no `licenceFile`.
+
+```ts
+// data/skins/validate.ts
+function validateSkinEnvelope(skin: SkinManifestBase, shipsAssets: boolean): string[]; // problems; empty when valid
+```
+
+It takes the envelope type, so a `CardSkin` and a `TreeSkin` both pass
+as they are. It reads no files, so it is safe to import anywhere; for
+the same reason it cannot see whether a skin ships asset files, and the
+caller says so in `shipsAssets`. Each kind's own validator works that
+out from its manifest: for a card skin, `cards` has at least one entry.
+A skin made only of colour tokens (the tree's `classic` skin, #415)
+passes `false` and needs no `licenceFile`.
 
 Rules that hold for both kinds:
 
@@ -235,8 +245,9 @@ another deck's crop would be cut in the wrong place.
 
 **The registry ships to the browser; the validator does not.** The
 registry (`data/skins/cards/index.ts`) is imported by the card
-component. `validateCardSkin` runs `validateSkinEnvelope` and then checks that each
-listed file exists, so it reads the filesystem: it lives in `data/skins/cards/validate.ts`, is
+component. `validateCardSkin(skin, assetRoot)` runs
+`validateSkinEnvelope(skin, shipsAssets)`, with `shipsAssets` true when
+`cards` has an entry, and then checks that each listed file exists, so it reads the filesystem: it lives in `data/skins/cards/validate.ts`, is
 imported only by tests, and takes the asset root as a parameter so a
 test can point it at a fixture folder.
 
@@ -368,8 +379,23 @@ above, only the shipped Waite-Smith set.
 **Where the player picks.** The settings popover
 (`components/play/SettingsButton.tsx`), in a "Card art" radio group
 under Pantheon, built from the registry. The group is hidden while one
-skin is registered. On the phone layout `PlayScreen` renders no settings
-button, so a phone player picks on the setup screens, not during play.
+skin is registered.
+
+The button is not on every screen, so where a player can pick depends on
+the mode and the layout:
+
+| Mode                       | Desktop layout                | Phone layout                |
+| -------------------------- | ----------------------------- | --------------------------- |
+| Hot-seat (`/play`)         | setup screens and during play | setup screens only          |
+| Online room (`/rooms/...`) | during play only              | nowhere in the room         |
+
+`app/play/page.tsx` renders the button on each hot-seat setup screen.
+`PlayScreen` renders it only on the non-phone layout. The online lobby
+and play pages (`app/rooms/[code]/`) render none of their own. A phone
+player in an online room therefore has no picker there. The choice is
+stored per browser, so one made earlier on `/play` on the same phone
+still applies in the room. #423 does not close this gap; see Filed
+tickets.
 
 **Per player.** A card skin changes no game state. Each player sees
 their own choice; two players in one room may see different decks. The
@@ -567,4 +593,9 @@ Not filed, and why:
   pantheon plan's proposed ticket 7.
 - **Per-room skins, a skinnable card back, a full-card layout**: Q3, Q5
   and Q6.
+- **A settings button on the phone layout and on the online room
+  pages**: the gap is older than skins (the pantheon setting has it
+  too) and is a layout decision for the phone play screen, not a skin
+  slice. Until it is closed, a phone player in an online room picks a
+  card skin on `/play` first.
 - **Tree skins**: #412 and its own tickets.
