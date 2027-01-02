@@ -21,11 +21,11 @@ Sefirot, 22 paths, their adjacency) and the rules stay as `design/` and
 and 320 (Mercy), ten `{x, y}` positions in `treeNodeLayout`, and
 `NODE_RADIUS = 28`. Three components draw from it:
 
-| Component                                | Where it shows                       | What it draws                                                    |
-| ---------------------------------------- | ------------------------------------ | ---------------------------------------------------------------- |
-| `components/tree/TreeBoard.tsx`          | `/play` (two mounts), `/demo/tree`   | The interactive board                                            |
-| `components/home/Hero.tsx`               | `/`                                  | A decorative tree with halos and the Middle Pillar surge         |
-| `components/atmosphere/LobbyBackdrop.tsx` | Behind the lobby                     | A silhouette at 12% opacity                                      |
+| Component                                 | Where it shows                     | What it draws                                            |
+| ----------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
+| `components/tree/TreeBoard.tsx`           | `/play` (two mounts), `/demo/tree` | The interactive board                                    |
+| `components/home/Hero.tsx`                | `/`                                | A decorative tree with halos and the Middle Pillar surge |
+| `components/atmosphere/LobbyBackdrop.tsx` | Behind the lobby                   | A silhouette at 12% opacity                              |
 
 `components/game/PlayScreen.tsx` also reads `NODE_RADIUS` and
 `TREE_VIEW_W`: when a card is dropped on a node, it scales a set of
@@ -67,7 +67,9 @@ colour is `void` (`#0b0a1f`).
 - **SVG presentation attributes** carry almost everything a skin would
   touch: fills, strokes, opacities, widths, gradients. The colours come
   from `data/sefirot.ts` (the ten Sefirah colours) and `data/colors.ts`
-  (`GROUND` `#0e0a1f`, `VEIL` `#f8f8ff`, `TIFERET_GOLD`).
+  (`GROUND` `#0e0a1f`, `VEIL` `#f8f8ff`, `TIFERET_GOLD`). The card-lit
+  halo (`#d4a017`) and the four player token colours are literals in
+  `TreeBoard.tsx`.
 - **Tailwind tokens** (`tailwind.config.ts`) repeat the Sefirah colours
   as `kether` … `malkuth`, add the pillar accents, the `shadow-glow-*`
   scale, and the keyframes (`sefirah-clear-pulse`, `path-travel-pulse`,
@@ -77,8 +79,8 @@ colour is `void` (`#0b0a1f`).
 - **Motion and atmosphere** (`docs/motion.md`): the page background is
   the static `Substrate`; `Starfield` and `OrreryBackdrop` sit behind
   the content. Reduced motion suppresses every animation: each is
-  authored under `motion-safe:` or carries
-  `motion-reduce:animate-none`. The mobile cost rules forbid `filter: blur`, more than three layered
+  authored under `motion-safe:`, carries `motion-reduce:animate-none`,
+  or sits in a `prefers-reduced-motion` media query. The mobile cost rules forbid `filter: blur`, more than three layered
   box-shadows on one element, and animated filters on viewport-sized
   layers.
 
@@ -114,21 +116,21 @@ byte-identical changes neither.
   ground line) and a foreground over the paths and under the player
   tokens and nodes (leaves, fruit, mist).
 - The resting path stroke: colour, opacity, width, line cap, dash.
-- The colour and opacity of the ring around each disc.
+- The colour and opacity of each disc's outer ring.
 
 Not open yet: an ornament around each node and motion on the artwork.
 Both fields are reserved (see [Skin format](#skin-format)).
 
 ### May a skin move the nodes?
 
-| Option                                                                 | For                                                                                                                                                  | Against                                                                                                                                                                                                                                 |
-| ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A. Fixed layout**: the artwork is drawn to pass through the ten positions | No change to hit lines, drop zones, tokens, tooltips, Hero or LobbyBackdrop. One set of layout tests. Players keep one mental map across skins.     | The tree must suit a three-pillar lattice. Roots get little room: the viewBox ends 32 units below Malkuth's disc, and player tokens (up to six across) take y = 592 to 612 of that. Only the bottom corners are free.                                                                                                                                                   |
-| **B. Per-skin layout**: a skin supplies its own ten positions          | A tree can take its natural shape.                                                                                                                   | Every geometry consumer must read the skin. Each layout needs checks (inside the viewBox, no overlapping nodes, no path crossing a third node, tokens still visible: see #348). The pillars stop reading as pillars. Baselines multiply. |
+| Option                                                                      | For                                                                                                                                             | Against                                                                                                                                                                                                                                  |
+| --------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A. Fixed layout**: the artwork is drawn to pass through the ten positions | No change to hit lines, drop zones, tokens, tooltips, Hero or LobbyBackdrop. One set of layout tests. Players keep one mental map across skins. | The tree must suit a three-pillar lattice. Roots get little room: the viewBox ends 32 units below Malkuth's disc, and player tokens (up to six across) take y = 592 to 612 of that. Only the bottom corners are free.                    |
+| **B. Per-skin layout**: a skin supplies its own ten positions               | A tree can take its natural shape.                                                                                                              | Every geometry consumer must read the skin. Each layout needs checks (inside the viewBox, no overlapping nodes, no path crossing a third node, tokens still visible: see #348). The pillars stop reading as pillars. Baselines multiply. |
 
 **Recommendation: A for the first skins.** The three requested trees all
 fit the lattice (see [Candidate skins](#candidate-skins)). The manifest
-reserves a `layout` field that the loader rejects, so B can arrive later
+reserves a `layout` field that the tree skin registry rejects, so B can arrive later
 without a format change. Paths stay straight lines for the same reason:
 curved branches would need new hit and drop-zone geometry.
 
@@ -154,17 +156,17 @@ Fields the tree section needs from the shared manifest:
 
 The tree section:
 
-| Field              | Type                                                                                     | Notes                                                                                                             |
-| ------------------ | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `tokens.ground`    | colour, optional                                                                         | The board paints no ground today. `classic` leaves this unset. When a skin sets it, the board paints one rect of that colour behind everything else. Contrast checks fall back to `void` (`#0b0a1f`) when it is unset. |
-| `tokens.path`      | `{ stroke, opacity, width, linecap, dash }`, each optional                               | Resting stroke only. The card-lit gradient and its gold halo stay. A skin adds no mark for a legal move.           |
-| `tokens.nodeRing`  | `{ stroke, opacity }`, optional                                                          | The ring around each disc.                                                                                        |
-| `starfield`        | boolean, optional                                                                        | Default `true`.                                                                                                   |
-| `layers.backdrop`  | SVG asset, optional                                                                      | Drawn under the paths. ViewBox `0 0 400 620`. `aria-hidden`, no pointer events.                                   |
-| `layers.foreground` | SVG asset, optional                                                                     | Drawn over the paths and under the player tokens and nodes. Same rules. Must keep clear of the node discs and the player tokens. |
-| `nodeFrame`        | reserved                                                                                 | Rejected by the loader. No ticket renders it. An ornament outside the disc has little room: Yesod and Malkuth are 70 units apart, and tokens start 32 units from a node's centre. |
-| `motion`           | reserved                                                                                 | Rejected by the loader. No ticket renders it. Skin artwork is static for now.                                     |
-| `layout`           | reserved                                                                                 | Rejected by the loader until option B is decided.                                                                 |
+| Field               | Type                                                       | Notes                                                                                                                                                                                                                  |
+| ------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `tokens.ground`     | colour, optional                                           | The board paints no ground today. `classic` leaves this unset. When a skin sets it, the board paints one rect of that colour behind everything else. Contrast checks fall back to `void` (`#0b0a1f`) when it is unset. |
+| `tokens.path`       | `{ stroke, opacity, width, linecap, dash }`, each optional | Resting stroke only. The card-lit gradient and its gold halo stay. A skin adds no mark for a legal move.                                                                                                               |
+| `tokens.nodeRing`   | `{ stroke, opacity }`, optional                            | The outer ring of each disc.                                                                                                                                                                                           |
+| `starfield`         | boolean, optional                                          | Default `true`.                                                                                                                                                                                                        |
+| `layers.backdrop`   | SVG asset, optional                                        | Drawn under the paths. ViewBox `0 0 400 620`. `aria-hidden`, no pointer events.                                                                                                                                        |
+| `layers.foreground` | SVG asset, optional                                        | Drawn over the paths and under the player tokens and nodes. Same rules. Must keep clear of the node discs and the player tokens.                                                                                       |
+| `nodeFrame`         | reserved                                                   | Rejected by the registry. No ticket renders it. An ornament outside the disc has little room: Yesod and Malkuth are 70 units apart, and tokens start 32 units from a node's centre.                                    |
+| `motion`            | reserved                                                   | Rejected by the registry. No ticket renders it. Skin artwork is static for now.                                                                                                                                        |
+| `layout`            | reserved                                                   | Rejected by the registry until option B is decided.                                                                                                                                                                    |
 
 Rules:
 
@@ -172,6 +174,10 @@ Rules:
   SVG drawn that way cannot fetch other files. A raster texture must
   therefore be embedded in the layer's SVG as a `data:` URI. It counts
   toward the layer's 60 kB budget and carries its own provenance entry.
+- **The ground is one flat, dark colour.** The contrast rules in
+  [Accessibility](#accessibility) hold `tokens.ground` near black.
+  Lighter scenery (a horizon, a sky) belongs in the backdrop layer,
+  clear of the paths.
 - **Location.** A skin's files and its `LICENSE.md` live in
   `public/tree-skins/<id>/`.
 - **No labels.** A skin carries no node names or captions. See
@@ -189,15 +195,15 @@ The node placement is the same for every skin under the fixed layout.
 It is a statement about where the artwork goes, not about what a
 Sefirah means in another tradition:
 
-| Position                       | Nodes                     | Part of the tree          |
-| ------------------------------ | ------------------------- | ------------------------- |
-| y = 560, centre                | Malkuth                   | Root flare at ground line |
-| y = 490, centre                | Yesod                     | Base of the trunk         |
-| y = 430, left and right        | Hod, Netzach              | Lowest boughs             |
-| y = 340, centre                | Tiferet                   | Main fork of the trunk    |
-| y = 280, left and right        | Gevurah, Chesed           | Main boughs               |
-| y = 150, left and right        | Binah, Chokmah            | Upper crown               |
-| y = 60, centre                 | Kether                    | Top of the crown          |
+| Position                | Nodes           | Part of the tree          |
+| ----------------------- | --------------- | ------------------------- |
+| y = 560, centre         | Malkuth         | Root flare at ground line |
+| y = 490, centre         | Yesod           | Base of the trunk         |
+| y = 430, left and right | Hod, Netzach    | Lowest boughs             |
+| y = 340, centre         | Tiferet         | Main fork of the trunk    |
+| y = 280, left and right | Gevurah, Chesed | Main boughs               |
+| y = 150, left and right | Binah, Chokmah  | Upper crown               |
+| y = 60, centre          | Kether          | Top of the crown          |
 
 `reference/correspondences.md` maps Sefirot to planets, colours, body,
 stats and Shell keywords, and letters and arcana to paths. It maps
@@ -253,9 +259,9 @@ fallback.
   which grows across the savannas of mainland Africa. No religious or
   royal symbols. Display name "Baobab".
 - **Visual idea**: the swollen, bottle-shaped trunk, a sparse crown of
-  thick, root-like branches, bare in the dry season, against a dusk
-  savanna ground in ochre and deep violet. Hanging fruit pods in the
-  foreground layer.
+  thick, root-like branches, bare in the dry season, on a deep violet
+  dusk ground. Ochre appears only in the backdrop's horizon, clear of
+  the paths. Hanging fruit pods in the foreground layer.
 - **Node placement**: as the table. The trunk is widest between Yesod
   and Tiferet, so it fills the centre column. A baobab has no low
   limbs, so the artwork adds two near-horizontal ones for Hod and
@@ -268,12 +274,12 @@ fallback.
 
 ### Others worth proposing
 
-| Skin                    | Visual idea                                                                                           | Tradition and flag                                                                                                                       |
-| ----------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Pomegranate**         | An orchard tree with the ten nodes as ripe fruit.                                                     | Jewish Kabbalah: Cordovero's _Pardes Rimonim_ ("Orchard of Pomegranates"). Jewish Kabbalah is living; owner's decision, low risk. |
-| **Olive**               | A gnarled, twisted trunk, silver-green leaves.                                                        | Botanical. None borrowed.                                                                                                                |
-| **Constellation**       | No trunk: the lattice as a star chart with fine ruled lines, reusing `data/zodiac-constellations.ts`. | None borrowed beyond what the game already uses.                                                                                         |
-| **Banyan** | Aerial roots dropping from the boughs.                                                                | Sacred in living Hindu and Buddhist practice. Not recommended without the owner's explicit choice and a source review.                   |
+| Skin              | Visual idea                                                                                           | Tradition and flag                                                                                                                |
+| ----------------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| **Pomegranate**   | An orchard tree with the ten nodes as ripe fruit.                                                     | Jewish Kabbalah: Cordovero's _Pardes Rimonim_ ("Orchard of Pomegranates"). Jewish Kabbalah is living; owner's decision, low risk. |
+| **Olive**         | A gnarled, twisted trunk, silver-green leaves.                                                        | Botanical. None borrowed.                                                                                                         |
+| **Constellation** | No trunk: the lattice as a star chart with fine ruled lines, reusing `data/zodiac-constellations.ts`. | None borrowed beyond what the game already uses.                                                                                  |
+| **Banyan**        | Aerial roots dropping from the boughs.                                                                | Sacred in living Hindu and Buddhist practice. Not recommended without the owner's explicit choice and a source review.            |
 
 ## Shared skin system
 
@@ -291,7 +297,9 @@ so each player picks their own, as they pick a pantheon today.
 **Storage: local.** `localStorage` key `sok.treeSkinId`, with the same
 provider pattern as `lib/settings/pantheon.tsx` (`sok.pantheonId`). The
 control is a radio group in the Settings dialog
-(`components/play/SettingsButton.tsx`), under Pantheon.
+(`components/play/SettingsButton.tsx`), under Pantheon. `PlayScreen`
+renders that button only on a non-mobile layout, so a player on a phone
+has no Settings control during a game today. #416 does not add one.
 
 **Schema change: none.** `rooms` and `players` hold no settings today
 and need none for this. A per-room skin, chosen by the host, would need
@@ -315,8 +323,9 @@ key.
   - The card-lit path must stay visible on the skin's ground. Its
     gradient may end in Binah's `#1a1a1a`, which is close to any dark
     ground, so the check is on its gold halo (`#d4a017` at 0.45
-    opacity) against the ground: no lower than on today's board, where
-    it is about 2.4:1 on `void`.
+    opacity) against the ground: at least 2:1. Today's board is 2.46:1
+    on `void`. A floor at today's value would reject even pure black
+    (2.42:1).
   - Hebrew labels are unaffected: they sit on the Sefirah disc, whose
     colour a skin cannot change.
   - Artwork layers cannot be checked by formula. Each art skin gets a
@@ -351,17 +360,17 @@ Each is the owner's to answer. The tickets below are written to the
 recommendations; a different answer changes the ticket in the Affects
 column.
 
-| #   | Question                                                   | Options                                                                                                      | Recommendation                                                                                                   | Affects |
-| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- | --- |
-| Q1  | May a skin move the nodes?                                 | A: fixed layout. B: per-skin layout.                                                                         | A. `layout` stays reserved.                                                                                      | #415 |
-| Q2  | Is the tree skin chosen per player or per room?            | Per player, local storage. Per room, host picks, `rooms.tree_skin` column.                                   | Per player. No schema change.                                                                                    | #416 |
-| Q3  | Do the home Hero and the lobby silhouette follow the skin? | Board only. Board, Hero and lobby.                                                                           | Board only at first. Hero is the brand image, and a first-time visitor has chosen no skin.                       | New ticket |
-| Q4  | May a skin show its own captions on nodes?                 | None. Flavour captions written per skin.                                                                     | None. A caption beside a Sefirah reads as a correspondence, and `reference/correspondences.md` has none for another tradition. | #415 |
-| Q5  | Nordic skin: how much Norse content?                       | Ash tree and the named creatures from the Eddas. A plain ash, no creatures. Add runes or the nine worlds.    | Ash and the named creatures. No runes, no worlds on nodes.                                                       | #418 |
-| Q6  | Should the nine worlds or runes ever map to the graph?     | Never. Later, as a sourced addition to `reference/correspondences.md`.                                       | Never, unless the owner writes the correspondence into `reference/` first.                                       | #418 |
-| Q7  | African tree: which tree, which tradition?                 | Botanical baobab, no symbols. A named tradition (Akan adinkra, Yoruba iroko, other) with sources and review. | Botanical baobab, named "Baobab".                                                                                | #419 |
-| Q8  | Who makes the artwork?                                     | Hand-authored SVG by an agent. Generated on the home server (#409) and traced to SVG. Commissioned.          | Hand-authored SVG for the oak; revisit when #409 lands.                                                          | #417–#419 |
-| Q9  | Which of the other proposed skins are wanted?              | Pomegranate, olive, constellation, banyan: any or none.                                                      | Constellation and pomegranate next; file tickets when the first three ship.                                      | New tickets |
+| #   | Question                                                   | Options                                                                                                      | Recommendation                                                                                                                 | Affects     |
+| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| Q1  | May a skin move the nodes?                                 | A: fixed layout. B: per-skin layout.                                                                         | A. `layout` stays reserved.                                                                                                    | #415        |
+| Q2  | Is the tree skin chosen per player or per room?            | Per player, local storage. Per room, host picks, `rooms.tree_skin` column.                                   | Per player. No schema change.                                                                                                  | #416        |
+| Q3  | Do the home Hero and the lobby silhouette follow the skin? | Board only. Board, Hero and lobby.                                                                           | Board only at first. Hero is the brand image, and a first-time visitor has chosen no skin.                                     | New ticket  |
+| Q4  | May a skin show its own captions on nodes?                 | None. Flavour captions written per skin.                                                                     | None. A caption beside a Sefirah reads as a correspondence, and `reference/correspondences.md` has none for another tradition. | #415        |
+| Q5  | Nordic skin: how much Norse content?                       | Ash tree and the named creatures from the Eddas. A plain ash, no creatures. Add runes or the nine worlds.    | Ash and the named creatures. No runes, no worlds on nodes.                                                                     | #418        |
+| Q6  | Should the nine worlds or runes ever map to the graph?     | Never. Later, as a sourced addition to `reference/correspondences.md`.                                       | Never, unless the owner writes the correspondence into `reference/` first.                                                     | #418        |
+| Q7  | African tree: which tree, which tradition?                 | Botanical baobab, no symbols. A named tradition (Akan adinkra, Yoruba iroko, other) with sources and review. | Botanical baobab, named "Baobab".                                                                                              | #419        |
+| Q8  | Who makes the artwork?                                     | Hand-authored SVG by an agent. Generated on the home server (#409) and traced to SVG. Commissioned.          | Hand-authored SVG for the oak; revisit when #409 lands.                                                                        | #417–#419   |
+| Q9  | Which of the other proposed skins are wanted?              | Pomegranate, olive, constellation, banyan: any or none.                                                      | Constellation and pomegranate next; file tickets when the first three ship.                                                    | New tickets |
 
 ## Filed tickets
 
@@ -369,13 +378,13 @@ Five tickets, so no Epic. In dependency order. None carries
 `agent-proposed`: the owner asked for them. Only tree-specific work is
 filed here; the shared manifest and loader are #410's tickets.
 
-| #    | Ticket                                                  | Needs                       |
-| ---- | ------------------------------------------------------- | --------------------------- |
-| #415 | Tree skin contract, registry and the classic skin       | Aligns with #410            |
-| #416 | Choose a tree skin, stored per player                   | #415                        |
-| #417 | Oak tree skin                                           | #415, #416                  |
-| #418 | Nordic tree skin (Yggdrasil)                            | #417, and the owner's Q5    |
-| #419 | Baobab tree skin (the African tree)                     | #417, and the owner's Q7    |
+| #    | Ticket                                            | Needs                    |
+| ---- | ------------------------------------------------- | ------------------------ |
+| #415 | Tree skin contract, registry and the classic skin | Aligns with #410         |
+| #416 | Choose a tree skin, stored per player             | #415                     |
+| #417 | Oak tree skin                                     | #415, #416               |
+| #418 | Nordic tree skin (Yggdrasil)                      | #417, and the owner's Q5 |
+| #419 | Baobab tree skin (the African tree)               | #417, and the owner's Q7 |
 
 #415 and #416 change nothing a player can see: the default skin is
 today's board, and the Settings control stays hidden until a second skin
