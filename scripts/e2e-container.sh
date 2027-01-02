@@ -72,9 +72,14 @@ if [[ -t 0 && -t 1 ]]; then
 fi
 
 network_flags=()
-if [[ "${E2E_OFFLINE:-}" == 1 ]]; then
-  network_flags=(--network none)
-fi
+case "${E2E_OFFLINE:-}" in
+  '' | 0) ;;
+  1) network_flags=(--network none) ;;
+  *)
+    echo "e2e-container: E2E_OFFLINE must be 1 or 0, not '${E2E_OFFLINE}'" >&2
+    exit 1
+    ;;
+esac
 
 # `--user` keeps the files the run writes into the mounted checkout
 # (`.next/`, `test-results/`, `playwright-report/`, new baselines)

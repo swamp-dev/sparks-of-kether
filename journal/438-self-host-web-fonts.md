@@ -37,3 +37,24 @@ removes the download; option 2 would only rename the failure.
 - `mv` is aliased to `mv -i` in this shell; use `command mv -f` in the
   `/start-ticket` snapshot blocks.
 **Commit(s):** `6a85db6..88224e6` plus this entry
+
+## 2027-01-02T05:48:00-05:00 — push 1, continued: review round 1 fixes (nothing was pushed yet)
+
+**Pushed:** Fixes for the first `code-reviewer` pass (verdict: fix).
+**Why:** Two significant findings, three minor.
+**Notes:**
+- S1: `app/fonts/README.md` named `next/font/google`, so the first
+  half of AC1's frozen command (`git grep` over `app`) failed. Reworded.
+- S2: the fallback face `next/font/local` computes from the Fraunces
+  file was about 10% wider than the one the Google loader generated
+  (size-adjust 127.27% against 115.45%). The loader's fallback is now
+  off, and `app/globals.css` holds three hand-written fallback faces
+  with the old numbers.
+- M1: the trimmed ranges of the first draft were wrong for six code
+  points: a range that covers a code point does not mean the file has
+  the glyph. With the fallback faces out of the loader, `latin` no
+  longer has to be last, so each list is now Google's stylesheet order
+  reversed with the ranges copied unchanged. No range editing is left.
+- M2: `E2E_OFFLINE` accepts only 1, 0 or empty and stops on anything
+  else. M3 (test of the range rules) no longer applies.
+**Commit(s):** the two commits after `25bf272`
