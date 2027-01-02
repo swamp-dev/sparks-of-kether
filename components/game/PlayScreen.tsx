@@ -20,7 +20,9 @@ import type { ChallengeContext, ChallengeResolution } from '@/lib/challenge-type
 import { FinalThresholdScreen } from '@/components/game/FinalThresholdScreen';
 import { KetherCelebration } from '@/components/game/KetherCelebration';
 import { JourneySummary } from '@/components/game/JourneySummary';
+import { MEDITATE_DRAW } from '@/engine/draws';
 import { isKetherHeld } from '@/engine/kether';
+import { HAND_CAP } from '@/engine/setup';
 import {
   crownWaitingLine,
   giftRecipients,
@@ -1507,6 +1509,8 @@ function MeditateButton({
  * #24 — Confirmation dialog for the Meditate action. Prevents accidental
  * state mutation: clicking the Meditate button opens this dialog; the
  * player must explicitly Confirm before `turn.meditate()` fires.
+ * The copy states the real cost (#351): the draw is once per turn and
+ * cannot be undone; it does not cost the move.
  *
  * Follows the SefirahInfoPopover pattern: backdrop click closes, Escape
  * closes via a document keydown listener, the dialog grabs focus on
@@ -1542,6 +1546,7 @@ function MeditateConfirmDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="meditate-confirm-title"
+        aria-describedby="meditate-confirm-body"
         tabIndex={-1}
         onClick={(e) => e.stopPropagation()}
         className="flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-4 rounded-md border border-veil/30 bg-ground/95 px-5 py-4 text-veil shadow-2xl outline-none focus:outline-none"
@@ -1549,8 +1554,9 @@ function MeditateConfirmDialog({
         <p id="meditate-confirm-title" className="text-sm font-medium">
           Meditate?
         </p>
-        <p className="text-xs opacity-70">
-          You&apos;ll draw up to 2 cards in exchange for your move. This cannot be undone.
+        <p id="meditate-confirm-body" className="text-xs opacity-70">
+          Draw up to {MEDITATE_DRAW} cards. You can only Meditate once per turn, and if you end the
+          turn over {HAND_CAP} cards you&apos;ll have to discard down. This cannot be undone.
         </p>
         <div className="flex justify-end gap-2">
           <button
