@@ -15,7 +15,7 @@ The short version:
   other pantheon can be illustrated until its mapping document exists.
 - The model archive lists two image models whose recorded licence is
   Apache-2.0, one that is non-commercial, and one that was never fetched.
-- **No machine the owner runs has a discrete GPU.** The archive's own notes
+- **Neither the server nor the workstation has a discrete GPU.** The archive's own notes
   put image generation at "minutes per picture on CPU". That, not the choice
   of model, is the main cost question.
 - Recommended first slice: the nine Egyptian avatar portraits that #33 already
@@ -51,7 +51,7 @@ pantheon.
 
 | Surface | Art today | Pantheon-specific? | Verdict |
 | --- | --- | --- | --- |
-| Avatar portraits | `public/portraits/<name>/{large,small}.webp`, ten Greco-Roman figures. `AvatarPortrait` builds the path from the active pantheon's primary avatar name, lowercased, and falls back to `AvatarSilhouette` when the file is missing. | Yes, by construction. | **First.** The wiring exists, the Egyptian gap is already ticketed (#33), and nine images are enough to judge a look. |
+| Avatar portraits | `public/portraits/<name>/{large,small}.webp`, ten Greco-Roman figures. `AvatarPortrait` builds the path from the active pantheon's primary avatar name, lowercased, and falls back to `AvatarSilhouette` when the file is missing. Kether and Malkuth are excluded in code, so the Hestia file is never rendered and a Bastet file would not be. | Yes, by construction. | **First.** The wiring exists, the Egyptian gap is already ticketed (#33), and nine images are enough to judge a look. |
 | Major Arcana cards | 22 public-domain Pam-A scans (#372), mapped in `components/cards/rw-image-map.ts`. | No. A pantheon-themed deck would be a new skin. | Later, and only through the card skin format #410 is planning. This plan defines no second format. |
 | Sefirah nodes and the Tree | Drawn in code with the per-Sefirah colour tokens; no raster art. | Could be. | Later, through the tree skin format #412 is planning. |
 | Shells | Drawn in code; no raster art. | No. Shells are not pantheon figures. | Optional, abstract only: see the Shell rule under Constraints. |
@@ -61,8 +61,8 @@ The image counts that follow from the locked mappings:
 
 | Set | Images | Note |
 | --- | --- | --- |
-| Egyptian portraits | 9 | The set #33 lists. |
-| Greco-Roman portraits | 9 bound, 10 on disk | Exist already, without a provenance record. Artemis is shipped but bound to no Sefirah (`assets/portraits/LICENSE.md`). |
+| Egyptian portraits | 9 | The set #33 lists: eight encounter avatars, plus Bastet, who is shown only once a Malkuth companion portrait is wired. |
+| Greco-Roman portraits | 8 rendered, 10 on disk | Exist already, without a provenance record. Hestia is on disk but not rendered (Malkuth is excluded in code). Artemis is shipped but bound to no Sefirah (`assets/portraits/LICENSE.md`). |
 | One card skin | 22 | Major Arcana only, which is all the game renders. |
 | Shells | 10 | One per Sefirah. |
 
@@ -101,13 +101,14 @@ The full 40-character revisions are in the manifest; the pipeline records the
 full one (see [Pipeline](#pipeline)).
 
 The manifest also lists video models (`Wan-AI/Wan2.2-TI2V-5B-Diffusers`,
-`Lightricks/LTX-2.3`, and two that are not fetched). They are out of scope:
+Apache-2.0 as recorded; `Lightricks/LTX-2.3`, LTX-2 Community License as
+recorded; and two that are not fetched). They are out of scope:
 this plan is about still images.
 
 ### Licence terms for output that ships in a public repo
 
-- **The two Apache-2.0 models are the candidates.** Apache-2.0 on the weights
-  places no restriction on the use of what the model produces. The pipeline
+- **The two Apache-2.0 models are the candidates.** Apache-2.0 adds no
+  condition on model output, subject to the licence read below. The pipeline
   still records the licence per image, and the first ticket re-reads the
   model card and licence file at the pinned revision before any output is
   committed (question 3).
@@ -135,7 +136,8 @@ loaders: ComfyUI or the `diffusers` library, and folders with a
 Unknown, and not guessed here: whether either candidate has ever been loaded
 on these machines, how many minutes "minutes" is, and whether a 23 to 33 GB
 repo fits in about 30 GB of RAM without a lower-precision load. All three are
-answered by the bake-off in the first slice, not by this document.
+question 13, answered by the bake-off in the first slice, not by this
+document. What each model is good at is the same question.
 
 ### One tool that is not a model here
 
@@ -207,8 +209,8 @@ Sizes for cards and tree art are set by the skin formats from #410 and #412.
 | Licence and provenance summary | `assets/portraits/LICENSE.md`, extended per set | Yes |
 | Full-size source images and rejected candidates | outside the repo | No: see question 8 |
 
-The portrait sources are gitignored today (`greek_gods/`), so the only copy of
-each original is on one disk. #372 went the other way for the card scans and
+The portrait sources are gitignored today (`greek_gods/`), so no copy of the
+originals is in git. #372 went the other way for the card scans and
 committed the sources, because their hashes are the provenance. For generated
 images the manifest's SHA-256 does that job without the bytes.
 
@@ -222,7 +224,8 @@ images the manifest's SHA-256 does that job without the bytes.
    who accepted it and when, and the runtime files are committed.
 4. The PR shows each new image in place. If a visual-regression baseline
    covers the screen, it is regenerated in the same PR as `CLAUDE.md`
-   describes. (No portrait appears in `e2e/visual-regression.spec.ts` today.)
+   describes. (`/demo/challenge` captures the Ares portrait, so replacing that portrait
+   means new `demo-challenge` baselines at every viewport.)
 
 ### Manifest record
 
@@ -254,8 +257,10 @@ changed. The runtime path stays the same, so nothing else in the game moves.
 ### Where the job runs
 
 Not in CI, and not on a developer's request from this repo. The script reads
-the model from a local folder with `HF_HUB_OFFLINE=1` and never enables
-`trust_remote_code`, as the archive's own rules require. Who starts it, and on
+the model from a local folder with `HF_HUB_OFFLINE=1`, as the archive's notes
+advise, after `sha256sum -c --quiet SHA256SUMS` passes in that folder, which
+the archive's rules require before a copy is used. It never enables
+`trust_remote_code`. Who starts it, and on
 which machine, is the owner's decision (questions 1 and 5). Agents working in
 this repo do not connect to the home server.
 
@@ -276,7 +281,7 @@ describes the look in its own words.
 ### Shells
 
 `design/shells.md` § Naming rule: Shells are referred to descriptively only
-("Shell of Chesed", "Shadow of Hod"), never by the traditional proper names,
+("Shell of Chesed", "Shadow of Yesod"), never by the traditional proper names,
 because they are "impersonal pressures", "not named intelligences". For
 images that means:
 
@@ -298,9 +303,8 @@ comes back with lettering in it is rejected.
 
 ### Living religious traditions
 
-The game is built on Kabbalah, a living Jewish tradition, and already keeps
-one rule that follows from it: nothing depicts the divine source, and Kether
-has no figure. The pantheons differ in how much more care they need:
+The game is built on Kabbalah, a living Jewish tradition, and gives Kether no
+figure (`design/avatars.md` § 1). The pantheons differ in how much more care they need:
 
 | Pantheon | Position | Who decides |
 | --- | --- | --- |
@@ -326,11 +330,13 @@ that is its own ticket, and a stack change goes through the Epic first.
 
 ### What it costs
 
-Money: none for the models, which are already on disk. Time is the cost, and
+Money: none for the models; the archive is set to fetch both (arrival
+unconfirmed, question 3). Time is the cost, and
 it is unmeasured. Taking the archive's "minutes per picture" at face value,
 and only as an illustration: 24 candidates at 5 to 15 minutes each is 2 to 6
 hours of CPU on a machine that also serves media; a full nine-subject set at
-four candidates each is 36 images, 3 to 9 hours per model. Those numbers are
+four candidates each is 36 images, 3 to 9 hours on the one model the bake-off
+picks. Those numbers are
 replaced by measured ones in the first ticket. If they come out much worse,
 question 1 (where to run) decides the rest of the plan.
 
@@ -339,11 +345,13 @@ question 1 (where to run) decides the rest of the plan.
 One pantheon, one surface. Egyptian is the right pantheon because its mapping
 is locked, it needs no new owner decision, and #33 is open and waiting for
 exactly these nine files. Portraits are the right surface because the path
-convention and the fallback already exist, so an accepted image shows up in
-the game with no new format.
+convention and the fallback already exist, so an accepted image of any of the
+eight encounter avatars shows up in the game with no new format. Bastet is the
+exception: Malkuth's portrait is not rendered today.
 
 The slice has a gate in the middle: a bake-off on three subjects before the
-other six are rendered, so the look is judged on 24 pictures, not 72.
+others are rendered, so the model and the look are chosen on 24 pictures
+before any full set is rendered.
 
 ### Proposed tickets
 
@@ -351,10 +359,10 @@ Listed here only. None is filed.
 
 | # | Ticket | Scope in one line | Size | Depends on |
 | --- | --- | --- | --- | --- |
-| 1 | Bake-off: two models, three Egyptian subjects | Read both licences at the pinned revisions, render Thoth, Isis and Bastet with four seeds on each Apache-2.0 model, record minutes per image and peak memory, and give the owner contact sheets to pick a model and a look. | S | Questions 1, 3, 4, 5 |
+| 1 | Bake-off: two models, three Egyptian subjects | Read both licences at the pinned revisions, render Thoth, Isis and Horus in both looks of question 12 with two seeds per look on each Apache-2.0 model (24 pictures), record minutes per image and peak memory (question 13), and give the owner contact sheets to pick a model and a look. | S | Questions 1, 3, 4, 5 |
 | 2 | Style guide and Egyptian subject list | Write the style guide for the chosen look and the nine subject entries, each attribute cited to `reference/pantheons/egyptian.md`. | S | 1 |
 | 3 | Pipeline script and manifest | `scripts/art/`: prompt assembly, candidate rendering, contact sheets, post-processing, the manifest, and the test that every generated image has a record and an allowed model. | M | 1, 2, questions 8, 9 |
-| 4 | Egyptian portraits | Render, review and commit the nine portraits; delivers the asset half of #33. | M | 3 |
+| 4 | Egyptian portraits | Render, review and commit the eight encounter portraits, plus Bastet if #33 wires a Malkuth companion portrait; delivers the asset half of #33. | M | 3 |
 | 5 | Greco-Roman portraits with provenance | Regenerate the Greco-Roman set in the same look, so every shipped portrait has a record. | M | 4, question 10 |
 | 6 | Shell images | Ten abstract images under the Shell rule, and the design of where they appear. | M | 3, question 11 |
 | 7 | Pantheon card skin | 22 Major Arcana in one pantheon's look, delivered as a skin in the #410 format. | L | 3, #410's format shipped |
@@ -370,8 +378,8 @@ owner.
 
 ## Open questions for the owner
 
-Each has options and a recommendation. Questions 1, 3 and 5 block the first
-ticket.
+Each has options and a recommendation. Questions 1, 3, 4 and 5 block the
+first ticket.
 
 1. **Where do the images get generated?**
    - A. On the home server or the workstation, on CPU.
@@ -462,9 +470,17 @@ ticket.
 
 12. **What should the look be?**
     - A. Close to the current portraits: painterly, full colour.
-    - B. Close to the 1909 card scans: ink line and flat colour, so portraits
+    - B. Close to the 1910 Pam-A card scans: ink line and flat colour, so portraits
       and cards read as one world.
     - C. Something new.
     - **Recommendation:** render A and B in the bake-off and choose from the
       contact sheets. B is the hypothesis worth testing first, since the cards
       are the one art asset that will not change.
+
+13. **What is each candidate model good at, and does it run here at all?** The
+    inventory records no strengths, no load history, no minutes per image, and
+    not whether a 23 to 33 GB repo fits in about 30 GB of RAM.
+    - A. Settle it by the bake-off, which measures all of it.
+    - B. The owner reports what they already know from using the models.
+    - **Recommendation: A**, with anything from B written into ticket 1 first
+      so the bake-off does not repeat it.

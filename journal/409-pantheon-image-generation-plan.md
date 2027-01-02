@@ -18,3 +18,16 @@ on this branch.
 - Card and tree art are deferred to the skin formats #410 and #412 are planning; their plan files did not exist yet.
 
 **Commit(s):** `7fb8577`
+
+## 2027-01-02T07:40:00+00:00 — push 1, continued: review fixes before the first push
+
+**Pushed:** Fixes from the first `code-reviewer` round (verdict: fix, six significant findings), in the same push as the entry above.
+**Why:** The review found real errors of fact.
+**Notes:**
+
+- `AvatarPortrait` excludes Malkuth as well as Kether, so the Hestia file is never rendered and a Bastet file would not be. The bake-off now uses Horus, not Bastet, and the portrait ticket says Bastet ships only once the companion portrait is wired.
+- `/demo/challenge` in the visual-regression spec does capture a portrait (Ares). The plan said none did.
+- The bake-off count is now 24 pictures with both looks in it: three subjects, two looks, two seeds, two models.
+- The video models got their licence notes (AC2), and a thirteenth open question covers what the inventory does not record: model strengths, load history, speed and RAM fit. The entry above says twelve.
+
+**Commit(s):** the review-fix commit after `68160f1`
