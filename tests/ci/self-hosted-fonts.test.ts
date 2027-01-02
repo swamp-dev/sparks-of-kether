@@ -38,7 +38,7 @@ describe('self-hosted web fonts', () => {
   it('every font file the app loads is in the repo, beside its licence', () => {
     expect(existsSync(FONTS_MODULE), 'app/fonts/index.ts').toBe(true);
     const source = readFileSync(FONTS_MODULE, 'utf8');
-    const paths = [...source.matchAll(/'(\.\/[^']+\.woff2)'/g)].map((match) => match[1]);
+    const paths = source.match(/\.\/[^']+\.woff2/g) ?? [];
     expect(paths.length).toBeGreaterThan(0);
 
     for (const path of paths) {
