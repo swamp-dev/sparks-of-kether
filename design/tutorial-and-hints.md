@@ -77,7 +77,7 @@ The `NamedRegion` values map to DOM anchors. The anchor DOM attribute is the one
 | `NamedRegion` | DOM anchor | Notes |
 |---|---|---|
 | `'hand'` | `[data-hand]` | `Hand.tsx` root element. |
-| `'action-bar'` | `[data-action-bar]` | Must be added to the `<div>` in `PlayScreen.tsx` that directly contains `[data-phase-hint]` (the phase indicator span), the active-player name span, and the Meditate/End-Turn button group. This is the flex-row action bar, NOT the enclosing `<section aria-label="Tree of Life board">`. |
+| `'action-bar'` | `[data-action-bar]` | On the `<div>` in `PlayScreen.tsx` that directly contains `[data-phase-hint]` (the phase indicator span), the active-player name span, and the Meditate/End-Turn button group. This is the flex-row action bar, NOT the enclosing `<section aria-label="Tree of Life board">`. |
 | `'board'` | `[aria-label="Tree of Life board"]` | TreeBoard wrapper. |
 | `'meters'` | `[aria-label="Game status"]` | Status sidebar. |
 | `'encounter-modal'` | `[aria-labelledby^="encounter-"]` | EncounterScreen dialog root. |

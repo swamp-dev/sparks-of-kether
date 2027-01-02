@@ -86,3 +86,24 @@ included.
   arithmetic (100 px against a bar that ends at 94 px below lg and at
   78 px from lg).
 **Commit(s):** `af839f4..447adc1`
+
+## 2027-01-02T07:54:13-05:00 — push 1, continued: third review says ship
+
+**Pushed:** Same push as the entries above. `design/tutorial-and-hints.md`
+no longer says `[data-action-bar]` "must be added": this branch adds it.
+**Why:** code-reviewer's third pass said ship with four minors; this is
+the one that fits here.
+**Notes:**
+- Not in the entries above: at tablet portrait (768x1024) the Tree now
+  starts about 86 px lower, so Malkuth, where every player starts, is
+  below the fold behind the cards on first load. Before, its top showed
+  above the fan, but the whole bar, Meditate included, was under the
+  cards. The page scrolls. The e2e spec checks `tree.bottom <= fan.top`
+  only at the two desktop widths.
+- The 12 px figure for the crown-waiting line is the two-line case. The
+  line joins every waiting name (up to 24 characters each), so three
+  waiting players near 1024 wide could wrap to three or four lines,
+  about 30 to 45 px, and put Malkuth under the resting fan. Estimated
+  from the layout, not rendered.
+- Both are noted on #355 (intake cap full, no new ticket).
+**Commit(s):** this entry's commit
