@@ -115,6 +115,14 @@ describe('checkSkinSvg', () => {
     expect(checkSkinSvg(source)).toEqual([expect.stringMatching(/processing instruction/)]);
   });
 
+  it('refuses a processing instruction inside an element, <style> included', () => {
+    for (const body of ['<g><?note x?></g>', '<style><?note x?></style>']) {
+      expect(checkSkinSvg(svg(body)), body).toEqual([
+        expect.stringMatching(/processing instruction <\?note\?>/),
+      ]);
+    }
+  });
+
   it('judges an element by its namespace, not its prefix', () => {
     const prefixed = `<s:svg xmlns:s="${SVG_NS}" viewBox="0 0 1 1"><s:script>alert(1)</s:script></s:svg>`;
     expect(checkSkinSvg(prefixed)).toEqual([expect.stringMatching(/forbidden element <script>/)]);
@@ -192,7 +200,13 @@ describe('checkSkinSvg', () => {
       checkSkinSvg(`<svg xmlns="${SVG_NS}" viewBox="${viewBox}" />`);
     expect(withViewBox('0,0,180,142')).toEqual([]);
     expect(withViewBox(' -10 -10 1.8e2 142.5 ')).toEqual([]);
-    for (const viewBox of ['0x0 0 0xB4 142', '0 0 0 142', '0 0 180 -1', '0 0 180 Infinity']) {
+    for (const viewBox of [
+      '0x0 0 0xB4 142',
+      '0 0 0 142',
+      '0 0 180 -1',
+      '0 0 180 Infinity',
+      '0,,0 180 142',
+    ]) {
       expect(withViewBox(viewBox), viewBox).toEqual([expect.stringMatching(/viewBox/)]);
     }
   });

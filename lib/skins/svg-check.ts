@@ -311,6 +311,8 @@ function checkElement(element: Element): string[] {
     for (const child of children) {
       if (child.nodeType === child.ELEMENT_NODE) {
         problems.push(`element ${tag(child as Element)} inside <style>`);
+      } else if (child.nodeType === child.PROCESSING_INSTRUCTION_NODE) {
+        problems.push(`processing instruction <?${child.nodeName}?>`);
       }
     }
     const ownText = children
@@ -336,11 +338,12 @@ function checkElement(element: Element): string[] {
 }
 
 /** A decimal number as SVG writes one: no hex, no `Infinity`. */
-const NUMBER = /^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i;
+const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)(e[+-]?\d+)?$/i;
 
 function isViewBox(value: string | null): boolean {
   if (value === null) return false;
-  const parts = value.trim().split(/[\s,]+/);
+  // Numbers are separated by whitespace, a single comma, or both.
+  const parts = value.trim().split(/\s*,\s*|\s+/);
   if (parts.length !== 4 || !parts.every((part) => NUMBER.test(part))) return false;
   const [, , width, height] = parts.map(Number);
   return (width ?? 0) > 0 && (height ?? 0) > 0;
