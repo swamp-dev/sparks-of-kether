@@ -76,7 +76,10 @@ describe('PlayScreen — fit-on-screen layout (#411)', () => {
     const { container } = renderPlay();
     const region = container.querySelector('[data-testid="game-event-toast-region"]');
     expect(region, 'toast region present').not.toBeNull();
-    expect(region?.getAttribute('class') ?? '').toMatch(/md:top-\[6\.25rem\]/);
+    // Whole tokens: a class fused to its neighbour applies nothing.
+    const classes = [...(region?.classList ?? [])];
+    expect(classes).toContain('md:top-[6.25rem]');
+    expect(classes).toContain('justify-center');
   });
 
   it('compacts the right-column aside at lg+ while preserving mobile spacing', () => {
