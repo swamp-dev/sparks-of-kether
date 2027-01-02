@@ -232,6 +232,24 @@ describe('validateCardSkin', () => {
     expect(all).toHaveLength(4);
   });
 
+  it('reports an empty filename, and a folder where a file should be', () => {
+    // An empty name would resolve to the skin's own folder, which exists.
+    for (const file of ['', '.', '..']) {
+      const problems = validateCardSkin({ ...fixtureSkin, cards: { 0: file } }, FIXTURE_ROOT);
+      expect(problems, `file ${JSON.stringify(file)}`).toHaveLength(1);
+      expect(problems[0]).toMatch(/does not exist/);
+    }
+  });
+
+  it.each(['fixture-deck', '/fixture-deck/', ''])(
+    'reports the basePath %j: it is a URL path from the site root',
+    (basePath) => {
+      const problems = validateCardSkin({ ...fixtureSkin, basePath, cards: {} }, FIXTURE_ROOT);
+      expect(problems).toHaveLength(1);
+      expect(problems[0]).toMatch(/basePath/);
+    },
+  );
+
   it('asks for a licence file when the skin lists at least one card', () => {
     const { licenceFile: _dropped, ...provenance } = fixtureSkin.provenance;
     const withCards = validateCardSkin({ ...fixtureSkin, provenance }, FIXTURE_ROOT);

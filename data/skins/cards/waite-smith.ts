@@ -22,7 +22,7 @@ export const waiteSmith: CardSkin = {
   licence: {
     status: 'public-domain',
     basis:
-      'First published by William Rider & Son, London, in December 1909: public domain in the US (published before 1931) and, since 2022-01-01, where the term is the life of the artist (d. 1951) plus 70 years.',
+      'First published by William Rider & Son, London, in December 1909: public domain in the US (published before 1931) and, since 2022-01-01, where the term is the life of the artist (d. 1951) plus 70 years; a faithful scan of it adds no new copyright (less settled in the UK).',
     evidence: ['https://commons.wikimedia.org/wiki/File:RWS_Tarot_00_Fool.jpg'],
   },
   basePath: '/rider-waite-cards',
