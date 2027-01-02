@@ -135,7 +135,7 @@ loaders: ComfyUI or the `diffusers` library, and folders with a
 
 Unknown, and not guessed here: whether either candidate has ever been loaded
 on these machines, how many minutes "minutes" is, and whether a 23 to 33 GB
-repo fits in about 30 GB of RAM without a lower-precision load. All three are
+repo fits in about 30 GB of RAM without a lower-precision load. All three come under
 question 13, answered by the bake-off in the first slice, not by this
 document. What each model is good at is the same question.
 
@@ -362,7 +362,7 @@ Listed here only. None is filed.
 | 1 | Bake-off: two models, three Egyptian subjects | Read both licences at the pinned revisions, render Thoth, Isis and Horus in both looks of question 12 with two seeds per look on each Apache-2.0 model (24 pictures), record minutes per image and peak memory (question 13), and give the owner contact sheets to pick a model and a look. | S | Questions 1, 3, 4, 5 |
 | 2 | Style guide and Egyptian subject list | Write the style guide for the chosen look and the nine subject entries, each attribute cited to `reference/pantheons/egyptian.md`. | S | 1 |
 | 3 | Pipeline script and manifest | `scripts/art/`: prompt assembly, candidate rendering, contact sheets, post-processing, the manifest, and the test that every generated image has a record and an allowed model. | M | 1, 2, questions 8, 9 |
-| 4 | Egyptian portraits | Render, review and commit the eight encounter portraits, plus Bastet if #33 wires a Malkuth companion portrait; delivers the asset half of #33. | M | 3 |
+| 4 | Egyptian portraits | Render, review and commit the eight encounter portraits, plus Bastet if #33 wires a Malkuth companion portrait; delivers the asset half of #33 (8 of its 9 files until the companion portrait is wired). | M | 3 |
 | 5 | Greco-Roman portraits with provenance | Regenerate the Greco-Roman set in the same look, so every shipped portrait has a record. | M | 4, question 10 |
 | 6 | Shell images | Ten abstract images under the Shell rule, and the design of where they appear. | M | 3, question 11 |
 | 7 | Pantheon card skin | 22 Major Arcana in one pantheon's look, delivered as a skin in the #410 format. | L | 3, #410's format shipped |
