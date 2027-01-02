@@ -330,6 +330,14 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   const [awaitingBurnDiscard, setAwaitingBurnDiscard] = useState(false);
   // #286: selected card in the burn-discard picker (select → confirm flow).
   const [burnDiscardSelected, setBurnDiscardSelected] = useState<number | undefined>(undefined);
+  // #353: the picker opens below the prep controls, and its confirm row
+  // appears below the cards. Bring each into view inside the dialog's
+  // scrolling body as it appears, so neither is ever out of sight.
+  const burnPickerRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!awaitingBurnDiscard) return;
+    burnPickerRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [awaitingBurnDiscard, burnDiscardSelected]);
   // #344: cards already confirmed in the picker this round (N staged
   // burns = N picks). Staged on the engine only once all picks are in.
   const [burnDiscardChosen, setBurnDiscardChosen] = useState<readonly number[]>([]);
@@ -957,7 +965,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
       // (`docs/motion.md` § Glow scale). The `bg-ground` keeps the
       // panel itself clearly differentiated from the void
       // substrate underneath.
-      className={`relative rounded-lg border bg-ground p-6 text-veil ${frameTokens.frameBorder} ${frameTokens.frameShadow}${className ? ` ${className}` : ''}`}
+      className={`relative flex flex-col rounded-lg border bg-ground p-6 text-veil ${frameTokens.frameBorder} ${frameTokens.frameShadow}${className ? ` ${className}` : ''}`}
     >
       {/* #299: Sefirah-keyed bloom behind the encounter content.
           ColorBloom is `position:fixed` so it washes the full viewport
@@ -972,7 +980,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
         resolve / react, the small portrait stays in the header so
         its breath halo doesn't reset between those two sub-states.
       */}
-      <header className="flex items-start gap-4">
+      <header className="flex shrink-0 items-start gap-4">
         {uiSubPhase !== 'prep' ? (
           <AvatarPortrait
             sefirah={context.sefirah}
@@ -1003,62 +1011,70 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
         </div>
       </header>
 
-      {showSoulDoor ? (
-        <div className="mt-2 flex flex-wrap items-center gap-2">
-          <p
-            data-soul-door
-            className="rounded border border-illumination/40 bg-illumination/5 px-3 py-1 text-sm"
-            style={{ borderColor: sefirahData.color }}
-          >
-            Soul Door open here: DC {baseDC} → {effectiveDC}
-            {context.shortcut
-              ? ` (shortcut +${SHORTCUT_DC_PENALTY}, Door −${Math.abs(soulDoorDelta)})`
-              : ''}
-          </p>
-          {playerSignEntry !== undefined ? (
-            // Sign-glyph payoff (#315 § 6). Renders the player's
-            // zodiac glyph (e.g. ♈) next to the existing banner with
-            // "Your Star opens this gate." copy — reads as the
-            // payoff for the sign-picker choice.
-            <span
-              data-soul-door-sign
-              className="inline-flex items-center gap-2 rounded border border-veil/20 bg-veil/5 px-3 py-1 text-sm"
-            >
-              <span aria-hidden className="text-lg">
-                {playerSignEntry.glyph}
-              </span>
-              <span className="opacity-80">Your Star opens this gate.</span>
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-
-      {player ? (
-        <div className="mt-3 rounded border border-veil/15 bg-ground/60 p-2">
-          <StatSheet player={player} mode="compact" activeStat={sefirahData.stat} />
-        </div>
-      ) : null}
-
       {/*
+        #353: everything below the header scrolls inside the dialog when
+        the host caps the dialog's height (`ENCOUNTER_DIALOG_CLASS`), so
+        the title stays in view and the page never scrolls. The negative
+        margins put the scroll edge on the dialog's border, not inside
+        its padding, so glows are not clipped short of the frame.
+      */}
+      <div data-encounter-body className="-mx-6 -mb-6 min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+        {showSoulDoor ? (
+          <div className="mt-2 flex flex-wrap items-center gap-2">
+            <p
+              data-soul-door
+              className="rounded border border-illumination/40 bg-illumination/5 px-3 py-1 text-sm"
+              style={{ borderColor: sefirahData.color }}
+            >
+              Soul Door open here: DC {baseDC} → {effectiveDC}
+              {context.shortcut
+                ? ` (shortcut +${SHORTCUT_DC_PENALTY}, Door −${Math.abs(soulDoorDelta)})`
+                : ''}
+            </p>
+            {playerSignEntry !== undefined ? (
+              // Sign-glyph payoff (#315 § 6). Renders the player's
+              // zodiac glyph (e.g. ♈) next to the existing banner with
+              // "Your Star opens this gate." copy — reads as the
+              // payoff for the sign-picker choice.
+              <span
+                data-soul-door-sign
+                className="inline-flex items-center gap-2 rounded border border-veil/20 bg-veil/5 px-3 py-1 text-sm"
+              >
+                <span aria-hidden className="text-lg">
+                  {playerSignEntry.glyph}
+                </span>
+                <span className="opacity-80">Your Star opens this gate.</span>
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        {player ? (
+          <div className="mt-3 rounded border border-veil/15 bg-ground/60 p-2">
+            <StatSheet player={player} mode="compact" activeStat={sefirahData.stat} />
+          </div>
+        ) : null}
+
+        {/*
         Dramatized stat readout — replaces the old illumination-pill.
         Stat icon at large size with a Sefirah-coloured breath halo,
         display-face number, projected total animating upward as
         allies/burns are staged.
       */}
-      <div className="mt-4">
-        <StatReadout
-          stat={sefirahData.stat}
-          statLabel={context.statLabel}
-          statValue={context.stat}
-          projectedTotal={projectedTotal}
-          effectiveDC={shownDC}
-          glowClass={frameTokens.frameShadow}
-        />
-      </div>
+        <div className="mt-4">
+          <StatReadout
+            stat={sefirahData.stat}
+            statLabel={context.statLabel}
+            statValue={context.stat}
+            projectedTotal={projectedTotal}
+            effectiveDC={shownDC}
+            glowClass={frameTokens.frameShadow}
+          />
+        </div>
 
-      {uiSubPhase === 'prep' ? (
-        <>
-          {/*
+        {uiSubPhase === 'prep' ? (
+          <>
+            {/*
             Prep stage (#479): avatar leads. The portrait sits at stage
             centre. Below it, the DialogueLine bar shows one line at a
             time — first the avatar's trial-framing line, then (after
@@ -1066,187 +1082,191 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
             has a shipped per-Sefirah mechanic (#353 Hod, #354 Yesod),
             the "Twist" banner names it below the dialogue.
           */}
-          <div
-            data-encounter-prep-stage
-            data-framing-complete={framingComplete ? 'true' : 'false'}
-            className="mt-6 flex flex-col items-center gap-4"
-          >
-            <AvatarPortrait
-              sefirah={context.sefirah}
-              state="prep"
-              size="stage"
-              pose={pose}
-              reducedMotion={reducedMotion}
-              {...(avatarNameLabel !== undefined ? { avatarName: avatarNameLabel } : {})}
-            />
-            {dialoguePhase === 'framing' ? (
-              <DialogueLine
-                key="framing"
-                speaker={avatarNameLabel ?? 'The Avatar'}
-                line={framingLine}
-                variant="avatar"
-                accentBorderClass={frameTokens.dialogueBorderL}
-                accentSpeakerClass={frameTokens.dialogueSpeakerText}
-                reducedMotion={reducedMotion}
-                onComplete={() => {
-                  setFramingComplete(true);
-                  setDialoguePhase(playerResponse !== undefined ? 'player-response' : 'ready');
-                }}
-                className="max-w-2xl"
-              />
-            ) : dialoguePhase === 'player-response' && playerResponse !== undefined ? (
-              <DialogueLine
-                key="player-response"
-                speaker={
-                  playerSignEntry !== undefined
-                    ? `${playerSignEntry.glyph} ${playerSignEntry.name}`
-                    : (context.playerSign ?? 'You')
-                }
-                line={playerResponse}
-                variant="player"
-                reducedMotion={reducedMotion}
-                onComplete={() => setDialoguePhase('ready')}
-                className="max-w-2xl"
-              />
-            ) : null}
-            {twistLine !== undefined ? (
-              <p
-                data-encounter-twist
-                className={`rounded border px-3 py-1 text-center text-sm ${frameTokens.frameBorder}`}
-              >
-                <span className="mr-2 uppercase tracking-widest opacity-60">Twist</span>
-                {twistLine}
-              </p>
-            ) : null}
-          </div>
-          <PrepPanel
-            mode={mode}
-            allies={allies}
-            stagedAssistIds={stagedAssistIds}
-            toggleAssist={toggleAssist}
-            assistTotal={assistTotal}
-            stagedCardBurns={stagedCardBurns}
-            adjustCardBurns={adjustCardBurns}
-            maxCardBurns={maxCardBurns}
-            stagedSparkBurns={stagedSparkBurns}
-            adjustSparkBurns={adjustSparkBurns}
-            maxSparkBurns={maxSparkBurns}
-            cumulativeCardBurns={cumulativeCardBurns}
-            cumulativeSparkBurns={cumulativeSparkBurns}
-            isRetry={isRetry}
-            retryRequiresBurn={retryRequiresBurn}
-            // `undefined` while the release picker is open: Roll and the
-            // burn steppers lock so the pick count can't drift mid-pick (#344).
-            onRoll={awaitingBurnDiscard ? undefined : handleRoll}
-            onCancel={onCancel}
-            glowClass={frameTokens.buttonGlow}
-            frameBorderClass={frameTokens.frameBorder}
-            requiresBurn={requiresBurn}
-            {...(requiresBurnSefirah !== undefined ? { requiresBurnSefirah } : {})}
-            {...(isChesed
-              ? {
-                  sefirah: context.sefirah,
-                  // #347: a card a setback returned this turn is not a gift,
-                  // and neither is one already staged for an ally.
-                  playerHand: player
-                    ? withoutEach(
-                        playableHand(turn.state, player),
-                        stagedGiftCards.map((g) => g.arcanum),
-                      )
-                    : [],
-                  chesedShellActive,
-                  stagedGiftCards,
-                  giftPickStep,
-                  ...(giftPickCard !== undefined ? { giftPickCard } : {}),
-                  onGiftPickStart: () => setGiftPickStep('pick-card'),
-                  onGiftCardSelect: (arcanum: number) => {
-                    setGiftPickCard(arcanum);
-                    setGiftPickStep('pick-recipient');
-                  },
-                  onGiftRecipientSelect: addGiftCard,
-                  onGiftRemove: removeGiftCard,
-                  giftRecipientCandidates,
-                  alliesAllHeld:
-                    turn.state.players.length > 1 && giftRecipientCandidates.length === 0,
-                  // The DC the roll faces before the gifts: Soul Door
-                  // and shortcut tilts included (#396).
-                  dcBeforeGifts: effectiveDC,
-                }
-              : {})}
-          />
-          {awaitingBurnDiscard && player ? (
             <div
-              data-burn-discard-picker
-              role="region"
-              aria-label="Choose a card to release"
-              className={`mt-4 rounded border-2 bg-veil/5 p-4 ${frameTokens.frameBorder}`}
+              data-encounter-prep-stage
+              data-framing-complete={framingComplete ? 'true' : 'false'}
+              className="mt-6 flex flex-col items-center gap-4"
             >
-              <p className="mb-1 font-display text-base tracking-widest">
-                Choose a card to release
-                {stagedCardBurns > 1
-                  ? ` (${burnDiscardChosen.length + 1} of ${stagedCardBurns})`
-                  : ''}
-              </p>
-              <p className="mb-3 text-xs opacity-60">
-                This card burns for +3 — select it below, then confirm your choice.
-              </p>
-              <Hand
-                hand={withoutEach(playableHand(turn.state, player), burnDiscardChosen)}
-                visible={true}
-                layout="inline"
-                onCardSelect={(n) => setBurnDiscardSelected(n)}
-                {...(burnDiscardSelected !== undefined
-                  ? { selectedArcanum: burnDiscardSelected }
-                  : {})}
-                ariaLabel="Cards available to discard"
+              <AvatarPortrait
+                sefirah={context.sefirah}
+                state="prep"
+                size="stage"
+                pose={pose}
+                reducedMotion={reducedMotion}
+                {...(avatarNameLabel !== undefined ? { avatarName: avatarNameLabel } : {})}
               />
-              {burnDiscardSelected !== undefined ? (
-                <div className="mt-3 flex items-center gap-3">
-                  <p className="font-display text-sm">
-                    {arcanumByNumber(burnDiscardSelected).name} — confirm release?
-                  </p>
-                  <button
-                    type="button"
-                    data-action="confirm-burn-discard"
-                    onClick={() => {
-                      handleBurnRelease(burnDiscardSelected);
-                    }}
-                    className={`rounded border px-4 py-1.5 font-display text-sm ${frameTokens.frameBorder} ${frameTokens.buttonGlow}`}
-                  >
-                    Release this card
-                  </button>
-                </div>
+              {dialoguePhase === 'framing' ? (
+                <DialogueLine
+                  key="framing"
+                  speaker={avatarNameLabel ?? 'The Avatar'}
+                  line={framingLine}
+                  variant="avatar"
+                  accentBorderClass={frameTokens.dialogueBorderL}
+                  accentSpeakerClass={frameTokens.dialogueSpeakerText}
+                  reducedMotion={reducedMotion}
+                  onComplete={() => {
+                    setFramingComplete(true);
+                    setDialoguePhase(playerResponse !== undefined ? 'player-response' : 'ready');
+                  }}
+                  className="max-w-2xl"
+                />
+              ) : dialoguePhase === 'player-response' && playerResponse !== undefined ? (
+                <DialogueLine
+                  key="player-response"
+                  speaker={
+                    playerSignEntry !== undefined
+                      ? `${playerSignEntry.glyph} ${playerSignEntry.name}`
+                      : (context.playerSign ?? 'You')
+                  }
+                  line={playerResponse}
+                  variant="player"
+                  reducedMotion={reducedMotion}
+                  onComplete={() => setDialoguePhase('ready')}
+                  className="max-w-2xl"
+                />
+              ) : null}
+              {twistLine !== undefined ? (
+                <p
+                  data-encounter-twist
+                  className={`rounded border px-3 py-1 text-center text-sm ${frameTokens.frameBorder}`}
+                >
+                  <span className="mr-2 uppercase tracking-widest opacity-60">Twist</span>
+                  {twistLine}
+                </p>
               ) : null}
             </div>
-          ) : null}
-        </>
-      ) : null}
+            <PrepPanel
+              mode={mode}
+              allies={allies}
+              stagedAssistIds={stagedAssistIds}
+              toggleAssist={toggleAssist}
+              assistTotal={assistTotal}
+              stagedCardBurns={stagedCardBurns}
+              adjustCardBurns={adjustCardBurns}
+              maxCardBurns={maxCardBurns}
+              stagedSparkBurns={stagedSparkBurns}
+              adjustSparkBurns={adjustSparkBurns}
+              maxSparkBurns={maxSparkBurns}
+              cumulativeCardBurns={cumulativeCardBurns}
+              cumulativeSparkBurns={cumulativeSparkBurns}
+              isRetry={isRetry}
+              retryRequiresBurn={retryRequiresBurn}
+              // `undefined` while the release picker is open: Roll and the
+              // burn steppers lock so the pick count can't drift mid-pick (#344).
+              onRoll={awaitingBurnDiscard ? undefined : handleRoll}
+              onCancel={onCancel}
+              glowClass={frameTokens.buttonGlow}
+              frameBorderClass={frameTokens.frameBorder}
+              requiresBurn={requiresBurn}
+              {...(requiresBurnSefirah !== undefined ? { requiresBurnSefirah } : {})}
+              {...(isChesed
+                ? {
+                    sefirah: context.sefirah,
+                    // #347: a card a setback returned this turn is not a gift,
+                    // and neither is one already staged for an ally.
+                    playerHand: player
+                      ? withoutEach(
+                          playableHand(turn.state, player),
+                          stagedGiftCards.map((g) => g.arcanum),
+                        )
+                      : [],
+                    chesedShellActive,
+                    stagedGiftCards,
+                    giftPickStep,
+                    ...(giftPickCard !== undefined ? { giftPickCard } : {}),
+                    onGiftPickStart: () => setGiftPickStep('pick-card'),
+                    onGiftCardSelect: (arcanum: number) => {
+                      setGiftPickCard(arcanum);
+                      setGiftPickStep('pick-recipient');
+                    },
+                    onGiftRecipientSelect: addGiftCard,
+                    onGiftRemove: removeGiftCard,
+                    giftRecipientCandidates,
+                    alliesAllHeld:
+                      turn.state.players.length > 1 && giftRecipientCandidates.length === 0,
+                    // The DC the roll faces before the gifts: Soul Door
+                    // and shortcut tilts included (#396).
+                    dcBeforeGifts: effectiveDC,
+                  }
+                : {})}
+            />
+            {awaitingBurnDiscard && player ? (
+              <div
+                ref={burnPickerRef}
+                data-burn-discard-picker
+                role="region"
+                aria-label="Choose a card to release"
+                className={`mt-4 rounded border-2 bg-veil/5 p-4 ${frameTokens.frameBorder}`}
+              >
+                <p className="mb-1 font-display text-base tracking-widest">
+                  Choose a card to release
+                  {stagedCardBurns > 1
+                    ? ` (${burnDiscardChosen.length + 1} of ${stagedCardBurns})`
+                    : ''}
+                </p>
+                <p className="mb-3 text-xs opacity-60">
+                  This card burns for +3 — select it below, then confirm your choice.
+                </p>
+                <Hand
+                  hand={withoutEach(playableHand(turn.state, player), burnDiscardChosen)}
+                  visible={true}
+                  layout="inline"
+                  onCardSelect={(n) => setBurnDiscardSelected(n)}
+                  {...(burnDiscardSelected !== undefined
+                    ? { selectedArcanum: burnDiscardSelected }
+                    : {})}
+                  ariaLabel="Cards available to discard"
+                />
+                {burnDiscardSelected !== undefined ? (
+                  <div className="mt-3 flex items-center gap-3">
+                    <p className="font-display text-sm">
+                      {arcanumByNumber(burnDiscardSelected).name} — confirm release?
+                    </p>
+                    <button
+                      type="button"
+                      data-action="confirm-burn-discard"
+                      onClick={() => {
+                        handleBurnRelease(burnDiscardSelected);
+                      }}
+                      className={`rounded border px-4 py-1.5 font-display text-sm ${frameTokens.frameBorder} ${frameTokens.buttonGlow}`}
+                    >
+                      Release this card
+                    </button>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
 
-      {uiSubPhase === 'resolve' && resolvedOutcome !== null ? (
-        <ResolvePanel outcome={resolvedOutcome} glowClass={frameTokens.buttonGlow} />
-      ) : null}
+        {uiSubPhase === 'resolve' && resolvedOutcome !== null ? (
+          <ResolvePanel outcome={resolvedOutcome} glowClass={frameTokens.buttonGlow} />
+        ) : null}
 
-      {uiSubPhase === 'react' && resolvedOutcome !== null ? (
-        <ReactPanel
-          outcome={
-            // #396 — the pre-roll runs against the DC without Chesed's
-            // gift reduction (the engine measures the overflow bonus
-            // against that DC). The result line shows the reduced DC,
-            // the one the prep panel promised.
-            rolledGiftReduction > 0 ? { ...resolvedOutcome, effectiveDC: shownDC } : resolvedOutcome
-          }
-          onContinue={handleContinue}
-          onRetry={handleRetry}
-          onAccept={handleAccept}
-          reducedMotion={reducedMotion}
-          glowClass={frameTokens.buttonGlow}
-          canRetry={maxCardBurns > 0 || maxSparkBurns > 0}
-          hasBurned={cumulativeCardBurns + cumulativeSparkBurns > 0}
-          {...(hoardingFail ? { hoardingFail: true } : {})}
-          {...(avatarHasCopy ? { avatarName: pantheon.avatarNames[avatarKey].primary } : {})}
-          {...(verdictLine !== undefined ? { verdictLine } : {})}
-        />
-      ) : null}
+        {uiSubPhase === 'react' && resolvedOutcome !== null ? (
+          <ReactPanel
+            outcome={
+              // #396 — the pre-roll runs against the DC without Chesed's
+              // gift reduction (the engine measures the overflow bonus
+              // against that DC). The result line shows the reduced DC,
+              // the one the prep panel promised.
+              rolledGiftReduction > 0
+                ? { ...resolvedOutcome, effectiveDC: shownDC }
+                : resolvedOutcome
+            }
+            onContinue={handleContinue}
+            onRetry={handleRetry}
+            onAccept={handleAccept}
+            reducedMotion={reducedMotion}
+            glowClass={frameTokens.buttonGlow}
+            canRetry={maxCardBurns > 0 || maxSparkBurns > 0}
+            hasBurned={cumulativeCardBurns + cumulativeSparkBurns > 0}
+            {...(hoardingFail ? { hoardingFail: true } : {})}
+            {...(avatarHasCopy ? { avatarName: pantheon.avatarNames[avatarKey].primary } : {})}
+            {...(verdictLine !== undefined ? { verdictLine } : {})}
+          />
+        ) : null}
+      </div>
     </section>
   );
 }

@@ -47,7 +47,11 @@ for (const viewport of VIEWPORTS) {
     await dialog.getByRole('button', { name: /^Roll$/ }).click();
 
     const picker = dialog.locator('[data-burn-discard-picker]');
-    await expectInsideViewport(page, picker.getByText('Choose a card to release'), 'picker heading');
+    await expectInsideViewport(
+      page,
+      picker.getByText('Choose a card to release'),
+      'picker heading',
+    );
     await expectInsideViewport(page, title, 'title with the picker open');
 
     await picker.locator('[data-arcanum]').first().click();

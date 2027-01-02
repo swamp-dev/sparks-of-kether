@@ -2,6 +2,10 @@
 import { Suspense, useEffect, useMemo, useState } from 'react';
 import { notFound, useSearchParams } from 'next/navigation';
 import { EncounterScreen } from '@/components/game/EncounterScreen';
+import {
+  ENCOUNTER_BACKDROP_CLASS,
+  ENCOUNTER_DIALOG_CLASS,
+} from '@/components/game/encounter-modal';
 import { useTurn } from '@/lib/use-turn';
 import { seededRng } from '@/engine/rng';
 import { makeFullGame } from '@/test/fixtures';
@@ -28,6 +32,10 @@ const SOUL_DOOR_DC_DELTA = -2;
  *   ?sefirah=hod     — challenge a different Sefirah (defaults to
  *                      gevurah). Useful for eyeballing each per-
  *                      Sefirah glow recipe.
+ *   ?modal=1         — host the dialog in the overlay `PlayScreen`
+ *                      uses, with a full five-card hand, so the
+ *                      release picker can be captured as it sits in
+ *                      play (#353).
  *
  * The page mounts a real `useTurn` hook against a synthetic
  * `GameState` parked at the chosen Sefirah in the prep sub-phase,
@@ -58,6 +66,7 @@ function ChallengeDemoContent(): JSX.Element {
   const searchParams = useSearchParams();
   const doorOpen = searchParams.get('door') === 'open';
   const shortcut = searchParams.get('shortcut') === '1';
+  const modal = searchParams.get('modal') === '1';
   const sefirahParam = (searchParams.get('sefirah') as SefirahKey | null) ?? 'gevurah';
 
   // Demo state lives behind a `useMemo` so the seeded RNG and
@@ -74,7 +83,7 @@ function ChallengeDemoContent(): JSX.Element {
             ...p,
             position: sefirahParam,
             zodiacSign: 'aries' as ZodiacSignKey,
-            hand: [0, 1, 2] as readonly number[],
+            hand: (modal ? [0, 1, 2, 3, 4] : [0, 1, 2]) as readonly number[],
             sparksHeld: new Set(['chesed', 'tiferet']) as ReadonlySet<'chesed' | 'tiferet'>,
             stats: { ...p.stats, strength: 12 },
           }
@@ -88,7 +97,7 @@ function ChallengeDemoContent(): JSX.Element {
       pendingModifiers: EMPTY_PENDING_MODIFIERS,
       lastOutcome: undefined,
     };
-  }, [sefirahParam]);
+  }, [sefirahParam, modal]);
 
   // Sefirah / door / shortcut switches re-mount the hook so each
   // demo variant gets a fresh seeded RNG and a clean GameState.
@@ -160,8 +169,12 @@ function ChallengeDemoContent(): JSX.Element {
       </p>
 
       {open ? (
-        <div data-demo-canvas className="mx-auto mt-8 max-w-md">
+        <div
+          data-demo-canvas
+          className={modal ? ENCOUNTER_BACKDROP_CLASS : 'mx-auto mt-8 max-w-md'}
+        >
           <EncounterScreen
+            {...(modal ? { className: ENCOUNTER_DIALOG_CLASS } : {})}
             context={context}
             rng={rng}
             mode="hot-seat"
