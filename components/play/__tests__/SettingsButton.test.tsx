@@ -10,6 +10,7 @@ import {
   MUSIC_ENABLED_STORAGE_KEY,
 } from '@/lib/sound/settings';
 import { CARD_SKIN_STORAGE_KEY, CardSkinSettingsProvider } from '@/lib/settings/card-skin';
+import { PANTHEON_STORAGE_KEY, PantheonSettingsProvider } from '@/lib/settings/pantheon';
 import { TEST_CARD_SKIN } from '@/lib/settings/__tests__/test-card-skin';
 import { DEFAULT_CARD_SKIN_ID, cardSkinById, type CardSkin } from '@/data/skins/cards';
 
@@ -258,13 +259,24 @@ describe('SettingsButton — Card art radio group (#423)', () => {
 
   it('arrow keys in the Card art group leave the pantheon alone', async () => {
     const user = userEvent.setup();
-    renderWithSkins(TWO_SKINS);
-    const { first } = radios(await openCardArtGroup(user));
+    // A real pantheon provider: with the no-op stub this could not fail.
+    render(
+      <SoundSettingsProvider>
+        <PantheonSettingsProvider>
+          <CardSkinSettingsProvider skins={TWO_SKINS}>
+            <SettingsButton />
+          </CardSkinSettingsProvider>
+        </PantheonSettingsProvider>
+      </SoundSettingsProvider>,
+    );
+    const { first, second } = radios(await openCardArtGroup(user));
     const pantheon = screen.getByRole('radiogroup', { name: 'Pantheon' });
     const checkedBefore = within(pantheon).getByRole('radio', { checked: true });
     first.focus();
     await user.keyboard('{ArrowDown}');
+    expect(second).toHaveAttribute('aria-checked', 'true');
     expect(within(pantheon).getByRole('radio', { checked: true })).toBe(checkedBefore);
+    expect(localStorage.getItem(PANTHEON_STORAGE_KEY)).toBeNull();
   });
 
   it('only the selected skin is a tab stop', async () => {
