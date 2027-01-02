@@ -62,3 +62,27 @@ indicator, the same kind of defect this ticket removes.
   local Supabase project name, so two sessions running the integration
   stage at once stop each other's stack.
 **Commit(s):** `c00eeb5..f370e9f`
+
+## 2027-01-02T07:41:16-05:00 — push 1, continued: the toast fix did not apply
+
+**Pushed:** Same push as the entries above. `GameEventToast` picks
+between two whole class strings. Its tests and the play-screen layout
+test compare whole class tokens.
+**Why:** code-reviewer's second pass said fix. The entry above is wrong
+where it says the toast starts at 6.25rem: the class string was
+`justify-center${belowActionBar ? ' md:top-[6.25rem]' : ''}`, and
+`prettier-plugin-tailwindcss` trimmed the fragment's leading space on
+format. The result was one token, `justify-centermd:top-[6.25rem]`, so
+the toast kept `top-4` and lost its centring on every layout, phones
+included.
+**Notes:**
+- Never splice a class fragment onto a template with a leading space in
+  this repo; the formatter removes it. Use whole literals.
+- The first tests matched `/md:top-\[6\.25rem\]/` against the class
+  attribute, which also matches inside the fused token. Assert
+  `classList` members.
+- The toast's position under a real peer event is not rendered in any
+  test: it needs a second client. The check is the class tokens plus
+  arithmetic (100 px against a bar that ends at 94 px below lg and at
+  78 px from lg).
+**Commit(s):** `af839f4..447adc1`
