@@ -1,8 +1,9 @@
 # Typography
 
 The type stack for Sparks of Kether. Three families, three jobs. All
-self-hosted via `next/font/google`; all OFL-licensed; no runtime CDN
-fetch.
+self-hosted with `next/font/local` from font files in `app/fonts/`; all
+OFL-licensed; nothing is fetched from a font CDN, at build time or at
+run time.
 
 | Token | Family | Role |
 |---|---|---|
@@ -10,8 +11,8 @@ fetch.
 | `font-sans` | **Inter** | Body text, UI labels, buttons, captions. Disappears at small sizes. |
 | `font-hebrew` | **Frank Ruhl Libre** | All Hebrew. The face Sefaria uses for digital Hebrew reading. |
 
-The CSS variables come from `app/layout.tsx`; the Tailwind aliases live
-in `tailwind.config.ts`. Components use the utility classes
+The CSS variables come from `app/fonts/index.ts`, which `app/layout.tsx`
+sets on `<html>`; the Tailwind aliases live in `tailwind.config.ts`. Components use the utility classes
 (`font-display` / `font-sans` / `font-hebrew`); they should never
 import `next/font` directly.
 
@@ -38,7 +39,7 @@ Fraunces ships with an `opsz` axis (~9–144). Larger optical sizes
 have higher contrast and more dramatic detail; smaller sizes mellow
 toward neutrality. Browsers pick `opsz` automatically based on the
 rendered size when `font-optical-sizing: auto` is the default — which
-it is for `next/font/google` variable fonts.
+it is for the variable font files in `app/fonts/`.
 
 If you need to override (rarely), use the CSS:
 
@@ -83,7 +84,7 @@ and optical-size axis.
 Backup option considered: **Cormorant Garamond**. More conservative
 Garamond-elegance, ship-it-safe. We went with Fraunces; if a future
 review finds Fraunces too expressive in body-of-card contexts, swap to
-Cormorant Garamond — same OFL, same `next/font/google` ergonomics —
+Cormorant Garamond — same OFL, a variable font on Google Fonts too —
 and update this doc.
 
 Hebrew was swapped from Noto Sans Hebrew to Frank Ruhl Libre in the
@@ -93,13 +94,16 @@ what Sefaria ships in production.
 
 ## What NOT to do
 
-- Don't import a font from `next/font/google` outside `app/layout.tsx`.
-  The CSS variables on the `<html>` tag are the single source of
+- Don't load a font outside `app/fonts/index.ts`, and never with
+  Next's Google font loader or from a font CDN: the font is then
+  fetched when the dev server or the build starts, and one failed
+  request renders a fallback font (#438; `tests/ci/self-hosted-fonts.test.ts` fails on
+  it). The CSS variables on the `<html>` tag are the single source of
   truth.
 - Don't hard-code font family names in `style={}` inline. Use the
   Tailwind utility (`font-display`).
 - Don't add a fourth family without updating this doc and adding the
-  Tailwind alias in lockstep with the `next/font` import.
+  Tailwind alias in lockstep with `app/fonts/index.ts`.
 - Don't pull a foundry-licensed face (Klim, Pangram, Production Type)
   unless we have an explicit license. The current stack is OFL across
   the board so the project ships without a foundry decision blocking

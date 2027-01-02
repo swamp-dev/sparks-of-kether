@@ -18,11 +18,10 @@ import { test, expect, type Page } from '@playwright/test';
  * image (`pnpm e2e:ci` locally, the `end-to-end (playwright)` job on
  * hosted CI). The image fixes Chromium, its system libraries and the
  * system fonts, so the baselines, a local run and a hosted run all
- * render the same pixels. The app's web fonts still come from Google
- * Fonts when the dev server compiles: if a run could not reach it, the
- * text is in a fallback font, and such a run must never produce
- * baselines. A plain `pnpm e2e` on the host skips this spec: the
- * host's fonts differ, and a diff there says nothing about the change.
+ * render the same pixels. The app's web fonts are files in
+ * `app/fonts/` (#438), so no run depends on a font download. A plain
+ * `pnpm e2e` on the host skips this spec: the host's fonts differ, and
+ * a diff there says nothing about the change.
  *
  * Update workflow when an intentional UI change ships:
  *

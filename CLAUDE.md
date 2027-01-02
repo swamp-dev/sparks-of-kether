@@ -156,9 +156,9 @@ auto-run.
   server, and it is the only place the visual-regression baselines are
   compared. After an intended UI change, regenerate them with
   `pnpm e2e:ci visual-regression --update-snapshots`, look at the new
-  images, and commit them in the same PR. The dev server downloads the
-  web fonts from Google Fonts; a run without network renders fallback
-  fonts, fails the text baselines, and must never produce new ones.
+  images, and commit them in the same PR. The web fonts are files in
+  `app/fonts/`, so the run needs no network once the image is pulled
+  (`E2E_OFFLINE=1 pnpm e2e:ci` runs it with none).
 
 Skip flags for `ci:local` (local-iteration escape hatches, never set
 on the definitive pre-merge run):

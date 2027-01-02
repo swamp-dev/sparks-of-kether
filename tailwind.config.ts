@@ -51,7 +51,7 @@ const config: Config = {
         separation: '#1a1a1a',
       },
       fontFamily: {
-        // Loaded via next/font in app/layout.tsx — all self-hosted.
+        // Loaded via next/font/local in app/fonts/index.ts — all self-hosted.
         // See `docs/typography.md` for stack rationale (Fraunces / Inter /
         // Frank Ruhl Libre).
         // Fallbacks intentionally exclude CDN-resolvable font names
