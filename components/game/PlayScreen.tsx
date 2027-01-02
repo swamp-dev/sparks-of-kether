@@ -781,74 +781,18 @@ export function PlayScreen({
             className="flex flex-col items-center gap-4 lg:gap-3"
           >
             {/*
-          #579: free-floating Hand. Pre-#579 the Hand sat as inline-flow
-          at the bottom of this column under the #411 fit-on-screen
-          budget; the wrapper had `lg:h-[calc(100vh-388px)]` because
-          the below-Tree stack reserved ~388 px for action bar + Hand
-          fan + padding. Post-#579 the Hand is a `position: fixed`
-          overlay that floats over the Tree, so the Tree no longer
-          competes with it for vertical space. The new budget reserves
-          only ~180 px for the action bar + a small breathing margin
-          above the floating Hand's rest band. The cap rises to
-          `max-h-[640px]` so the Tree dominates as the centerpiece on
-          taller viewports.
-          Below lg the wrapper stays `w-full max-w-xl` — mobile layout
-          is explicitly preserved here (#466 owns the mobile tab
-          pattern, which will likely revisit the floating-Hand mobile
-          story alongside it).
-          The wrapper goes here rather than on TreeBoard's prop
-          because TreeBoard's own root has `inline-block` +
-          `style={{width:'100%'}}` shipped behaviour — height
-          constraints from outside fire correctly through it, but
-          `inline-block` would defeat the aspect-ratio sizing if
-          applied to the wrapper itself.
-        */}
-            <div className="w-full max-w-2xl lg:aspect-[400/620] lg:h-[calc(100vh-120px)] lg:max-h-[820px] lg:w-auto lg:max-w-none">
-              <TreeBoard
-                state={turn.state}
-                {...(activePlayer ? { activePlayerId: activePlayer.id } : {})}
-                {...(isMyTurn ? { onPathClick: handlePathClick } : {})}
-                // #384: opens an inline popover instead of navigating to
-                // the Codex detail page (which would strand the player
-                // off-game with no return-to-game affordance).
-                onSefirahClick={(key) => setOpenSefirah(key)}
-                // #129: only highlight paths during the move phase. Once
-                // the player has moved, the board is decorative until the
-                // next turn begins; the action panel below carries the
-                // available affordances (End Turn, etc.).
-                movesEnabled={turn.phase === 'move' && isMyTurn}
-                // #312 + #405: light the corresponding paths on the Tree
-                // when the player is considering a card. The signal source
-                // is `hoveredCard` (mouse / focus) with `selectedCard` as
-                // a sticky fallback — a clicked card stays lit even when
-                // the mouse moves to the Tree. Active across all phases
-                // except `'challenge'` (the resolution moment) so the
-                // path-light doesn't compete with movement animation. The
-                // `'move'` phase covers both the pre-move card evaluation
-                // and (post-#503) the post-Meditate review window where
-                // the player is considering whether to play a freshly
-                // drawn card.
-                {...((): { highlightedCard?: number } => {
-                  if (turn.phase === 'challenge') return {};
-                  // #412: drag wins over hover wins over select. While
-                  // a card is mid-drag the pointer has left the card
-                  // (it's hovering over the Tree), so `hoveredCard` is
-                  // undefined; without this precedence the path-light
-                  // would drop the moment the gesture leaves the hand.
-                  const effective = draggingCard ?? hoveredCard ?? selectedCard;
-                  return effective === undefined ? {} : { highlightedCard: effective };
-                })()}
-                className="w-full"
-              />
-            </div>
-            {/*
-          z-40 paints above the floating Hand (z-30, fixed); pointer-events-none
-          lets the Hand's peek zone receive clicks. Only the button group
-          restores pointer-events-auto — the label spans are display-only.
+          #428: the action bar sits above the Tree, out of the floating
+          Hand's footprint. Below the Tree it shared the viewport's
+          bottom band with the Hand (fixed, z-30): card names showed
+          through the bar at rest, and the bar's text was printed
+          across the raised cards. Up here the two never share pixels,
+          so the bar needs no z-index or pointer-events handling.
+          `lg:py-2` keeps it one 62 px row; the Tree's height budget
+          below counts on that.
         */}
             <div
               data-action-bar
-              className="pointer-events-none relative z-40 flex w-full max-w-xl flex-col items-stretch gap-2 rounded border border-veil/20 bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-0"
+              className="flex w-full max-w-2xl flex-col items-stretch gap-2 rounded border border-veil/20 bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-0 lg:py-2"
             >
               <span className="text-xs uppercase tracking-widest opacity-60" data-phase-hint>
                 {phaseHint(turn.phase)}
@@ -867,7 +811,7 @@ export function PlayScreen({
                   </span>
                 </span>
               )}
-              <div className="pointer-events-auto flex gap-2">
+              <div className="flex gap-2">
                 {turn.phase === 'move' && turn.state.players.length > 1 ? (
                   <button
                     type="button"
@@ -922,6 +866,64 @@ export function PlayScreen({
                   </button>
                 ) : null}
               </div>
+            </div>
+            {/*
+          #579: free-floating Hand. The Hand is a `position: fixed`
+          overlay anchored to the viewport's bottom edge; raised, it
+          floats over the Tree. At rest it peeks 72 px, and the Tree
+          must end above that band or Malkuth sits under the cards.
+          #428 budget at lg+, 164 px in all: 16 px top padding, the
+          62 px action bar, the 12 px gap, and the 72 px peek, plus
+          2 px of slack. (Before #428 the bar sat below the Tree and
+          the budget was 120 px, which left the bar under the peek.)
+          Below lg the wrapper stays `w-full max-w-xl` — mobile layout
+          is explicitly preserved here (#466 owns the mobile tab
+          pattern, which will likely revisit the floating-Hand mobile
+          story alongside it).
+          The wrapper goes here rather than on TreeBoard's prop
+          because TreeBoard's own root has `inline-block` +
+          `style={{width:'100%'}}` shipped behaviour — height
+          constraints from outside fire correctly through it, but
+          `inline-block` would defeat the aspect-ratio sizing if
+          applied to the wrapper itself.
+        */}
+            <div className="w-full max-w-2xl lg:aspect-[400/620] lg:h-[calc(100vh-164px)] lg:max-h-[820px] lg:w-auto lg:max-w-none">
+              <TreeBoard
+                state={turn.state}
+                {...(activePlayer ? { activePlayerId: activePlayer.id } : {})}
+                {...(isMyTurn ? { onPathClick: handlePathClick } : {})}
+                // #384: opens an inline popover instead of navigating to
+                // the Codex detail page (which would strand the player
+                // off-game with no return-to-game affordance).
+                onSefirahClick={(key) => setOpenSefirah(key)}
+                // #129: only highlight paths during the move phase. Once
+                // the player has moved, the board is decorative until the
+                // next turn begins; the action panel below carries the
+                // available affordances (End Turn, etc.).
+                movesEnabled={turn.phase === 'move' && isMyTurn}
+                // #312 + #405: light the corresponding paths on the Tree
+                // when the player is considering a card. The signal source
+                // is `hoveredCard` (mouse / focus) with `selectedCard` as
+                // a sticky fallback — a clicked card stays lit even when
+                // the mouse moves to the Tree. Active across all phases
+                // except `'challenge'` (the resolution moment) so the
+                // path-light doesn't compete with movement animation. The
+                // `'move'` phase covers both the pre-move card evaluation
+                // and (post-#503) the post-Meditate review window where
+                // the player is considering whether to play a freshly
+                // drawn card.
+                {...((): { highlightedCard?: number } => {
+                  if (turn.phase === 'challenge') return {};
+                  // #412: drag wins over hover wins over select. While
+                  // a card is mid-drag the pointer has left the card
+                  // (it's hovering over the Tree), so `hoveredCard` is
+                  // undefined; without this precedence the path-light
+                  // would drop the moment the gesture leaves the hand.
+                  const effective = draggingCard ?? hoveredCard ?? selectedCard;
+                  return effective === undefined ? {} : { highlightedCard: effective };
+                })()}
+                className="w-full"
+              />
             </div>
             {/*
              * #292/#503: post-Meditate a11y callout. Post-#503 Meditate
