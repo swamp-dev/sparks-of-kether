@@ -2120,6 +2120,34 @@ describe('EncounterScreen — Chesed gift prep UI (#332)', () => {
     expect(screen.getByText(/Chesed asks nothing/i)).toBeInTheDocument();
   });
 
+  it('does not offer a card already staged as a gift, and keeps the staged list (#347)', () => {
+    // The only card is promised to the ally: nothing left to pick, but
+    // the staged gift must stay visible and removable.
+    const base = makeChesedChallengeState();
+    const activeIdx = base.players.findIndex((p) => p.id === base.activePlayerId);
+    const ally = base.players.find((_, idx) => idx !== activeIdx);
+    const players = base.players.map((p, idx) =>
+      idx === activeIdx ? { ...p, hand: [1] as readonly number[] } : p,
+    );
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: {
+        ...base,
+        players,
+        pendingModifiers: {
+          ...EMPTY_PENDING_MODIFIERS,
+          giftCards: [{ arcanum: 1, recipientId: ally?.id ?? '' }],
+        },
+      },
+      context: { ...chesedContext, availableCardBurns: 1 },
+    });
+    expect(screen.queryByText(/Chesed asks nothing/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /add a gift/i }));
+    const picker = screen.getByLabelText('Select a card to gift');
+    expect(picker.querySelectorAll('[data-card-slot]')).toHaveLength(0);
+  });
+
   it('shows shell-blocked message when Shell of Chesed (Hoarding) is active', () => {
     const base = makeChesedChallengeState();
     renderEncounter({
