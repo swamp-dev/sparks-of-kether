@@ -34,9 +34,12 @@ questions for the owner, and the five filed tickets (#415–#419).
   #417 and #418 now test that the files exist first.
 - #418 and #419 wait for the owner's answers to Q5 and Q7. That block
   is in their Dependencies text only; there is no label.
-- `docs/plans/tarot-skins.md` (#410) did not exist when this was
-  pushed, so the tree section is written against "the shared skin
-  manifest (#410)".
+- `docs/plans/tarot-skins.md` (#410) decides the shared skin format.
+  It arrived after round 2, on the orchestrator's word, and this plan
+  and #415–#419 follow it: `TreeSkin` extends `SkinManifestBase`
+  (#422), manifests in `data/skins/tree/`, layers in
+  `public/skins/tree/<id>/`, licence files in `assets/skins/tree/<id>/`,
+  no packs, and tree credits on `/about` from #417 on.
 - The work crossed two sessions (a context rotation after round 1).
 
-**Commit(s):** `6a81917`, `d546359`, `9fa7268`
+**Commit(s):** `6a81917`, `d546359`, `9fa7268`, `a88f369`
