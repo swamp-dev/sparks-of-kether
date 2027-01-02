@@ -117,4 +117,12 @@ test(`${PLAYER_COUNT} hot-seat players play seed ${SEED} from setup to the Kethe
   // The win is the rule, not a label: Illumination clears Separation by 5.
   expect(result.finalIllumination).toBeGreaterThanOrEqual(result.finalSeparation + 5);
   expect(pageErrors, 'uncaught errors on the end screen').toEqual([]);
+
+  // #427: the summary is not a dead end. "Play again" starts a new
+  // game from the first setup screen, with the seed dropped.
+  const summary = page.locator('[data-journey-summary]');
+  await expect(summary.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '/');
+  await summary.getByRole('link', { name: 'Play again' }).click();
+  await expect(page.getByText('How many seekers?')).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
 });

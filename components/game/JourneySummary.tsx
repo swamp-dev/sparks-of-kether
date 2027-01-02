@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import { sefirot, zodiacSigns } from '@/data';
 import type { GameState } from '@/engine/types';
 import type { FinalThresholdResult } from '@/engine/endgame';
@@ -7,7 +8,11 @@ import type { FinalThresholdResult } from '@/engine/endgame';
  * brief breakdown and the per-player reflections collected during
  * the threshold ritual. Reflections are display-only — the engine
  * doesn't persist them; saving them to a journey log is a future
- * feature.
+ * feature. A player who wrote none gets no row, and with none at all
+ * the section is left out: hot-seat has no way to write one (#427).
+ *
+ * Every branch ends with "Play again" and "Home" — before #427 the
+ * page was a dead end that only a reload or a typed URL could leave.
  */
 
 interface JourneySummaryProps {
@@ -18,6 +23,61 @@ interface JourneySummaryProps {
 }
 
 const zodiacByKey = new Map(zodiacSigns.map((s) => [s.key, s]));
+
+/**
+ * Ring drawn round a stat dot whose own colour is lost on the dark
+ * panel. Only Binah needs it: its near-black (#1a1a1a) follows
+ * `reference/sefirot.md`, so the dot keeps the colour and the ring
+ * carries the 3:1 contrast. Chokmah's silver, as `ShellPanel` lifts
+ * Binah's copy.
+ */
+export const LOW_CONTRAST_DOT_RING = '#c0c0c0';
+const LOW_CONTRAST_DOTS: ReadonlySet<string> = new Set(['binah']);
+
+const ROOM_PATH_RE = /^\/rooms\/([^/]+)\//;
+
+/**
+ * Where "Play again" leads from the page at `pathname`. In a room it
+ * is the room's lobby, which owns the multiplayer reset; anywhere
+ * else it is a fresh hot-seat setup.
+ */
+export function playAgainHref(pathname: string): string {
+  const room = ROOM_PATH_RE.exec(pathname);
+  return room ? `/rooms/${room[1]}/lobby` : '/play';
+}
+
+const CONTROL_CLASS =
+  'rounded border px-6 py-3 font-display tracking-widest transition-colors focus-visible:outline-none focus-visible:ring-2';
+
+function SummaryControls(): JSX.Element {
+  // The summary only renders after play in the browser, never on the
+  // server, so reading the location here cannot mismatch hydration.
+  const pathname = typeof window === 'undefined' ? '/play' : window.location.pathname;
+  return (
+    <nav
+      aria-label="After the journey"
+      data-journey-controls
+      className="mt-8 flex flex-wrap justify-center gap-4"
+    >
+      {/* A plain anchor, not a <Link>: the hard navigation is what
+          resets the hot-seat setup state held in app/play/page.tsx. */}
+      <a
+        href={playAgainHref(pathname)}
+        data-action="play-again"
+        className={`${CONTROL_CLASS} border-illumination/40 text-illumination hover:border-illumination/70 hover:bg-illumination/10 focus-visible:ring-illumination/70`}
+      >
+        Play again
+      </a>
+      <Link
+        href="/"
+        data-action="home"
+        className={`${CONTROL_CLASS} border-veil/30 text-veil hover:border-veil/60 hover:bg-veil/10 focus-visible:ring-veil/70`}
+      >
+        Home
+      </Link>
+    </nav>
+  );
+}
 
 export function JourneySummary({
   state,
@@ -37,12 +97,17 @@ export function JourneySummary({
         <p className="mt-2 opacity-80">
           The ritual could not resolve: <code data-reason>{outcome.reason}</code>
         </p>
+        <SummaryControls />
       </section>
     );
   }
 
   const { status } = outcome.value;
   const finalState = outcome.value.state;
+  const written = state.players.flatMap((player) => {
+    const text = reflections[player.id]?.trim() ?? '';
+    return text === '' ? [] : [{ player, text }];
+  });
 
   return (
     <section
@@ -130,13 +195,22 @@ export function JourneySummary({
                 <dl className="space-y-1 text-left text-xs">
                   {sefirot.map((s) => {
                     const val = player.stats[s.stat];
+                    const ringed = LOW_CONTRAST_DOTS.has(s.key);
                     return (
                       <div key={s.key} className="flex items-center gap-2">
                         <span
                           data-sefirah-dot={s.key}
                           aria-hidden="true"
                           className="h-2 w-2 shrink-0 rounded-full"
-                          style={{ background: s.color, opacity: 0.75 }}
+                          style={
+                            ringed
+                              ? {
+                                  background: s.color,
+                                  opacity: 1,
+                                  boxShadow: `0 0 0 1px ${LOW_CONTRAST_DOT_RING}`,
+                                }
+                              : { background: s.color, opacity: 0.75 }
+                          }
                         />
                         <dt className="flex-1 opacity-60">{s.englishName}</dt>
                         <dd className="font-display tabular-nums">{val}</dd>
@@ -150,27 +224,32 @@ export function JourneySummary({
         </div>
       </div>
 
-      {/* Reflections */}
-      <h3 className="mt-8 font-display text-lg tracking-widest opacity-90">Reflections</h3>
-      <ul role="list" className="mt-3 space-y-2 text-left">
-        {state.players.map((player) => {
-          const text = reflections[player.id]?.trim() ?? '';
-          const sign = zodiacByKey.get(player.zodiacSign);
-          return (
-            <li
-              key={player.id}
-              data-reflection-of={player.id}
-              className="rounded border border-veil/20 p-3"
-            >
-              <p className="flex items-center gap-2 text-xs uppercase tracking-widest opacity-60">
-                {sign && <span aria-hidden="true">{sign.glyph}</span>}
-                {player.name}
-              </p>
-              <p className="mt-1 italic opacity-90">{text === '' ? '(silent)' : `"${text}"`}</p>
-            </li>
-          );
-        })}
-      </ul>
+      {/* Reflections — only the ones somebody wrote */}
+      {written.length > 0 && (
+        <>
+          <h3 className="mt-8 font-display text-lg tracking-widest opacity-90">Reflections</h3>
+          <ul role="list" className="mt-3 space-y-2 text-left">
+            {written.map(({ player, text }) => {
+              const sign = zodiacByKey.get(player.zodiacSign);
+              return (
+                <li
+                  key={player.id}
+                  data-reflection-of={player.id}
+                  className="rounded border border-veil/20 p-3"
+                >
+                  <p className="flex items-center gap-2 text-xs uppercase tracking-widest opacity-60">
+                    {sign && <span aria-hidden="true">{sign.glyph}</span>}
+                    {player.name}
+                  </p>
+                  <p className="mt-1 italic opacity-90">{`"${text}"`}</p>
+                </li>
+              );
+            })}
+          </ul>
+        </>
+      )}
+
+      <SummaryControls />
     </section>
   );
 }

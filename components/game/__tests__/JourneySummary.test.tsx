@@ -201,9 +201,7 @@ describe('playAgainHref (#427)', () => {
 describe('JourneySummary — reflections (#427)', () => {
   it('shows no Reflections section and no "(silent)" row when nobody wrote one', () => {
     const state = makeState({}, { players: TWO_PLAYERS });
-    render(
-      <JourneySummary state={state} outcome={makeWonOutcome()} reflections={{ p1: '   ' }} />,
-    );
+    render(<JourneySummary state={state} outcome={makeWonOutcome()} reflections={{ p1: '   ' }} />);
     expect(screen.queryByText('(silent)')).toBeNull();
     expect(screen.queryByText('Reflections')).toBeNull();
     expect(document.querySelectorAll('[data-reflection-of]').length).toBe(0);
