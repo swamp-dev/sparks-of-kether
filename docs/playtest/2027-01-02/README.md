@@ -2,9 +2,9 @@
 
 **Operator:** Claude (session start: `2027-01-02T06:02:15Z`).
 **Build:** `a64648e` on `docs/411-playtest-review-shipped-fixes` (`origin/main`
-when the playtest started; `main` has since gained #413, a test-only change).
+when the playtest started; `main` has since gained #413, a test-only change that closes #397).
 **Coverage:** scripted anchors (60 of 63 captures via `pnpm screenshots`) +
-freeform exploration (about 35 min, 81 captures): four seeded hot-seat
+freeform exploration (about 35 min, 76 captures): four seeded hot-seat
 games, 2 players (Aries, Taurus), desktop 1440x900 — game 1 `/play?seed=7`
 to the Final Threshold (12 turns), game 2 `/play?seed=375` from setup to the
 journey summary (48 turns, won), game 3 `/play?seed=375` to a player held at
@@ -15,21 +15,20 @@ mobile pass (375x667: encounter, play, home, setup, `/demo/final-threshold`,
 (all 3 viewports): the review spec's setup is stale, see bug 1. No game was
 lost, so the loss screen (#405) was not seen. #347 (setback strands the
 player) is known and in flight; no setback was accepted.
-**Captures:** 12 PNGs are committed next to this file, one for each finding
-that needs a picture; the tables and findings mark them with ✓. The other
-file names are a record of what the operator looked at: those PNGs were not
-committed (41 MB in all). Anchors can be regenerated with `pnpm screenshots`;
-the freeform ones by the repro steps.
+**Captures:** 12 PNGs are committed next to this file, a selection; the
+tables and findings mark them with ✓. The other file names are a record of
+what the operator looked at: those PNGs were not committed. Anchors can be
+regenerated with `pnpm screenshots`; the freeform ones by the repro steps.
 
 ## Verdict
 
 `ship-with-followups`. A hot-seat game can now be played from setup to an
 ending: the celebration after **Confirm closure** is the best moment in the
 game, and every shipped fix that could be replayed holds (#344, #345, #362,
-#394, #396). The weakest screens are the ones around that ending: the
+#369, #394, #396). The weakest screens are the ones around that ending: the
 Final Threshold is a panel of plain "Stage Victory" buttons, and the journey
-summary is a table with no way out. Of the 2026-10-14 list, 12 of 16 tickets
-are still open and still reproduce, so a first-time player meets the same
+summary is a table with no way out. Of the 2026-10-14 list, 14 of 16 tickets
+are still open and 12 of them still reproduce, so a first-time player meets the same
 confusions as in October: silent arrival at the Crown, Twists with no
 control, a modal taller than the screen. The promise of a cooperative game
 does not land yet: one player reaches the Crown early and sits out (8 turns
@@ -41,7 +40,7 @@ ritual, the avatars and the ending. Fun for two: not yet.
 
 Tickets from the 2026-10-14 playtest (#344–#359) plus later player-facing
 fixes closed by a merged PR. Verdict: **fixed**, **partly fixed**, **not
-fixed**, or **open** (no fix shipped; says whether it still reproduces).
+fixed**, or **open** (no fix shipped; says whether it still reproduces), or **not replayed** (says why).
 
 | Ticket | Shipped in | Verdict | Evidence |
 |---|---|---|---|
@@ -63,7 +62,7 @@ fixed**, or **open** (no fix shipped; says whether it still reproduces).
 | #354 verdict quote rendered twice | — | **Open, still reproduces.** | `pt-14-yesod-react-pass.png` |
 | #355 shed-to-cap flow | — | **Open, still reproduces.** Banner says "click ✕", the icon is a bin; End turn still needed after the discard; 6-card fan runs off the left edge. More under bug 3. | `pt-20-auto-stop-1.png`, `pt-21-shed-hover.png` |
 | #356 unlimited gifts farm Illumination | — | **Open, still reproduces.** Game 2, turn 20: Player 1 gave three cards to Player 2 in one turn, Illumination 10 → 11 → 12 → 13. The modal is still a list of card names. | `g2-08-gift-modal.png`, `g2-10-after-three-gifts.png` |
-| #357 stranded at Malkuth with one deck | — | **Open, seen.** Game 1: Player 2 sat at Malkuth turns 1–3 with no exit card. | |
+| #357 stranded at Malkuth with one deck | — | **Open, seen.** Game 1: Player 2 sat at Malkuth turns 1–3 with no exit card. | seen in game 1, no capture |
 | #358 blessing summary shows raw rolls | — | **Open, still reproduces.** Summary: Understanding 11, Strength 8, Harmony 10, Passion 7. In play (Aries): 9, 9, 12, 6. | `pt-05-blessing-summary-p1.png`, `pt-09-play-fresh.png` |
 | #359 sign carousel ignores arrow keys unfocused | — | **Open, still reproduces.** ArrowRight on load does nothing; focus is on `<body>` for both players. | `pt-02-sign-picker-p1.png`, `pt-06-sign-picker-p2.png` |
 
@@ -71,7 +70,8 @@ fixed**, or **open** (no fix shipped; says whether it still reproduces).
 
 Rubric: `design/ui-review.md` (V visual impact, F fun, T token consistency,
 D information density; 1–5). Anchors with no PNG here were scored from the
-`pnpm screenshots` run and not committed.
+`pnpm screenshots` run and not committed. Not scored separately: lobby,
+encounter pass, encounter fail, `/demo/final-threshold`.
 
 | Screen | V | F | T | D | Notes |
 |---|---|---|---|---|---|
@@ -107,10 +107,11 @@ D information density; 1–5). Anchors with no PNG here were scored from the
 New issues: not in the 2026-10-14 list. "Covered by" names an open ticket
 when one exists. No critical findings.
 
-1. **`pnpm screenshots` cannot capture the sign picker, and its `play` anchor is the ritual.**
+1. **`pnpm screenshots` cannot capture the sign picker.**
    - **Severity:** minor.
-   - **Screen:** `play-sign-picker` anchor, all 3 viewports (no PNG); `play-desktop.png`.
-   - **What's wrong:** `/play` now opens on "How many seekers?"; `awaitSignPicker` in `e2e/screenshots.review.spec.ts:91` waits for `[data-zodiac-sign-picker]` and times out. The anchor named `play` shows the blessing ritual, not the play surface.
+   - **Screen:** `play-sign-picker` anchor, all 3 viewports (no PNG).
+   - **What's wrong:** `/play` now opens on "How many seekers?"; `awaitSignPicker` in `e2e/screenshots.review.spec.ts:91` waits for `[data-zodiac-sign-picker]` and times out.
+   - **Expected:** the spec picks a player count, then captures the sign picker at all 3 viewports: 63 of 63.
    - **Repro:** `pnpm screenshots` → 3 failed, 60 passed.
    - **Covered by:** none found.
    - **Suggested ticket title:** `test(e2e): review spec must pick a player count before the sign picker`.
@@ -119,6 +120,7 @@ when one exists. No critical findings.
    - **Severity:** significant.
    - **Screen:** play, 1440x900 and the 1280 anchor — `pt-09-play-fresh.png`, `pt-21-shed-hover.png`, `play-mid-game-desktop.png`.
    - **What's wrong:** the fan sits under the action bar at rest (card names show through "PICK A CARD AND A PATH, OR MEDITATE") and over it when raised (the status text is printed across the card faces).
+   - **Expected:** the fan and the action bar never share pixels, at rest or raised.
    - **Repro:** start any game at desktop width; hover the hand.
    - **Covered by:** partly #355 (fan overflow); the overlap itself is not ticketed.
    - **Suggested ticket title:** `fix(play): hand fan and action bar overlap at desktop widths`.
@@ -127,6 +129,7 @@ when one exists. No critical findings.
    - **Severity:** significant.
    - **Screen:** play — `pt-20-auto-stop-1.png`, `pt-22-end-turn-while-shed-pending.png`.
    - **What's wrong:** "Shed 1 Card" covers the Malkuth node, a player token and the Shells heading; the status line still says "Pick a card and a path, or Meditate"; End turn is the highlighted button and does nothing when clicked, with no message.
+   - **Expected:** the banner sits clear of the Tree, the status line says a discard is owed, and End turn is disabled until it is paid.
    - **Repro:** Meditate to 6 cards, look at the screen, click End turn.
    - **Covered by:** #355 covers icon, copy and the extra click, not these.
    - **Suggested ticket title:** `fix(hand): shed-to-cap banner placement and a disabled End turn while a discard is owed`.
@@ -134,15 +137,17 @@ when one exists. No critical findings.
 4. **The roll read-outs leave out half the sum.**
    - **Severity:** significant.
    - **Screen:** encounter — `pt-12-encounter-yesod-prep.png` ✓, `pt-31-tiferet-react.png`, `pt-33-tiferet-retry-result.png`; Final Threshold — `g2-21-trial-1.png`.
-   - **What's wrong:** prep shows "PROJECTED 11 vs DC 12" for a check that is `d20 + 11 ≥ 12` and cannot fail, so a player burns cards they do not need. After a retry the number is off by one burn: the first Tiferet roll shows 13 (stat 7 + one burn = 10); the retry result shows 10 (7 + two burns = 13). The Threshold result line has the opposite fault: "rolled 6 vs DC 14 — passed", the d20 alone, which reads as a fail that passed; and the results list is gone once the closure window opens.
+   - **What's wrong:** prep shows "PROJECTED 11 vs DC 12" for a check that is `d20 + 11 ≥ 12` and cannot fail, so a player burns cards they do not need. In the result state the number is off by one burn: after the first Tiferet roll it shows 13 (stat 7 + one burn = 10), and after the retry it shows 10 (7 + two burns = 13). The Threshold result line has the opposite fault: "rolled 6 vs DC 14 — passed", the d20 alone, which reads as a fail that passed; and the results list is gone once the closure window opens.
+   - **Expected:** every read-out shows the whole sum (`d20 + stat + burns` vs DC), prep says when a check cannot fail, and the trial results stay in view.
    - **Repro:** any encounter; at Tiferet stage one burn, fail, retry with a second burn; roll any Kether trial.
-   - **Covered by:** none found.
+   - **Covered by:** partly #360 (the cause of the result-state number; #360 says nothing renders it after the roll, and Projected does). The prep line and the trial line are not ticketed.
    - **Suggested ticket title:** `fix(encounter): Projected and trial result lines must show the whole sum`.
 
 5. **Illumination reads past its maximum.**
    - **Severity:** significant.
    - **Screen:** play meters — `g2-10-after-three-gifts.png` (13 / 15), later "16 / 15", "22 / 15", and 25 at closure (`g2-22-closure-window.png` ✓).
    - **What's wrong:** the meter is labelled "/ 15" and the count goes on to 25; the bar is full from turn 26 of 48. The closure target was 6, so the last 20 turns of the game could not change the result. Gifts are most of it (#356).
+   - **Expected:** the read-out stops at its maximum, or the maximum is the number that matters for closure.
    - **Repro:** seed 375, 2 players; gift freely.
    - **Covered by:** cause partly #356 and #18; the read-out is not ticketed.
    - **Suggested ticket title:** `fix(meters): Illumination read-out exceeds its own maximum`.
@@ -150,7 +155,8 @@ when one exists. No critical findings.
 6. **Using a shortcut path adds no Separation; the rules say it does.**
    - **Severity:** significant (rules and code disagree; the owner picks which is right).
    - **Screen:** play meters, games 1 and 3 — `pt-36-kether-arrival-6000ms.png`.
-   - **What's wrong:** `design/mechanics.md:313` lists "Using a shortcut path" under "Separation rises (+1 each)". The engine charges Separation only for a failed check (`engine/events.ts:104`: 2 on a shortcut, else 1). The World to Yesod and The High Priestess to the Crown left Separation at 0.
+   - **What's wrong:** `design/mechanics.md:313` lists "Using a shortcut path" under "Separation rises (+1 each)"; § Shortcuts of the same file lists only the +2 for a failed check. For a shortcut, the engine charges Separation only when a check on it fails (`engine/events.ts:104`: 2 instead of 1); the move itself adds nothing. The World to Yesod and The High Priestess to the Crown left Separation at 0.
+   - **Expected:** the rules and the engine agree: +1 Separation on a shortcut move, or no such line in `design/mechanics.md`.
    - **Repro:** seed 7, play The World on path 32, pass Yesod: Separation stays 0.
    - **Covered by:** none found.
    - **Suggested ticket title:** `fix(engine): shortcut paths and the +1 Separation rule disagree`.
@@ -159,6 +165,7 @@ when one exists. No critical findings.
    - **Severity:** significant.
    - **Screen:** `g2-24-journey-summary.png` ✓.
    - **What's wrong:** the page has no button and no link. To play again the player must edit the URL or reload. "Reflections" shows "(silent)" for each player, with no way to write one in hot-seat. Understanding's dot is black on the dark panel.
+   - **Expected:** "Play again" and "Home" on the summary, and no "(silent)" rows where nobody could write.
    - **Repro:** win a game, Continue past the celebration.
    - **Covered by:** none found.
    - **Suggested ticket title:** `feat(end): journey summary needs "Play again" and "Home", and hides empty Reflections`.
@@ -167,6 +174,7 @@ when one exists. No critical findings.
    - **Severity:** minor.
    - **Screen:** `pt-09-play-fresh.png` ("Lovingkindness 11"), `play-mid-game-desktop.png` ("Lovingkindness 15").
    - **What's wrong:** the value of Lovingkindness is drawn on or past the right border.
+   - **Expected:** every stat name and value inside the panel border.
    - **Repro:** any game at 1280–1440 px.
    - **Covered by:** none found.
    - **Suggested ticket title:** `fix(play): stat sheet overflows on the longest stat name`.
@@ -175,6 +183,7 @@ when one exists. No critical findings.
    - **Severity:** significant.
    - **Screen:** `m-01-encounter-yesod-prep.png` ✓ (375x667).
    - **What's wrong:** the dialog is 877 px tall, its top at −105 px; the page scrolls 20 px. The title and DC are cut off above and the d20 starts at y = 655, so the one control that matters is out of sight. No release picker is open.
+   - **Expected:** title, DC and Roll in view at 375x667, with the dialog scrolling inside the viewport.
    - **Repro:** 375x667, arrive at any check Sefirah.
    - **Covered by:** #353 is the desktop case with the picker; this one needs no picker.
    - **Suggested ticket title:** `fix(encounter): dialog must scroll inside the viewport on a phone`.
@@ -183,6 +192,7 @@ when one exists. No critical findings.
     - **Severity:** minor.
     - **Screen:** `m-03-play.png` ✓, `m-04-play-hand-tab.png` ✓.
     - **What's wrong:** the Tree tab is 731 px tall in a 667 px viewport. The strip with the turn owner, the two meters and the Tree/Hand tabs sits at y = 686, so a player who has not scrolled sees no hand, no meters and no tab to reach them.
+    - **Expected:** turn owner, meters and the Tree/Hand tabs in view without scrolling.
     - **Repro:** 375x667, start a game.
     - **Covered by:** none found.
     - **Suggested ticket title:** `fix(mobile): play surface must fit the viewport with the HUD in view`.
@@ -191,28 +201,31 @@ when one exists. No critical findings.
     - **Severity:** minor.
     - **Screen:** play, 1440x900.
     - **What's wrong:** the two nodes and the tokens cover the line; 16 px of it can be clicked, under the 24 px of WCAG 2.5.8. Keyboard works.
+    - **Expected:** a target of at least 24x24 px that the nodes and tokens do not cover.
     - **Repro:** seed 7, select The World, try to click the path between Malkuth and Yesod.
     - **Covered by:** none found.
     - **Suggested ticket title:** `fix(tree): short paths need a hit target the tokens do not cover`.
 
 12. **Copy: "1 cards burned, +3 modifier".**
-    - **Severity:** minor. **Screen:** `pt-32-tiferet-retry-prep.png` ✓. **What's wrong:** plural with 1. **Repro:** retry after one burn. **Covered by:** none found.
+    - **Severity:** minor. **Screen:** `pt-32-tiferet-retry-prep.png` ✓. **What's wrong:** plural with 1. **Expected:** "1 card burned". **Repro:** retry after one burn. **Covered by:** none found.
     - **Suggested ticket title:** `fix(encounter): singular "1 card burned"`.
 
 13. **The retry block counts cards only.**
     - **Severity:** minor. **Screen:** `g2-12-chokmah-retry-prep.png`, `g2-13-chokmah-retry-spark-staged.png` ✓.
     - **What's wrong:** a first retry with nothing burned shows "0 cards burned, +0 modifier"; with one Spark staged it shows "0 cards burned, +5 modifier".
+    - **Expected:** the block names Sparks ("1 Spark burned, +5 modifier") and is hidden when nothing was burned.
     - **Repro:** fail a check with no burn, Retry, stage a Spark.
-    - **Covered by:** none found (left over from #362).
+    - **Covered by:** #365 (Sparks in the cumulative line); hiding the block when nothing was burned is not ticketed (left over from #362).
     - **Suggested ticket title:** `fix(encounter): retry summary names Sparks and hides when nothing was burned`.
 
 14. **Tiferet says "burn at least one card" while a Spark burn is also accepted.**
-    - **Severity:** minor. **Screen:** `auto-t4-p2-tiferet-prep.png`. **What's wrong:** the copy names cards only. **Repro:** arrive at Tiferet. **Covered by:** none found.
+    - **Severity:** minor. **Screen:** `auto-t4-p2-tiferet-prep.png`. **What's wrong:** the copy names cards only. **Expected:** "burn at least one card or Spark". **Repro:** arrive at Tiferet. **Covered by:** none found.
     - **Suggested ticket title:** `fix(encounter): required-burn copy names Sparks where a Spark counts`.
 
 15. **Chesed gift row: "Card 18 → Player 1", and a staged card is offered again.**
     - **Severity:** minor. **Screen:** `g2-04-chesed-gift-staged.png`, `g2-05-chesed-two-gifts.png` ✓.
     - **What's wrong:** the staged gift is named by number, not "The Moon". "Add a gift" then lists The Moon again, and stays on with every card staged. (Staging the same card twice was not tried.)
+    - **Expected:** the row reads "The Moon → Player 1"; a staged card is not offered again; "Add a gift" goes away when no card is left.
     - **Repro:** seed 375, turn 19, Chesed: Add a gift, The Moon, Player 1, Add a gift.
     - **Covered by:** none found.
     - **Suggested ticket title:** `fix(encounter): Chesed gift rows name the card and leave staged cards out`.
@@ -220,7 +233,8 @@ when one exists. No critical findings.
 16. **"Uncleared Sefirah" does not say whose.**
     - **Severity:** minor (docs).
     - **Screen:** encounter at Hod and Tiferet for Player 1 after Player 2 cleared both — `auto-t5-p1-hod-prep.png`, `auto-t11-p1-tiferet-prep.png`.
-    - **What's wrong:** clearing is per player by design (`engine/checks.ts:686`, `player.clearedSefirot`), and each player earns the Spark and +1 Illumination. `design/mechanics.md:237` says "When you arrive at an uncleared Sefirah", which reads as shared; the Tree marks one cleared state for all.
+    - **What's wrong:** clearing is per player by design (`engine/checks.ts:686`, `player.clearedSefirot`), and each player earns the Spark and +1 Illumination. `design/mechanics.md:237` says "When you arrive at an uncleared Sefirah", which reads as shared; the Tree pulses the node once, for whichever player cleared it, and keeps no mark.
+    - **Expected:** the rules say "a Sefirah you have not cleared".
     - **Repro:** seed 7; Player 2 clears Hod on turn 4; Player 1 arrives on turn 5.
     - **Covered by:** none found.
     - **Suggested ticket title:** `docs(mechanics): a Sefirah is cleared per player`.
@@ -229,6 +243,7 @@ when one exists. No critical findings.
     - **Severity:** minor.
     - **Screen:** `home-desktop.png`, `play-mid-game-desktop.png`, `arcana-13-desktop.png` (one covers the "Endings" keyword), `m-04-play-hand-tab.png` ✓.
     - **What's wrong:** two flat grey discs, about 14 px, are drawn above text and controls. They look like a layer of the atmosphere that lost its blur or its z-order.
+    - **Expected:** no disc above text or controls.
     - **Repro:** open any page.
     - **Covered by:** none found.
     - **Suggested ticket title:** `fix(atmosphere): grey discs render above page content`.
@@ -240,9 +255,9 @@ when one exists. No critical findings.
 3. **Beat:** the Final Threshold itself. **What was missing:** the last test of the game is a card with "Stage Victory", "Stage Beauty" text buttons and a yellow Roll; no avatar, no voice, no Spark icons, and the trial passed on a roll of 6. **What would make it land:** the Spark tokens of `/demo/tokens` in place of the buttons, and the trial's Sefirah avatar. **Reference:** `design/final-threshold.md`, `docs/screens.md`.
 4. **Beat:** a check resolves. **What was missing:** the avatar portrait is replaced by a small letter disc in the result state, and the verdict is printed twice; the face that just judged you leaves at the moment of judgment. **What would make it land:** keep the portrait, one verdict line. **Reference:** #354, `docs/screens.md` (encounter).
 5. **Beat:** Shells. **What was missing:** icons light up in the Shells panel (one after Yesod, three by turn 5) with no moment and no explanation. **What would make it land:** a short beat when a Shell wakes, naming it and what it does. **Reference:** `design/shells.md`; #378, #385, #386 (open).
-6. **Beat:** clearing a Sefirah. **What was missing:** the node on the Tree looks the same after it is cleared. **What would make it land:** a lit or ringed node, per player. **Reference:** `docs/motion.md` (glow scale).
+6. **Beat:** clearing a Sefirah. **What was missing:** after one short pulse the node on the Tree looks the same as before. **What would make it land:** a lit or ringed node, per player. **Reference:** `docs/motion.md` (glow scale).
 7. **Beat:** checks in general. **What was missing:** risk. With `d20 + stat` and stats of 7–17 against DC 12–16, every one of the 16 distinct first rolls in the driver logs passed (game 3 repeats 7 of game 2's), and the two fails seen by hand (Tiferet `11 vs 14`, Chokmah `10 vs 14`) cost one burn each. **What would make it land:** a Projected line that shows the odds, and DCs that leave a real chance to fail; the numbers belong to the balance pass. **Reference:** #18 (balance), `design/mechanics.md`.
-8. **Beat:** giving a card. **What was missing:** a gift is the cooperative act of the game and it is a two-click text list that pays +1 Illumination each time; the receiver sees nothing. **What would make it land:** the card art in the modal, which paths it opens for the receiver, and a beat on the receiver's next turn. **Reference:** #356, `design/mechanics.md` § Gifts.
+8. **Beat:** giving a card. **What was missing:** a gift is the cooperative act of the game and it is a two-click text list that pays +1 Illumination each time; the receiver sees nothing. **What would make it land:** the card art in the modal, which paths it opens for the receiver, and a beat on the receiver's next turn. **Reference:** #356 (card art and opened paths), #314 (transfer animation), `design/mechanics.md` § Gifts.
 9. **Beat:** blessing ritual. **What worked:** the per-Sefirah lines ("Initiation is itself a form of belonging…") and "Hasten the rite" are good; the summary after it is a bare table in the top third of an empty screen (`pt-05-blessing-summary-p1.png`). **What would make it land:** show the summary on the avatar's panel, with the blessed values the game will use (#358). **Reference:** `docs/screens.md`.
 10. **Beat:** Meditate → 6 cards → shed. **What was missing:** a player with no exit card spends turn after turn drawing and shedding (three turns at Hod in game 1); "Pillar streak severity 1/3" is jargon nobody explains. **What would make it land:** a plain line for the streak ("three moves in a row on one pillar add 1 Separation") and a way out of a hand with no exit card. **Reference:** #357, #355, `design/mechanics.md` § Pillar balance.
 
@@ -251,7 +266,7 @@ when one exists. No critical findings.
 - **Bug fixes**
   - `fix(encounter): dialog must scroll inside the viewport on a phone` (bug 9; do it with #353).
   - `feat(end): journey summary needs "Play again" and "Home", and hides empty Reflections` (bug 7).
-  - `fix(encounter): Projected and trial result lines must show the whole sum` (bug 4).
+  - `fix(encounter): Projected and trial result lines must show the whole sum` (bug 4; do it with #360).
   - `fix(engine): shortcut paths and the +1 Separation rule disagree` (bug 6; needs the owner's ruling).
   - `fix(meters): Illumination read-out exceeds its own maximum` (bug 5; settle with #356).
   - `fix(play): hand fan and action bar overlap at desktop widths` (bug 2).
@@ -259,7 +274,7 @@ when one exists. No critical findings.
   - `fix(mobile): play surface must fit the viewport with the HUD in view` (bug 10).
   - `fix(tree): short paths need a hit target the tokens do not cover` (bug 11).
   - `fix(play): stat sheet overflows on the longest stat name` (bug 8).
-  - `fix(encounter): encounter copy — "1 card burned", Sparks in the retry summary and in the required-burn line` (bugs 12, 13, 14, one ticket).
+  - `fix(encounter): encounter copy — "1 card burned", Sparks in the retry summary and in the required-burn line` (bugs 12, 13, 14, one ticket; do it with #365).
   - `fix(encounter): Chesed gift rows name the card and leave staged cards out` (bug 15).
   - `fix(atmosphere): grey discs render above page content` (bug 17).
   - `test(e2e): review spec must pick a player count before the sign picker` (bug 1).
@@ -267,12 +282,12 @@ when one exists. No critical findings.
 - **Feel and polish**
   - `feat(threshold): Spark tokens and the trial's avatar on the Final Threshold` (feel 3).
   - `feat(tree): show cleared Sefirot on the Tree, per player` (feel 6).
-  - `feat(gift): card art, opened paths and a receiver beat in the gift flow` (feel 8; part of #356).
   - `feat(end): celebration line reflects what the team spent` (feel 2).
 - **Deferred / out-of-scope**
-  - Already ticketed and still open, no new ticket: #346, #348, #349, #350 (add the About page), #351, #352 (add the stale banner at Chesed), #353, #354, #355, #356, #357, #358, #359; #347 and #405 not replayed.
+  - Already ticketed and still open, no new ticket: #346, #348, #349 (add the confirm before the step, feel 1), #350, #351, #352 (add the stale banner at Chesed), #353, #354, #355, #356, #357, #358, #359; #347 and #405 not replayed.
   - #376 cannot be replayed by hand; a seeded e2e fixture would be the way to see the `stranded` loss screen, together with #405.
-  - A turn cannot be passed: with no move made there is no End turn, only Meditate. Seen once (game 3, Player 2); may be intended.
+  - Feel 8: no new ticket. #356 already asks for card art and opened paths; add the receiver's next-turn beat to it (#314 covers the transfer animation).
+  - A turn cannot be passed: with no move made there is no End turn, only Meditate. Seen once (game 3, Player 2). Already in the scope of #357.
   - Balance (feel 7) belongs to #18.
 
-Total: 19 proposed tickets (15 bugs, 4 polish, 4 deferred notes with no ticket).
+Total: 18 proposed tickets (15 bugs, 3 polish). The 5 deferred notes add no ticket.
