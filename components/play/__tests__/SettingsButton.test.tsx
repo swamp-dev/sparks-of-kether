@@ -9,6 +9,10 @@ import {
   SFX_ENABLED_STORAGE_KEY,
   MUSIC_ENABLED_STORAGE_KEY,
 } from '@/lib/sound/settings';
+import { CARD_SKIN_STORAGE_KEY, CardSkinSettingsProvider } from '@/lib/settings/card-skin';
+import { PANTHEON_STORAGE_KEY, PantheonSettingsProvider } from '@/lib/settings/pantheon';
+import { TEST_CARD_SKIN } from '@/lib/settings/__tests__/test-card-skin';
+import { DEFAULT_CARD_SKIN_ID, cardSkinById, type CardSkin } from '@/data/skins/cards';
 
 function expectNoViolations(results: AxeResults): void {
   if (results.violations.length === 0) return;
@@ -144,6 +148,159 @@ describe('SettingsButton', () => {
     const { container } = renderWithProvider();
     expectNoViolations(await axe(container));
     await user.click(screen.getByRole('button', { name: /settings/i }));
+    expectNoViolations(await axe(container));
+  });
+});
+
+/**
+ * The "Card art" radio group (#423). Built from the skins the card skin
+ * provider lists, so these tests inject a second skin beside the default.
+ */
+describe('SettingsButton — Card art radio group (#423)', () => {
+  const defaultSkin = cardSkinById(DEFAULT_CARD_SKIN_ID);
+  const TWO_SKINS: readonly CardSkin[] = [defaultSkin, TEST_CARD_SKIN];
+
+  function renderWithSkins(skins: readonly CardSkin[]): ReturnType<typeof render> {
+    return render(
+      <SoundSettingsProvider>
+        <CardSkinSettingsProvider skins={skins}>
+          <SettingsButton />
+        </CardSkinSettingsProvider>
+      </SoundSettingsProvider>,
+    );
+  }
+
+  async function openCardArtGroup(user: ReturnType<typeof userEvent.setup>): Promise<HTMLElement> {
+    await user.click(screen.getByRole('button', { name: /settings/i }));
+    return within(screen.getByRole('dialog')).getByRole('radiogroup', { name: 'Card art' });
+  }
+
+  function radios(group: HTMLElement): { first: HTMLElement; second: HTMLElement } {
+    return {
+      first: within(group).getByRole('radio', { name: defaultSkin.name }),
+      second: within(group).getByRole('radio', { name: TEST_CARD_SKIN.name }),
+    };
+  }
+
+  beforeEach(() => {
+    localStorage.clear();
+    setReducedMotion(false);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('shows the Card art group only when more than one skin is registered', async () => {
+    const user = userEvent.setup();
+    const one = renderWithSkins([defaultSkin]);
+    await user.click(screen.getByRole('button', { name: /settings/i }));
+    expect(screen.getByRole('radiogroup', { name: 'Pantheon' })).toBeInTheDocument();
+    expect(screen.queryByRole('radiogroup', { name: 'Card art' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Card art')).not.toBeInTheDocument();
+    one.unmount();
+
+    renderWithSkins(TWO_SKINS);
+    const group = await openCardArtGroup(user);
+    expect(within(group).getAllByRole('radio')).toHaveLength(2);
+  });
+
+  it('hides the Card art group without a card skin provider', async () => {
+    const user = userEvent.setup();
+    renderWithProvider();
+    await user.click(screen.getByRole('button', { name: /settings/i }));
+    expect(screen.queryByRole('radiogroup', { name: 'Card art' })).not.toBeInTheDocument();
+  });
+
+  it('lists each skin by name, with the default selected', async () => {
+    const user = userEvent.setup();
+    renderWithSkins(TWO_SKINS);
+    const { first, second } = radios(await openCardArtGroup(user));
+    expect(first).toHaveAttribute('aria-checked', 'true');
+    expect(second).toHaveAttribute('aria-checked', 'false');
+  });
+
+  it('selects the stored skin', async () => {
+    localStorage.setItem(CARD_SKIN_STORAGE_KEY, TEST_CARD_SKIN.id);
+    const user = userEvent.setup();
+    renderWithSkins(TWO_SKINS);
+    const { first, second } = radios(await openCardArtGroup(user));
+    expect(first).toHaveAttribute('aria-checked', 'false');
+    expect(second).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('clicking a skin selects it and persists the choice', async () => {
+    const user = userEvent.setup();
+    renderWithSkins(TWO_SKINS);
+    const { first, second } = radios(await openCardArtGroup(user));
+    await user.click(second);
+    expect(second).toHaveAttribute('aria-checked', 'true');
+    expect(first).toHaveAttribute('aria-checked', 'false');
+    expect(localStorage.getItem(CARD_SKIN_STORAGE_KEY)).toBe(TEST_CARD_SKIN.id);
+  });
+
+  it('arrow keys move the choice and the focus, and wrap', async () => {
+    const user = userEvent.setup();
+    renderWithSkins(TWO_SKINS);
+    const { first, second } = radios(await openCardArtGroup(user));
+    first.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(second).toHaveAttribute('aria-checked', 'true');
+    expect(document.activeElement).toBe(second);
+    await user.keyboard('{ArrowRight}');
+    expect(first).toHaveAttribute('aria-checked', 'true');
+    expect(document.activeElement).toBe(first);
+    await user.keyboard('{ArrowUp}');
+    expect(second).toHaveAttribute('aria-checked', 'true');
+    await user.keyboard('{ArrowLeft}');
+    expect(first).toHaveAttribute('aria-checked', 'true');
+    expect(localStorage.getItem(CARD_SKIN_STORAGE_KEY)).toBe(DEFAULT_CARD_SKIN_ID);
+  });
+
+  it('arrow keys in the Card art group leave the pantheon alone', async () => {
+    const user = userEvent.setup();
+    // A real pantheon provider: with the no-op stub this could not fail.
+    render(
+      <SoundSettingsProvider>
+        <PantheonSettingsProvider>
+          <CardSkinSettingsProvider skins={TWO_SKINS}>
+            <SettingsButton />
+          </CardSkinSettingsProvider>
+        </PantheonSettingsProvider>
+      </SoundSettingsProvider>,
+    );
+    const { first, second } = radios(await openCardArtGroup(user));
+    const pantheon = screen.getByRole('radiogroup', { name: 'Pantheon' });
+    const checkedBefore = within(pantheon).getByRole('radio', { checked: true });
+    first.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(second).toHaveAttribute('aria-checked', 'true');
+    expect(within(pantheon).getByRole('radio', { checked: true })).toBe(checkedBefore);
+    expect(localStorage.getItem(PANTHEON_STORAGE_KEY)).toBeNull();
+  });
+
+  it('only the selected skin is a tab stop', async () => {
+    const user = userEvent.setup();
+    renderWithSkins(TWO_SKINS);
+    const { first, second } = radios(await openCardArtGroup(user));
+    expect(first).toHaveAttribute('tabindex', '0');
+    expect(second).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('an unknown stored id leaves the default skin selected and reachable by Tab', async () => {
+    localStorage.setItem(CARD_SKIN_STORAGE_KEY, '__test_unknown_card_skin__');
+    const user = userEvent.setup();
+    renderWithSkins(TWO_SKINS);
+    const { first, second } = radios(await openCardArtGroup(user));
+    expect(first).toHaveAttribute('aria-checked', 'true');
+    expect(first).toHaveAttribute('tabindex', '0');
+    expect(second).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('is axe-clean with the Card art group shown', async () => {
+    const user = userEvent.setup();
+    const { container } = renderWithSkins(TWO_SKINS);
+    await openCardArtGroup(user);
     expectNoViolations(await axe(container));
   });
 });

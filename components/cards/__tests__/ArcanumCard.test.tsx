@@ -1,8 +1,10 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { render } from '@testing-library/react';
 import { ArcanumCard } from '../ArcanumCard';
 import { arcana, letterByKey } from '@/data';
+import { DEFAULT_CARD_SKIN_ID, cardSkinById } from '@/data/skins/cards';
 import type { CardSkin } from '@/data/skins/cards';
+import { CARD_SKIN_STORAGE_KEY, CardSkinSettingsProvider } from '@/lib/settings/card-skin';
 
 // The URL each card rendered before skins existed (#422): the contents of
 // the deleted rw-image-map.ts, frozen here so the default art cannot move.
@@ -170,5 +172,35 @@ describe('ArcanumCard — card skins', () => {
     expect(img?.getAttribute('height')).toBe('313');
     expect(img?.getAttribute('filter')).toMatch(/^url\(#/);
     expect(container.querySelector('rect[fill-opacity="0.12"]')).not.toBeNull();
+  });
+});
+
+describe('ArcanumCard — the active skin from settings (#423)', () => {
+  const skins = [cardSkinById(DEFAULT_CARD_SKIN_ID), testSkin];
+
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('renders the art of the active skin from settings', () => {
+    localStorage.setItem(CARD_SKIN_STORAGE_KEY, testSkin.id);
+    const { container } = render(
+      <CardSkinSettingsProvider skins={skins}>
+        <ArcanumCard number={0} />
+      </CardSkinSettingsProvider>,
+    );
+    const img = container.querySelector('image[href]');
+    expect(img?.getAttribute('href')).toBe('/skins/cards/test-deck/fool.svg');
+    expect(img?.hasAttribute('filter')).toBe(false);
+  });
+
+  it('prefers the `skin` prop to the active skin', () => {
+    localStorage.setItem(CARD_SKIN_STORAGE_KEY, testSkin.id);
+    const { container } = render(
+      <CardSkinSettingsProvider skins={skins}>
+        <ArcanumCard number={0} skin={cardSkinById(DEFAULT_CARD_SKIN_ID)} />
+      </CardSkinSettingsProvider>,
+    );
+    expect(container.querySelector('image[href]')?.getAttribute('href')).toBe(URL_BEFORE_SKINS[0]);
   });
 });

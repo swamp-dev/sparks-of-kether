@@ -1,13 +1,17 @@
+'use client';
 import { useId } from 'react';
 import { arcanumByNumber, attributionColor, attributionLabel, letterByKey } from '@/data';
 import type { Arcanum } from '@/data';
 import { GROUND, VEIL } from '@/data/colors';
-import { DEFAULT_CARD_SKIN_ID, cardArtFor, cardSkinById } from '@/data/skins/cards';
+import { cardArtFor } from '@/data/skins/cards';
 import type { CardSkin } from '@/data/skins/cards';
+import { useCardSkin } from '@/lib/settings/card-skin';
 
 /**
- * Single Arcanum card. The art comes from a card skin (`data/skins/cards`);
- * the default is the Waite-Smith deck, dark-filtered to the void aesthetic.
+ * Single Arcanum card. The art comes from a card skin (`data/skins/cards`):
+ * the `skin` prop, or else the skin the player chose in settings
+ * (`useCardSkin()`, #423). The default is the Waite-Smith deck, dark-filtered
+ * to the void aesthetic. Reading the setting makes this a client component.
  *
  * Layout (200×320 viewBox, 5:8 portrait):
  *   - Top zone  (y 0..88):   large Hebrew letter with radial accent glow.
@@ -35,7 +39,7 @@ interface ArcanumCardProps {
   readonly number?: number;
   readonly arcanum?: Arcanum;
   readonly className?: string;
-  /** The card skin to draw the art from. Defaults to the default skin. */
+  /** The card skin to draw the art from. Defaults to the player's chosen skin. */
   readonly skin?: CardSkin;
 }
 
@@ -51,7 +55,8 @@ export function ArcanumCard(props: ArcanumCardProps): JSX.Element {
   const clipId = `arcanum-clip-${useId()}`;
   const glowId = `arcanum-glow-${useId()}`;
 
-  const art = cardArtFor(props.skin ?? cardSkinById(DEFAULT_CARD_SKIN_ID), arcanum.number);
+  const { cardSkin } = useCardSkin();
+  const art = cardArtFor(props.skin ?? cardSkin, arcanum.number);
 
   // Scale the image so its width fills ART_ZONE_W; the skin states its aspect.
   const imgW = ART_ZONE_W;
