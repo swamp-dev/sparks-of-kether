@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 142">
+  <title>The Magician</title>
+  <defs>
+    <path id="ray" d="M0 -30 L0 -44" stroke="#f4e9c1" stroke-width="2" stroke-linecap="round" />
+  </defs>
+  <rect width="180" height="142" fill="#0a0820" />
+  <g transform="translate(90 71)">
+    <circle r="22" fill="none" stroke="#f4e9c1" stroke-width="2" />
+    <use href="#ray" />
+    <use href="#ray" transform="rotate(90)" />
+    <use href="#ray" transform="rotate(180)" />
+    <use href="#ray" transform="rotate(270)" />
+  </g>
+</svg>

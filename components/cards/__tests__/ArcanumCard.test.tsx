@@ -164,6 +164,33 @@ describe('ArcanumCard — card skins', () => {
     expect(container.querySelector('rect[fill-opacity="0.12"]')).toBeNull();
   });
 
+  it("honours the skin's treatment and tint", () => {
+    const art = testSkin.art;
+    const draw = (treatment: 'void' | 'natural', tint: boolean) => {
+      const skin: CardSkin = { ...testSkin, art: { ...art, treatment, tint } };
+      const { container } = render(<ArcanumCard number={0} skin={skin} />);
+      return {
+        imageFilter: container.querySelector('image[href]')?.getAttribute('filter') ?? null,
+        filters: container.querySelectorAll('filter').length,
+        overlays: container.querySelectorAll('rect[fill-opacity="0.12"]').length,
+      };
+    };
+
+    // 'natural' draws the art without the duotone filter; 'void' applies it.
+    expect(draw('natural', true)).toMatchObject({ imageFilter: null, filters: 0 });
+    expect(draw('void', true)).toMatchObject({ filters: 1 });
+    expect(draw('void', true).imageFilter).toMatch(/^url\(#/);
+
+    // `tint: false` draws no accent overlay; `tint: true` draws one.
+    expect(draw('natural', false).overlays).toBe(0);
+    expect(draw('void', false).overlays).toBe(0);
+    expect(draw('natural', true).overlays).toBe(1);
+    expect(draw('void', true).overlays).toBe(1);
+
+    // The two options are independent.
+    expect(draw('void', false)).toMatchObject({ filters: 1, overlays: 0 });
+  });
+
   it('draws a card the skin lacks the default skin’s way', () => {
     const { container } = render(<ArcanumCard number={1} skin={testSkin} />);
     const img = container.querySelector('image[href]');

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 142">
+  <title>The Fool</title>
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1a1542" />
+      <stop offset="1" stop-color="#0a0820" />
+    </linearGradient>
+  </defs>
+  <rect width="180" height="142" fill="url(#sky)" />
+  <circle cx="128" cy="38" r="18" fill="#f4e9c1" />
+  <path d="M0 142 L70 84 L112 142 Z" fill="#2b2563" />
+</svg>
