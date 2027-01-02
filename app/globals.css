@@ -2,6 +2,37 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Metric-adjusted fallback faces for the three web fonts (#438). While
+   a web font loads (`font-display: swap`), text is drawn in a local
+   font scaled to the web font's proportions, so it barely moves when
+   the web font arrives. The numbers are the ones Next's Google font
+   loader generated for these families; `app/fonts/index.ts` puts each face
+   last in its `--font-*` list. */
+@font-face {
+  font-family: 'Fraunces Fallback';
+  src: local('Times New Roman');
+  ascent-override: 84.71%;
+  descent-override: 22.09%;
+  line-gap-override: 0%;
+  size-adjust: 115.45%;
+}
+@font-face {
+  font-family: 'Inter Fallback';
+  src: local('Arial');
+  ascent-override: 90.49%;
+  descent-override: 22.56%;
+  line-gap-override: 0%;
+  size-adjust: 107.06%;
+}
+@font-face {
+  font-family: 'Frank Ruhl Libre Fallback';
+  src: local('Times New Roman');
+  ascent-override: 88.56%;
+  descent-override: 30.91%;
+  line-gap-override: 0%;
+  size-adjust: 108.06%;
+}
+
 :root {
   color-scheme: dark;
 }

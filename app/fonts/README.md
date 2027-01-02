@@ -23,7 +23,7 @@ https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap
 https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@400;500;700&display=swap
 ```
 
-These are the requests `next/font/google` made before, so the glyphs
+These are the requests Next's Google font loader made before, so the glyphs
 are the same ones the visual-regression baselines were drawn with.
 Each `OFL.txt` is the family's licence file from
 `https://github.com/google/fonts` (`ofl/<family>/OFL.txt`).
@@ -32,10 +32,10 @@ Each `OFL.txt` is the family's licence file from
 
 1. Request the stylesheet with a current browser's `User-Agent` (an
    old one gets TTF, not WOFF2) and download each subset's file.
-2. Copy each block's `unicode-range` into `index.ts`. Keep `latin`
-   last in its family and take the code points it shares with another
-   subset out of that subset's range; the comment in `index.ts` says
-   why.
+2. Copy each block's `unicode-range` into `index.ts` unchanged, and
+   list a family's subsets in the reverse of the stylesheet's order;
+   the comment in `index.ts` says why. A new family also needs a
+   fallback face in `app/globals.css`.
 3. Keep the family's `OFL.txt` beside its files.
 4. Regenerate the visual-regression baselines
    (`pnpm e2e:ci visual-regression --update-snapshots`) and look at
