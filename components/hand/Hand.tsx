@@ -11,6 +11,7 @@ import { ArcanumCard } from '@/components/cards/ArcanumCard';
 import { useCardDrag } from '@/lib/hooks/useCardDrag';
 import { useReduceMotion } from '@/lib/hooks/useReduceMotion';
 import { CardBack } from './CardBack';
+import { DiscardGlyph } from './DiscardGlyph';
 
 /**
  * Player hand — a fan of cards. Faces show when `visible` is true,
@@ -125,8 +126,11 @@ const MAX_FAN_DEG = 12;
  *   a literal string for JIT detection, see slot className)
  *
  * Width check:
- *  - desktop 6-card fan: 144 + 5 × (144 × 0.52) ≈ 518 px (fits the
- *    576 px `max-w-xl` container).
+ *  - desktop 7-card fan (the most a Meditate at the cap can hold):
+ *    144 + 6 × (144 × 0.52) ≈ 593 px, about 650 px with the outer
+ *    cards' tilt and a hovered card's magnify. The floating hand is
+ *    centred on the viewport, so it is fully on screen from 768 px up
+ *    (#355; `e2e/shed-to-cap.spec.ts` holds 1440 and 1024).
  *  - mobile 6-card fan:  96 + 5 × (96 × 0.52)  ≈ 346 px — overflows
  *    a 320 px viewport by ~26 px. Acceptable because the open hand
  *    is `position: fixed` at the viewport bottom; the outer edges of
@@ -699,18 +703,7 @@ export function Hand({
                   onClick={() => onDiscard(arcanum)}
                   className="absolute inset-0 flex items-center justify-center rounded-[12px] bg-ground/60 opacity-0 transition-opacity duration-150 focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-veil/80 group-hover:opacity-100"
                 >
-                  <svg
-                    viewBox="0 0 24 24"
-                    aria-hidden
-                    className="h-8 w-8 text-veil/90"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={1.5}
-                  >
-                    <polyline points="3,6 5,6 21,6" />
-                    <path d="M19 6l-1 14H6L5 6" />
-                    <path d="M10 11v6M14 11v6" />
-                  </svg>
+                  <DiscardGlyph className="h-8 w-8 text-veil/90" />
                 </button>
               ) : null}
             </div>

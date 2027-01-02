@@ -5,6 +5,7 @@ import { NODE_RADIUS, TREE_ROOT_SVG_SELECTOR, TREE_VIEW_W } from '@/data/tree-la
 import type { SefirahKey } from '@/data';
 import { TreeBoard } from '@/components/tree/TreeBoard';
 import { Hand } from '@/components/hand/Hand';
+import { DiscardGlyph } from '@/components/hand/DiscardGlyph';
 import { StatSheet } from '@/components/player/StatSheet';
 import { TeamMeters } from '@/components/meters/TeamMeters';
 import { ShellStrip } from '@/components/shells/ShellStrip';
@@ -404,6 +405,25 @@ export function PlayScreen({
     turn.state.meditatedThisTurn,
     turn.state.lastAction,
   ]);
+
+  // #355: the shed is only ever owed because the player pressed End
+  // turn over the cap (`requiredBy: 'end-of-turn'` is the one kind), so
+  // paying the last owed card completes that End turn; no second click.
+  // The ref holds who owed the shed: a seat change that clears
+  // `pendingDiscard` (a Realtime push of the next turn) must not fire,
+  // and neither must a waiting player's client.
+  const shedOwedByRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (pendingDiscardCount > 0) {
+      shedOwedByRef.current = activePlayerId;
+      return;
+    }
+    const owedBy = shedOwedByRef.current;
+    shedOwedByRef.current = undefined;
+    if (owedBy === undefined || owedBy !== activePlayerId) return;
+    if (currentPlayerId !== undefined && currentPlayerId !== activePlayerId) return;
+    endTurnRef.current();
+  }, [pendingDiscardCount, activePlayerId, currentPlayerId]);
 
   const activePlayer = turn.state.players[turn.activePlayerIndex];
   // In multiplayer each client passes its own player ID. The viewer's
@@ -861,9 +881,9 @@ export function PlayScreen({
                   <button
                     type="button"
                     onClick={() => turn.endTurn()}
-                    disabled={!isMyTurn}
+                    disabled={!isMyTurn || pendingDiscardCount > 0}
                     data-action="end-turn"
-                    className="min-h-11 rounded bg-illumination px-3 py-2 text-xs text-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80"
+                    className="min-h-11 rounded bg-illumination px-3 py-2 text-xs text-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80 disabled:opacity-40"
                   >
                     End turn
                   </button>
@@ -983,7 +1003,6 @@ export function PlayScreen({
                     }
                   : {})}
                 ariaLabel={`${viewerPlayer.name}'s hand`}
-                className="w-full max-w-xl"
               />
             ) : null}
             {/* #412: aria-live region for invalid drag-to-play attempts. */}
@@ -1108,9 +1127,9 @@ export function PlayScreen({
                     <button
                       type="button"
                       onClick={() => turn.endTurn()}
-                      disabled={!isMyTurn}
+                      disabled={!isMyTurn || pendingDiscardCount > 0}
                       data-action="end-turn"
-                      className="min-h-11 rounded bg-illumination px-3 py-2 text-xs text-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80"
+                      className="min-h-11 rounded bg-illumination px-3 py-2 text-xs text-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80 disabled:opacity-40"
                     >
                       End turn
                     </button>
@@ -1236,10 +1255,8 @@ export function PlayScreen({
             <span className="hidden min-[768px]:inline">Hover</span> a card to see its paths, then{' '}
             <span className="min-[768px]:hidden">tap</span>
             <span className="hidden min-[768px]:inline">click</span>{' '}
-            <span aria-hidden className="text-veil/90">
-              ✕
-            </span>{' '}
-            to discard
+            <DiscardGlyph className="inline-block h-4 w-4 align-text-bottom text-veil/90" />
+            <span className="sr-only">the discard icon</span> to discard
           </p>
         </div>
       ) : null}
