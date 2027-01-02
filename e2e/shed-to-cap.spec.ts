@@ -136,9 +136,17 @@ test.describe('shed-to-cap', () => {
     const playerOne = await screen.getAttribute('data-active-player');
     expect(playerOne).not.toBeNull();
 
+    const bar = page.locator('[data-action-bar]');
+    const barBefore = await bar.boundingBox();
+
     await page.locator('[data-action="end-turn"]').click();
     const banner = page.locator('[data-discard-status]');
     await expect(banner).toContainText('Shed 2 Cards');
+    // The status sits in the action bar, clear of the Tree and of the
+    // raised hand, and does not make the bar taller: the Tree's height
+    // budget counts on a one-row bar.
+    await expect(bar.locator('[data-discard-status]')).toBeVisible();
+    expect((await bar.boundingBox())?.height).toBe(barBefore?.height);
     // The banner shows the same icon as the overlay on each card.
     await expect(banner.locator('[data-discard-glyph]')).toBeVisible();
     await expect(banner).not.toContainText('✕');

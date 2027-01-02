@@ -86,6 +86,16 @@ interface HandBaseProps {
    */
   readonly layout?: 'floating' | 'inline';
   /**
+   * #355 — what the floating fan is centred on. `'viewport'` (default)
+   * spans the viewport's width (`inset-x-0`) and centres the fan in it.
+   * `'parent'` leaves `left` and `right` at `auto`, so the fixed box
+   * keeps its static position and shrinks to the fan's width: inside a
+   * flex column with `align-items: center` that centres the fan on the
+   * parent. PlayScreen uses it to keep the fan under the Tree and off
+   * the side panel. Ignored by the inline layout.
+   */
+  readonly anchor?: 'viewport' | 'parent';
+  /**
    * Applied to the outer wrapper in both modes. In floating mode the
    * wrapper has `position:fixed; left:0; right:0` (`inset-x-0`). Width
    * classes like `max-w-xl` are honoured (they cap the wrapper and
@@ -128,9 +138,10 @@ const MAX_FAN_DEG = 12;
  * Width check:
  *  - desktop 7-card fan (the most a Meditate at the cap can hold):
  *    144 + 6 × (144 × 0.52) ≈ 593 px, about 650 px with the outer
- *    cards' tilt and a hovered card's magnify. The floating hand is
- *    centred on the viewport, so it is fully on screen from 768 px up
- *    (#355; `e2e/shed-to-cap.spec.ts` holds 1440 and 1024).
+ *    cards' tilt and a hovered card's magnify. On the play screen the
+ *    fan is centred on the Tree column (`anchor="parent"`), which is
+ *    wider than that from 768 px up (#355; `e2e/shed-to-cap.spec.ts`
+ *    holds 1440 and 1024).
  *  - mobile 6-card fan:  96 + 5 × (96 × 0.52)  ≈ 346 px — overflows
  *    a 320 px viewport by ~26 px. Acceptable because the open hand
  *    is `position: fixed` at the viewport bottom; the outer edges of
@@ -191,6 +202,7 @@ export function Hand({
   onCardDragEnd,
   onCardDragCancel,
   layout = 'floating',
+  anchor = 'viewport',
   className,
   discardMode = false,
   onDiscard,
@@ -371,7 +383,7 @@ export function Hand({
   // pass through empty space to the Tree while cards remain interactive.
   const isFloating = layout === 'floating';
   const outerClassName = isFloating
-    ? `pointer-events-none fixed inset-x-0 bottom-0 z-30 flex justify-center${className ? ` ${className}` : ''}`
+    ? `pointer-events-none fixed ${anchor === 'parent' ? '' : 'inset-x-0 '}bottom-0 z-30 flex justify-center${className ? ` ${className}` : ''}`
     : (className ?? '');
   const innerClassName = isFloating
     ? 'pointer-events-auto animate-hand-fade-in motion-reduce:animate-none'

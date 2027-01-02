@@ -812,11 +812,33 @@ export function PlayScreen({
         */}
             <div
               data-action-bar
-              className="flex w-full max-w-2xl flex-col items-stretch gap-2 rounded border border-veil/20 bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-0 lg:py-2"
+              className={`flex w-full max-w-2xl flex-col items-stretch gap-2 rounded border bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-0 lg:py-2 ${
+                pendingDiscardCount > 0 && isMyTurn ? 'border-amber-400/50' : 'border-veil/20'
+              }`}
             >
-              <span className="text-xs uppercase tracking-widest opacity-60" data-phase-hint>
-                {phaseHint(turn.phase)}
-              </span>
+              {pendingDiscardCount > 0 && isMyTurn ? (
+                // #355: while a shed is owed it is the one thing the
+                // player can do, so it takes the phase hint's place.
+                // `max-w-[16rem]` wraps it to two lines and leaves the
+                // turn indicator its width: the bar stays a 62 px row.
+                <span
+                  role="status"
+                  aria-live="polite"
+                  data-discard-status
+                  className="max-w-[16rem] text-xs text-veil/70"
+                >
+                  <span className="font-display tracking-widest text-amber-300">
+                    Shed {pendingDiscardCount} Card{pendingDiscardCount === 1 ? '' : 's'}
+                  </span>{' '}
+                  Hover a card to see its paths, then click{' '}
+                  <DiscardGlyph className="inline-block h-4 w-4 align-text-bottom text-veil/90" />
+                  <span className="sr-only">the discard icon</span> to discard
+                </span>
+              ) : (
+                <span className="text-xs uppercase tracking-widest opacity-60" data-phase-hint>
+                  {phaseHint(turn.phase)}
+                </span>
+              )}
               {crownWaiting === null ? (
                 <span className="font-display tracking-widest" data-turn-indicator>
                   {activePlayer?.name ?? '—'}&apos;s turn
@@ -1003,6 +1025,9 @@ export function PlayScreen({
                     }
                   : {})}
                 ariaLabel={`${viewerPlayer.name}'s hand`}
+                // #355: centred on this column, under the Tree. See
+                // `anchor` in Hand.tsx for how.
+                anchor="parent"
               />
             ) : null}
             {/* #412: aria-live region for invalid drag-to-play attempts. */}
@@ -1239,22 +1264,21 @@ export function PlayScreen({
       {pendingDiscardCount > 0 && isMyTurn ? (
         <div aria-hidden="true" className="bg-amber-400/8 pointer-events-none fixed inset-0 z-10" />
       ) : null}
-      {/* #299: prominent discard banner replaces the subtle status div. */}
-      {pendingDiscardCount > 0 && isMyTurn ? (
+      {/* #299: prominent discard banner. #355: mobile only. On desktop
+          the same status sits in the action bar, clear of the Tree and
+          of the raised hand, which covered a banner down here. */}
+      {pendingDiscardCount > 0 && isMyTurn && isMobile ? (
         <div
           role="status"
           aria-live="polite"
           data-discard-status
-          className="fixed inset-x-0 bottom-24 z-20 mx-auto flex w-full max-w-xl flex-col items-center gap-1 rounded-lg border border-amber-400/50 bg-ground/95 px-6 py-4 text-center shadow-lg shadow-amber-400/10 min-[768px]:bottom-32"
+          className="fixed inset-x-0 bottom-24 z-20 mx-auto flex w-full max-w-xl flex-col items-center gap-1 rounded-lg border border-amber-400/50 bg-ground/95 px-6 py-4 text-center shadow-lg shadow-amber-400/10"
         >
           <p className="font-display text-lg tracking-widest text-amber-300">
             Shed {pendingDiscardCount} Card{pendingDiscardCount === 1 ? '' : 's'}
           </p>
           <p className="text-xs text-veil/70">
-            <span className="min-[768px]:hidden">Tap</span>
-            <span className="hidden min-[768px]:inline">Hover</span> a card to see its paths, then{' '}
-            <span className="min-[768px]:hidden">tap</span>
-            <span className="hidden min-[768px]:inline">click</span>{' '}
+            Tap a card to see its paths, then tap{' '}
             <DiscardGlyph className="inline-block h-4 w-4 align-text-bottom text-veil/90" />
             <span className="sr-only">the discard icon</span> to discard
           </p>
