@@ -9,12 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 
-import {
-  CARD_SKINS,
-  DEFAULT_CARD_SKIN_ID,
-  cardSkinById,
-  type CardSkin,
-} from '@/data/skins/cards';
+import { CARD_SKINS, DEFAULT_CARD_SKIN_ID, cardSkinById, type CardSkin } from '@/data/skins/cards';
 
 /**
  * Card skin settings store (#423). One slot: `cardSkinId`, per player,
@@ -88,8 +83,7 @@ export function CardSkinSettingsProvider({
   const value = useMemo(
     (): CardSkinSettingsContextValue => ({
       cardSkinId,
-      cardSkin:
-        skins.find((skin) => skin.id === cardSkinId) ?? cardSkinById(DEFAULT_CARD_SKIN_ID),
+      cardSkin: skins.find((skin) => skin.id === cardSkinId) ?? cardSkinById(DEFAULT_CARD_SKIN_ID),
       cardSkins: skins,
       setCardSkinId,
     }),

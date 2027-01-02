@@ -7,6 +7,7 @@ import { OrreryBackdrop } from '@/components/atmosphere/OrreryBackdrop';
 import { SoundSettingsProvider } from '@/lib/sound/settings';
 import { MusicProvider } from '@/lib/music/MusicProvider';
 import { PantheonSettingsProvider } from '@/lib/settings/pantheon';
+import { CardSkinSettingsProvider } from '@/lib/settings/card-skin';
 import './globals.css';
 
 // See `docs/typography.md`. Fraunces carries display copy with optical
@@ -61,7 +62,12 @@ export default function RootLayout({ children }: { children: ReactNode }) {
                 Mounted alongside SoundSettings so any descendant can call
                 `usePantheon()` to read the active pantheon. The provider
                 persists the chosen id to localStorage. */}
-            <PantheonSettingsProvider>{children}</PantheonSettingsProvider>
+            <PantheonSettingsProvider>
+              {/* #423: the player's card skin. `ArcanumCard` reads it with
+                  `useCardSkin()`. The first render is always the default
+                  skin; the stored choice applies after mount. */}
+              <CardSkinSettingsProvider>{children}</CardSkinSettingsProvider>
+            </PantheonSettingsProvider>
           </MusicProvider>
         </SoundSettingsProvider>
       </body>
