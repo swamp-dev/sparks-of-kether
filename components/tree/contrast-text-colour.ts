@@ -45,7 +45,7 @@ export function contrastTextColour(fillHex: string): '#0e1320' | '#f8f8ff' {
  * WCAG 2.x contrast ratio between two sRGB colours, expressed as
  * a number ≥ 1. AA requires ≥ 4.5 for normal text, ≥ 3.0 for large.
  */
-function contrastRatio(a: string, b: string): number {
+export function contrastRatio(a: string, b: string): number {
   const la = relLuminance(a);
   const lb = relLuminance(b);
   const [hi, lo] = la > lb ? [la, lb] : [lb, la];
@@ -69,7 +69,7 @@ function relLuminance(hex: string): number {
  * which propagate through `relLuminance` to `NaN` — caller-error
  * cases that the test suite would catch immediately.
  */
-function hexToRgb(hex: string): { r: number; g: number; b: number } {
+export function hexToRgb(hex: string): { r: number; g: number; b: number } {
   const cleaned = hex.replace('#', '');
   const expanded =
     cleaned.length === 3
