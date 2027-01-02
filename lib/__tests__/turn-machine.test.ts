@@ -4377,6 +4377,37 @@ describe('turnReducer — Chesed Overflow (#486)', () => {
     expect(result.value.next.state.pendingModifiers.giftCards).toEqual([]);
   });
 
+  it('a card given at the Chesed gate is marked as a gift in the recipient hand (#356)', () => {
+    const active = makePlayer({
+      id: 'p1',
+      position: 'chesed',
+      hand: [5, 7, 11],
+      stats: chesedStats(),
+    });
+    const recipient = makePlayer({ id: 'p2', position: 'tiferet', hand: [3, 9] });
+    const state = makeState(
+      {},
+      {
+        players: [active, recipient],
+        activePlayerId: 'p1',
+        encounter: { sefirah: 'chesed', seed: 1, retryCount: 0 },
+        pendingModifiers: {
+          ...EMPTY_PENDING_MODIFIERS,
+          giftCards: [{ arcanum: 5, recipientId: 'p2' }],
+        },
+      },
+    );
+    const result = turnReducer(
+      { state: { ...state, phase: 'challenge', challengeSubPhase: 'prep' } },
+      { kind: 'prep-confirm', sefirah: 'chesed', outcome: chesedPassOutcome },
+      RNG,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const nextRecipient = result.value.next.state.players.find((p) => p.id === 'p2');
+    expect(nextRecipient?.giftedCards).toEqual([5]);
+  });
+
   it('prep-confirm at Chesed: hand-cap recipient auto-discards oldest-by-arcanum to receive the gift (v1 corner)', () => {
     // Design § 3.3 v1 corner: "recipient auto-discards the oldest-by-
     // arcanum-number card to make room." Lowest arcanum is "oldest".
@@ -5299,7 +5330,7 @@ describe('turnReducer — gift-turn (#296)', () => {
     expect(after.illumination).toBe(1);
   });
 
-  it('allows multiple gifts per turn (no artificial limit)', () => {
+  it('allows multiple gifts per turn, rewarding only the first (#356)', () => {
     const state = makeGiftState({ giverHand: [1, 2, 3], recipientHand: [] });
     const r1 = turnReducer({ state }, { kind: 'gift-turn', arcanum: 1, recipientId: 'p2' }, RNG);
     expect(r1.ok).toBe(true);
@@ -5314,7 +5345,8 @@ describe('turnReducer — gift-turn (#296)', () => {
     const recv = r2.value.next.state.players.find((p) => p.id === 'p2');
     expect(recv?.hand).toContain(1);
     expect(recv?.hand).toContain(2);
-    expect(r2.value.next.state.illumination).toBe(2);
+    // #356: both cards move, only the first gift of the turn is rewarded.
+    expect(r2.value.next.state.illumination).toBe(1);
   });
 
   it('rejects when active player does not have the card', () => {
@@ -5407,6 +5439,140 @@ describe('turnReducer — gift-turn (#296)', () => {
     expect(giver?.hand).toEqual([1, 2]);
     expect(recv?.hand).toEqual([1]);
     expect(result.value.next.state.illumination).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// #356 — bounds on gift Illumination (`design/mechanics.md` § Gifts):
+// only the first gift a player makes in a turn is rewarded, and a card
+// received as a gift gives nothing when it is gifted onward.
+// ---------------------------------------------------------------------------
+
+describe('turnReducer — gift Illumination is bounded (#356)', () => {
+  function makeTable(hands: Record<string, number[]>): GameState {
+    const players = Object.entries(hands).map(([id, hand]) => makePlayer({ id, hand }));
+    return makeState({}, { players, activePlayerId: 'p1', phase: 'move' });
+  }
+
+  function gift(state: GameState, arcanum: number, recipientId: string): GameState {
+    const result = turnReducer({ state }, { kind: 'gift-turn', arcanum, recipientId }, RNG);
+    if (!result.ok) throw new Error(`gift rejected: ${result.reason.kind}`);
+    return result.value.next.state;
+  }
+
+  /** End the active player's turn; a gift alone does not unlock End Turn. */
+  function pass(state: GameState): GameState {
+    const result = turnReducer(
+      { state: { ...state, movedThisTurn: true } },
+      { kind: 'end-turn' },
+      RNG,
+    );
+    if (!result.ok) throw new Error(`end-turn rejected: ${result.reason.kind}`);
+    return result.value.next.state;
+  }
+
+  it('a whole hand gifted in one turn yields +1 Illumination', () => {
+    let state = makeTable({ p1: [1, 2, 3], p2: [] });
+    state = gift(state, 1, 'p2');
+    state = gift(state, 2, 'p2');
+    state = gift(state, 3, 'p2');
+    expect(state.players[1]?.hand).toEqual([1, 2, 3]);
+    expect(state.illumination).toBe(1);
+  });
+
+  it('the next player’s first gift of their own card is rewarded again', () => {
+    let state = makeTable({ p1: [1], p2: [4] });
+    state = gift(state, 1, 'p2');
+    state = pass(state);
+    expect(state.activePlayerId).toBe('p2');
+    state = gift(state, 4, 'p1');
+    expect(state.illumination).toBe(2);
+  });
+
+  it('a card gifted straight back gives no Illumination', () => {
+    let state = makeTable({ p1: [1], p2: [] });
+    state = gift(state, 1, 'p2');
+    state = pass(state);
+    state = gift(state, 1, 'p1');
+    expect(state.players[0]?.hand).toEqual([1]);
+    expect(state.illumination).toBe(1);
+  });
+
+  it('two players passing one card back and forth for six turns gain +1 in total', () => {
+    let state = makeTable({ p1: [1], p2: [] });
+    for (let turn = 0; turn < 6; turn++) {
+      const giver = state.activePlayerId;
+      state = gift(state, 1, giver === 'p1' ? 'p2' : 'p1');
+      state = pass(state);
+    }
+    expect(state.illumination).toBe(1);
+  });
+
+  it('two players passing a three-card hand back and forth for six turns gain +1 in total', () => {
+    let state = makeTable({ p1: [1, 2, 3], p2: [] });
+    for (let turn = 0; turn < 6; turn++) {
+      const giver = state.activePlayerId;
+      const recipient = giver === 'p1' ? 'p2' : 'p1';
+      for (const arcanum of [1, 2, 3]) state = gift(state, arcanum, recipient);
+      state = pass(state);
+    }
+    expect(state.illumination).toBe(1);
+  });
+
+  it('a received card gives nothing when passed on to a third player', () => {
+    let state = makeTable({ p1: [1], p2: [], p3: [] });
+    state = gift(state, 1, 'p2');
+    state = pass(state);
+    state = gift(state, 1, 'p3');
+    expect(state.players[2]?.hand).toEqual([1]);
+    expect(state.illumination).toBe(1);
+  });
+
+  it('a regift uses up the turn’s rewarded gift', () => {
+    let state = makeTable({ p1: [1], p2: [4] });
+    state = gift(state, 1, 'p2');
+    state = pass(state);
+    state = gift(state, 1, 'p1');
+    state = gift(state, 4, 'p1');
+    expect(state.illumination).toBe(1);
+  });
+
+  it('with two copies in hand the gifted copy goes first; the drawn copy is rewarded on a later turn', () => {
+    let state = makeTable({ p1: [1], p2: [1], p3: [] });
+    state = gift(state, 1, 'p2');
+    state = pass(state);
+    state = gift(state, 1, 'p3');
+    expect(state.illumination).toBe(1);
+    state = pass(pass(pass(state)));
+    expect(state.activePlayerId).toBe('p2');
+    state = gift(state, 1, 'p1');
+    expect(state.illumination).toBe(2);
+  });
+
+  it('accepting over the cap follows the same bounds', () => {
+    let state = makeTable({ p1: [1, 2], p2: [10, 11, 12, 13, 14] });
+    const first = turnReducer(
+      { state },
+      { kind: 'gift-turn-accept-over-cap', arcanum: 1, recipientId: 'p2', discardArcanum: 10 },
+      RNG,
+    );
+    expect(first.ok).toBe(true);
+    if (!first.ok) return;
+    state = first.value.next.state;
+    expect(state.illumination).toBe(1);
+    const second = turnReducer(
+      { state },
+      { kind: 'gift-turn-accept-over-cap', arcanum: 2, recipientId: 'p2', discardArcanum: 11 },
+      RNG,
+    );
+    expect(second.ok).toBe(true);
+    if (!second.ok) return;
+    state = second.value.next.state;
+    expect(state.illumination).toBe(1);
+    // The card that came over the cap is marked too: back it goes, for nothing.
+    state = pass(state);
+    state = gift(state, 1, 'p1');
+    expect(state.illumination).toBe(1);
   });
 });
 

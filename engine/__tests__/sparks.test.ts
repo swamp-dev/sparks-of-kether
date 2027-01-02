@@ -93,6 +93,25 @@ describe('useSpark — Chesed (Grace)', () => {
     expect(result.value.spentSparks).toEqual([{ playerId: 'p1', sefirah: 'chesed' }]);
   });
 
+  it('a Grace gift of a card received as a gift adds no gift Illumination (#356)', () => {
+    const grace = (giftedCards: number[]) => {
+      const giver = playerWithSpark('chesed', { id: 'p1', hand: [5], giftedCards });
+      const receiver = makePlayer({ id: 'p2', hand: [] });
+      const result = useSpark(
+        makeState({}, { players: [giver, receiver] }),
+        'p1',
+        { kind: 'chesed-grace', toPlayerId: 'p2', arcanumNumber: 5 },
+        RNG(),
+      );
+      if (!result.ok) throw new Error(`grace rejected: ${result.reason.kind}`);
+      return result.value;
+    };
+    const fresh = grace([]);
+    const regift = grace([5]);
+    expect(regift.illumination).toBe(fresh.illumination - 1);
+    expect(regift.players[1]?.giftedCards).toEqual([5]);
+  });
+
   it('rejects if the giver does not hold the named card', () => {
     const giver = playerWithSpark('chesed', { id: 'p1', hand: [1] });
     const receiver = makePlayer({ id: 'p2' });
