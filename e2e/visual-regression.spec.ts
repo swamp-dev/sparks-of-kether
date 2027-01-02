@@ -107,6 +107,24 @@ async function walkToPlayScreen(page: Page): Promise<void> {
   await expect(page.locator('[data-card-lit="true"]')).toHaveCount(0);
 }
 
+// Wait for the encounter's framing line to finish before the capture
+// (#397). `EncounterScreen` shows the avatar's framing `DialogueLine`
+// on mount and removes it from a `setTimeout` in `RevealLine` (about
+// 840 ms for the demo's 14-word line), which makes the page shorter:
+// 1180 px → 1055 px on desktop and tablet, 1210 px → 1059 px on
+// mobile. The baseline is the collapsed state. Neither `networkidle`
+// nor `animations: 'disabled'` waits for a JS timer, so a capture that
+// landed before it fired saw the tall page and failed.
+//
+// `/demo/challenge` without `?door=open` has no player-response line,
+// so once the framing line completes no `DialogueLine` is mounted.
+async function waitForFramingLine(page: Page): Promise<void> {
+  await expect(
+    page.locator('[data-encounter-prep-stage][data-framing-complete="true"]'),
+  ).toBeVisible();
+  await expect(page.locator('[data-dialogue-line]')).toHaveCount(0);
+}
+
 interface Route {
   readonly path: string;
   readonly slug: string;
@@ -149,7 +167,7 @@ const ROUTES: readonly Route[] = [
   },
   { path: '/tokens', slug: 'tokens' },
   { path: '/demo/cards', slug: 'demo-cards' },
-  { path: '/demo/challenge', slug: 'demo-challenge' },
+  { path: '/demo/challenge', slug: 'demo-challenge', setup: waitForFramingLine },
   { path: '/demo/hand', slug: 'demo-hand' },
   { path: '/demo/icons', slug: 'demo-icons' },
   { path: '/demo/meters', slug: 'demo-meters' },
