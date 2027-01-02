@@ -19,6 +19,13 @@ import { FinalThresholdScreen } from '@/components/game/FinalThresholdScreen';
 import { KetherCelebration } from '@/components/game/KetherCelebration';
 import { JourneySummary } from '@/components/game/JourneySummary';
 import { isKetherHeld } from '@/engine/kether';
+import {
+  crownWaitingLine,
+  giftRecipients,
+  ketherHeldPlayers,
+  newKetherArrival,
+  strandedLossCopy,
+} from '@/lib/kether-hold';
 import { isHoardingActive } from '@/engine/shells';
 import { playableHand } from '@/engine/turn';
 import { isHandVisible } from '@/components/hand/visibility';
@@ -29,6 +36,7 @@ import { useMusic } from '@/lib/music/useMusic';
 import { usePantheon } from '@/lib/settings/pantheon';
 import { usePeerEvents } from '@/lib/use-peer-events';
 import { TurnBanner } from '@/components/game/TurnBanner';
+import { KetherArrivalBanner } from '@/components/game/KetherArrivalBanner';
 import { GameEventToast } from '@/components/game/GameEventToast';
 import type { Rng } from '@/engine/rng';
 import type { GameState, PlayerState } from '@/engine/types';
@@ -224,6 +232,13 @@ export function PlayScreen({
   // Stable ref so TurnBanner's useEffect deps don't reset the timer
   // on every PlayScreen re-render (e.g. Realtime pushes in multiplayer).
   const handleDismissTurnBanner = useCallback(() => setShowTurnBanner(false), []);
+  // #349: hot-seat arrival moment. Set when a player steps into the
+  // pre-ritual hold; cleared when they pass the device on.
+  const [ketherArrival, setKetherArrival] = useState<{
+    readonly playerName: string;
+    readonly nextPlayerName: string;
+  } | null>(null);
+  const prevStateRef = useRef<GameState | null>(null);
 
   // #15: mobile tab pattern. SSR-safe — starts false (desktop) so server
   // render and first client paint match; flips to real viewport after mount.
@@ -388,6 +403,11 @@ export function PlayScreen({
   const isMyTurn = currentPlayerId === undefined || currentPlayerId === activePlayer?.id;
   const hoardingActive = isHoardingActive(turn.state);
   const endgame = checkEndgame(turn.state);
+  // #349: who waits at the Crown, for the line beside the turn indicator.
+  const crownWaiting = crownWaitingLine(ketherHeldPlayers(turn.state).map((p) => p.name));
+  // #376: a Kether-held player cannot receive a gift.
+  const giftableAllies =
+    activePlayer !== undefined ? giftRecipients(turn.state, activePlayer.id) : [];
 
   // #299: TurnBanner — fire when the turn rotates to the local player.
   // Tracks the previous activePlayerId via a ref so the banner only
@@ -400,6 +420,20 @@ export function PlayScreen({
       setShowTurnBanner(true);
     }
   }, [activePlayerId, isMyTurn]);
+
+  // #349: the engine rotates the seat the instant a player steps into
+  // the Kether hold, so the arrival is only visible as a diff between
+  // two snapshots. Hot-seat only: in a room the arriving player gets
+  // the hold view and their peers a toast (`usePeerEvents`).
+  useEffect(() => {
+    const prev = prevStateRef.current;
+    prevStateRef.current = turn.state;
+    if (prev === null || currentPlayerId !== undefined) return;
+    const arrived = newKetherArrival(prev, turn.state);
+    if (arrived === undefined) return;
+    const next = turn.state.players.find((p) => p.id === turn.state.activePlayerId);
+    setKetherArrival({ playerName: arrived.name, nextPlayerName: next?.name ?? 'the team' });
+  }, [turn.state, currentPlayerId]);
 
   // #299: peer event toasts — non-active multiplayer players only.
   const peerEvent = usePeerEvents(turn.state, currentPlayerId, roomCode !== undefined);
@@ -462,18 +496,23 @@ export function PlayScreen({
   // instead of the normal turn UI. The active player (still climbing)
   // sees their normal play surface; only held seats route here.
   //
+  // Routed by the viewer's seat (#349), not the active seat: rotation
+  // skips held seats, so a held player is never the active one. In
+  // hot-seat the viewer is the active player, so this never fires
+  // there; `KetherArrivalBanner` and the waiting line cover it.
+  //
   // Only while the game is ongoing (#394): after Confirm closure the
   // phase is 'end' and every player is still at Kether, so `isKetherHeld`
   // stays true. A finished game goes to its win or loss screen below.
   if (
-    activePlayer !== undefined &&
+    viewerPlayer !== undefined &&
     endgame.status === 'ongoing' &&
-    isKetherHeld(turn.state, activePlayer.id)
+    isKetherHeld(turn.state, viewerPlayer.id)
   ) {
     return (
       <FinalThresholdScreen
         state={turn.state}
-        player={activePlayer}
+        player={viewerPlayer}
         turn={turn}
         mode={roomCode !== undefined ? 'multiplayer' : 'hot-seat'}
         {...(className !== undefined ? { className } : {})}
@@ -492,7 +531,7 @@ export function PlayScreen({
         <p className="mt-2 italic opacity-80">
           {endgame.reason === 'separation-overflow'
             ? 'Separation overflowed the Tree.'
-            : 'The team is stranded.'}
+            : strandedLossCopy(turn.state)}
         </p>
       </section>
     );
@@ -794,15 +833,34 @@ export function PlayScreen({
               <span className="text-xs uppercase tracking-widest opacity-60" data-phase-hint>
                 {phaseHint(turn.phase)}
               </span>
-              <span className="font-display tracking-widest" data-turn-indicator>
-                {activePlayer?.name ?? '—'}&apos;s turn
-              </span>
+              {crownWaiting === null ? (
+                <span className="font-display tracking-widest" data-turn-indicator>
+                  {activePlayer?.name ?? '—'}&apos;s turn
+                </span>
+              ) : (
+                <span className="flex flex-col sm:items-center">
+                  <span className="font-display tracking-widest" data-turn-indicator>
+                    {activePlayer?.name ?? '—'}&apos;s turn
+                  </span>
+                  <span data-crown-waiting className="text-xs text-illumination/80">
+                    {crownWaiting}
+                  </span>
+                </span>
+              )}
               <div className="pointer-events-auto flex gap-2">
                 {turn.phase === 'move' && turn.state.players.length > 1 ? (
                   <button
                     type="button"
                     onClick={() => setGiftStep({ kind: 'pick-card' })}
-                    disabled={!isMyTurn || hoardingActive || (activePlayer?.hand.length ?? 0) === 0}
+                    disabled={
+                      !isMyTurn ||
+                      hoardingActive ||
+                      (activePlayer?.hand.length ?? 0) === 0 ||
+                      giftableAllies.length === 0
+                    }
+                    {...(giftableAllies.length === 0
+                      ? { title: 'No ally can receive a gift: everyone else waits at the Crown' }
+                      : {})}
                     data-action="gift-card"
                     className="min-h-11 rounded border border-veil/30 px-3 py-2 text-xs hover:border-veil/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80 disabled:opacity-40"
                   >
@@ -973,6 +1031,7 @@ export function PlayScreen({
           onSetView={setMobileView}
           phase={turn.phase}
           activePlayerName={activePlayer?.name ?? '—'}
+          {...(crownWaiting !== null ? { crownWaiting } : {})}
           illumination={turn.state.illumination}
           separation={turn.state.separation}
           shells={turn.state.shells}
@@ -1000,7 +1059,10 @@ export function PlayScreen({
                       type="button"
                       onClick={() => setGiftStep({ kind: 'pick-card' })}
                       disabled={
-                        !isMyTurn || hoardingActive || (activePlayer?.hand.length ?? 0) === 0
+                        !isMyTurn ||
+                        hoardingActive ||
+                        (activePlayer?.hand.length ?? 0) === 0 ||
+                        giftableAllies.length === 0
                       }
                       data-action="gift-card"
                       className="min-h-11 rounded border border-veil/30 px-3 py-2 text-xs hover:border-veil/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80 disabled:opacity-40"
@@ -1196,6 +1258,7 @@ export function PlayScreen({
           step={giftStep}
           activePlayer={activePlayer}
           players={turn.state.players}
+          recipients={giftableAllies}
           onClose={() => setGiftStep(null)}
           onPickCard={(arcanum) => setGiftStep({ kind: 'pick-recipient', arcanum })}
           onPickRecipient={(arcanum, recipientId) => {
@@ -1231,7 +1294,14 @@ export function PlayScreen({
       ) : null}
       {/* #299: TurnBanner — full-screen atmospheric overlay on turn
           rotation. Active player only; auto-dismisses in 2.5s. */}
-      {showTurnBanner && activePlayer ? (
+      {ketherArrival !== null ? (
+        <KetherArrivalBanner
+          playerName={ketherArrival.playerName}
+          nextPlayerName={ketherArrival.nextPlayerName}
+          onContinue={() => setKetherArrival(null)}
+        />
+      ) : null}
+      {showTurnBanner && activePlayer && ketherArrival === null ? (
         <TurnBanner playerName={activePlayer.name} onDismiss={handleDismissTurnBanner} />
       ) : null}
       {/* #299: GameEventToast — peer narrative pills for non-active
@@ -1409,6 +1479,7 @@ function GiftModal({
   step,
   activePlayer,
   players,
+  recipients,
   onClose,
   onPickCard,
   onPickRecipient,
@@ -1420,6 +1491,8 @@ function GiftModal({
   step: GiftStep;
   activePlayer: PlayerState;
   players: readonly PlayerState[];
+  /** Allies who can receive a gift; Kether-held players are left out (#376). */
+  recipients: readonly PlayerState[];
   onClose: () => void;
   onPickCard: (arcanum: number) => void;
   onPickRecipient: (arcanum: number, recipientId: string) => void;
@@ -1439,8 +1512,6 @@ function GiftModal({
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, []);
-
-  const otherPlayers = players.filter((p) => p.id !== activePlayer.id);
 
   let title: string;
   let body: JSX.Element;
@@ -1476,7 +1547,7 @@ function GiftModal({
     body = (
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap gap-2">
-          {otherPlayers.map((p, idx) => (
+          {recipients.map((p, idx) => (
             <button
               key={p.id}
               type="button"

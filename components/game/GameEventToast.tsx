@@ -17,6 +17,8 @@ function eventCopy(event: PeerEvent): string {
         ? `${event.playerName} faces the trial of ${name}`
         : `${event.playerName} faces a trial`;
     }
+    case 'kether-arrival':
+      return `${event.playerName} reaches the Crown and waits for the team`;
     case 'meditate':
       return `${event.playerName} meditates`;
   }

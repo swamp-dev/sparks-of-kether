@@ -13,6 +13,8 @@ export interface MobilePlaySurfaceProps {
   // HUD data
   readonly phase: TurnPhase;
   readonly activePlayerName: string;
+  /** #349: "Alex waits at the Crown"; absent while nobody is held. */
+  readonly crownWaiting?: string;
   readonly illumination: number;
   readonly separation: number;
   readonly shells: ShellStateMap;
@@ -42,6 +44,7 @@ export function MobilePlaySurface({
   handContent,
   phase,
   activePlayerName,
+  crownWaiting,
   illumination,
   separation,
   shells,
@@ -75,6 +78,7 @@ export function MobilePlaySurface({
       <MobileHud
         phase={phase}
         activePlayerName={activePlayerName}
+        {...(crownWaiting !== undefined ? { crownWaiting } : {})}
         illumination={illumination}
         separation={separation}
         shells={shells}

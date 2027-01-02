@@ -24,6 +24,7 @@ import {
   type CheckModifiers,
   type CheckOutcome,
 } from '@/engine/checks';
+import { isKetherHeld } from '@/engine/kether';
 import { isHoardingActive } from '@/engine/shells';
 import { playableHand } from '@/engine/turn';
 import type { Rng } from '@/engine/rng';
@@ -583,7 +584,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   const giftRecipientCandidates = useMemo(() => {
     const activeId = turn.state.activePlayerId;
     return turn.state.players
-      .filter((p) => p.id !== activeId)
+      .filter((p) => p.id !== activeId && !isKetherHeld(turn.state, p.id))
       .map((p) => ({ id: p.id, name: p.name }));
   }, [turn.state]);
 
@@ -1444,7 +1445,12 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
                   </button>
                 </div>
               ))}
-              {giftPickStep === 'idle' ? (
+              {(giftRecipientCandidates ?? []).length === 0 ? (
+                // #349: a Kether-held ally cannot receive a gift (#376).
+                <p data-no-gift-recipient className="text-xs opacity-70">
+                  No ally can receive a gift: everyone else waits at the Crown.
+                </p>
+              ) : giftPickStep === 'idle' ? (
                 <button
                   type="button"
                   data-action="add-gift"

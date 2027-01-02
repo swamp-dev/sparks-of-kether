@@ -3,8 +3,9 @@
 import { useEffect, useRef, useState } from 'react';
 import type { GameState } from '@/engine/types';
 import type { SefirahKey } from '@/data';
+import { newKetherArrival } from '@/lib/kether-hold';
 
-export type PeerEventKind = 'turn-start' | 'move' | 'encounter' | 'meditate';
+export type PeerEventKind = 'turn-start' | 'move' | 'encounter' | 'meditate' | 'kether-arrival';
 
 export interface PeerEvent {
   readonly kind: PeerEventKind;
@@ -20,6 +21,7 @@ export interface PeerEvent {
  * encounter surfaces.
  */
 export const PEER_EVENT_PRIORITY: Record<PeerEventKind, number> = {
+  'kether-arrival': 5,
   encounter: 4,
   move: 3,
   meditate: 2,
@@ -42,6 +44,13 @@ const AUTO_DISMISS_MS = 5000;
  */
 export function diffPeerEvent(prev: GameState, next: GameState): PeerEvent | null {
   const now = Date.now();
+
+  // #349: a step into the Kether hold rotates the seat in the same
+  // update, so it would otherwise read as a bare turn-start.
+  const arrived = newKetherArrival(prev, next);
+  if (arrived !== undefined) {
+    return { kind: 'kether-arrival', playerName: arrived.name, sefirahKey: 'kether', ts: now };
+  }
 
   const activePlayer = next.players.find((p) => p.id === next.activePlayerId);
   if (!activePlayer) return null;
