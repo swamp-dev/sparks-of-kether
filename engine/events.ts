@@ -20,6 +20,12 @@ export type GameEvent =
       readonly fromPlayerId: string;
       readonly toPlayerId: string;
       readonly arcanumNumber: number;
+      /**
+       * #356 — false when the gift moves the card but earns nothing:
+       * not the giver's first gift this turn, or a card that was itself
+       * received as a gift. `engine/gifts.ts` decides.
+       */
+      readonly rewarded: boolean;
     }
   | {
       readonly kind: 'check-failed-accepted';
@@ -93,12 +99,13 @@ export function deltaFor(event: GameEvent): CounterDelta {
   switch (event.kind) {
     case 'spark-earned':
     case 'spark-spent':
-    case 'card-gifted':
     case 'assist-contributed':
     case 'move-downward':
     case 'pillar-streak-equilibrium':
     case 'chesed-overflow-bonus':
       return { illumination: 1, separation: 0 };
+    case 'card-gifted':
+      return { illumination: event.rewarded ? 1 : 0, separation: 0 };
     case 'check-failed-accepted':
       // Shortcut failures cost +2 Separation; regular accepted failures +1.
       return { illumination: 0, separation: event.shortcut ? 2 : 1 };

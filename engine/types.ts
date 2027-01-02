@@ -137,6 +137,14 @@ export interface PlayerState {
   /** Major Arcana numbers (0–21) held by the player. */
   readonly hand: readonly number[];
   /**
+   * #356 — arcana in `hand` that came to this player as a gift, one
+   * entry per gifted copy. Gifting such a card onward raises no
+   * Illumination (`design/mechanics.md` § Gifts); the mark moves with
+   * the card. `endTurn` drops the marks of cards that left the hand.
+   * Missing on snapshots that predate the field (treated as empty).
+   */
+  readonly giftedCards?: readonly number[] | undefined;
+  /**
    * Stats produced by the Sefirot-blessing ritual at setup. Keyed by
    * the corresponding Sefirah's `stat` field in `data/sefirot.ts`.
    */
@@ -543,6 +551,13 @@ export interface GameState {
    * burn and gift checks read that. `endTurn` clears the list.
    */
   readonly setbackCardsThisTurn?: readonly number[] | undefined;
+  /**
+   * #356 — players who have made a gift this turn. Only a player's
+   * first gift in a turn can raise Illumination (`design/mechanics.md`
+   * § Gifts). Keyed by giver because a Chesed Spark lets a player gift
+   * outside their own turn. `endTurn` clears the list.
+   */
+  readonly giftersThisTurn?: readonly string[] | undefined;
 }
 
 /**

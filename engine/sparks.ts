@@ -1,6 +1,7 @@
 import type { SefirahKey } from '@/data';
 import { applyEvent } from './counters';
 import { recycleDiscardIntoDeck } from './draws';
+import { recordGift } from './gifts';
 import { isKetherHeld } from './kether';
 import type { Rng } from './rng';
 import { HAND_CAP } from './setup';
@@ -278,10 +279,9 @@ function applyChesedGrace(
       return p;
     }),
   };
-  // Gifts give the giver +1 Illumination per `design/mechanics.md`.
-  // Routed through applyEvent so the counter rule lives in events.ts.
-  const next = applyEvent(transferred, {
-    kind: 'card-gifted',
+  // A gift raises Illumination +1 within the bounds of
+  // `design/mechanics.md` § Gifts (#356); `recordGift` applies them.
+  const next = recordGift(transferred, {
     fromPlayerId: giver.id,
     toPlayerId: receiver.id,
     arcanumNumber,
