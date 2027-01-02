@@ -8,6 +8,7 @@ import {
   isParalysisActive,
   maybeActivateShell,
 } from './shells';
+import { playableHand } from './turn';
 import type { GameState, MoveRejection, MoveResult, PlayerState, Result } from './types';
 
 // ──────────────── Pure derivations ────────────────
@@ -88,9 +89,17 @@ export function canTravelPath(
     };
   }
 
+  // #347: an accepted setback pushes the player back and the retry
+  // waits for their next turn (`design/mechanics.md` § On failure).
+  const destination = path.from === player.position ? path.to : path.from;
+  if ((state.setbackSefirotThisTurn ?? []).includes(destination)) {
+    return { ok: false, reason: { kind: 'setback-retry-next-turn', sefirah: destination } };
+  }
+
   // #17: Shell of Malkuth (Inertia) — movement costs two cards. If the
   // player holds only the path-card, they cannot move (must Meditate).
-  if (isInertiaActive(state) && player.hand.length === 1) {
+  // #347: a card a setback returned this turn cannot pay that cost.
+  if (isInertiaActive(state) && inertiaExtraCandidates(state, player, path).length === 0) {
     return { ok: false, reason: { kind: 'inertia-one-card' } };
   }
 
@@ -141,6 +150,22 @@ export interface ApplyMoveOptions {
 // Paths adjacent to Netzach. Traveling these is blocked by Obsession.
 const NETZACH_ADJACENT_PATHS = new Set([21, 24, 28, 29]);
 
+/**
+ * The cards that can pay Inertia's second card for a move on `path`:
+ * the playable hand (#347 — a card a setback returned this turn is not
+ * in it) without the path card itself.
+ */
+function inertiaExtraCandidates(
+  state: GameState,
+  player: PlayerState,
+  path: Path,
+): readonly number[] {
+  const playable = [...playableHand(state, player)];
+  const idx = playable.indexOf(path.arcanumNumber);
+  if (idx >= 0) playable.splice(idx, 1);
+  return playable;
+}
+
 export function applyMove(
   state: GameState,
   playerId: string,
@@ -185,13 +210,21 @@ export function applyMove(
       : trueDestination;
 
   // #17: Shell of Malkuth (Inertia) — movement costs two cards.
-  // `canTravelPath` already rejected the 1-card case; here we discard the
-  // last remaining card in hand as the extra cost.
-  const inertiaExtra: number | undefined =
-    isInertiaActive(state) && handMinusPathCard.length > 0
-      ? handMinusPathCard[handMinusPathCard.length - 1]
-      : undefined;
-  const nextHand = inertiaExtra !== undefined ? handMinusPathCard.slice(0, -1) : handMinusPathCard;
+  // `canTravelPath` already rejected the case with no second card; here
+  // we discard the last playable card in hand as the extra cost (#347:
+  // never a card a setback returned this turn).
+  const inertiaExtra: number | undefined = isInertiaActive(state)
+    ? inertiaExtraCandidates(state, player, path).at(-1)
+    : undefined;
+  const inertiaExtraIndex =
+    inertiaExtra !== undefined ? handMinusPathCard.lastIndexOf(inertiaExtra) : -1;
+  const nextHand =
+    inertiaExtraIndex >= 0
+      ? [
+          ...handMinusPathCard.slice(0, inertiaExtraIndex),
+          ...handMinusPathCard.slice(inertiaExtraIndex + 1),
+        ]
+      : handMinusPathCard;
 
   const fromSefirah = sefirahByKey(player.position);
   const toSefirah = sefirahByKey(destination);
@@ -217,7 +250,11 @@ export function applyMove(
     // `ChallengeContext.shortcut`, which in turn drives the +3 DC
     // penalty on the check and the +2 Separation tick on
     // accept-setback (vs. the regular +1 tick).
-    lastArrivalPathNumber: pathNumber,
+    // #347: under Illusion the player did not arrive anywhere, so the
+    // record of how they reached `position` stays as it was. A setback
+    // pushes back along this path and must not send them forward.
+    lastArrivalPathNumber:
+      destination === player.position ? player.lastArrivalPathNumber : pathNumber,
     arrivedAtKetherAt,
   };
 
@@ -258,6 +295,11 @@ export function applyMove(
  * Intersection of:
  *   - Paths touching the player's current Sefirah.
  *   - Paths whose arcanum the player holds.
+ *   - Not a path back onto a Sefirah the player was pushed off this
+ *     turn (#347) — that retry waits for their next turn.
+ *
+ * Shell restrictions (Inertia, Paralysis) are not applied here;
+ * `canTravelPath` is the full check.
  *
  * Unknown player id throws — this is a programmer error (bad id), not
  * a runtime-data issue. Contrast with `canTravelPath`, which returns a
@@ -270,10 +312,12 @@ export function adjacentPaths(state: GameState, playerId: string): readonly numb
   }
 
   const held = new Set(player.hand);
+  const setbacks = state.setbackSefirotThisTurn ?? [];
   const playable: number[] = [];
   for (const p of paths) {
     if (!pathTouches(p, player.position)) continue;
     if (!held.has(p.arcanumNumber)) continue;
+    if (setbacks.includes(p.from === player.position ? p.to : p.from)) continue;
     playable.push(p.number);
   }
   return playable;

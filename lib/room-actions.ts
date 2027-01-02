@@ -11,7 +11,6 @@ import {
   maybeTriggerKetherRitual,
   type KetherRejection,
 } from '@/engine/kether';
-import { acceptSetback } from '@/engine/checks';
 import type { CheckOutcome } from '@/engine/types';
 import { drawNCards, drawToHand, MEDITATE_DRAW } from '@/engine/draws';
 import type { Rng } from '@/engine/rng';
@@ -280,20 +279,33 @@ export function applyClientAction(
       // { kind: 'prep', cause: <TurnReducerError> } }`.
       return dispatchPrepEvent(state, rng, { kind: 'react-continue' });
     case 'accept-setback': {
-      const next = acceptSetback(state, {
-        playerId: action.playerId,
-        sefirah: action.sefirah,
-        shortcut: action.shortcut ?? false,
-      });
-      // Mirror the reducer's `accept-setback` teardown so the post-
-      // setback snapshot has the right phase machinery. #502: lands
-      // in `'end'` directly (pre-#502 this transitioned to `'draw'`;
-      // start-of-turn refill folded that step into `end-turn`). This
-      // is also what closes the "react-retry on a passed challenge"
-      // exploit's alternate path: after a failed challenge an active
-      // player who calls `accept-setback` lands in 'end' with no
-      // sub-phase — and a subsequent `react-retry` will be rejected
-      // by `turnReducer`'s sub-phase guard.
+      // #347: run the reducer's `accept-setback` arm so the server
+      // applies the same guards as hot-seat play (challenge phase,
+      // react sub-phase, no setback after a pass) and the same engine
+      // call, Chesed hoarding included. Before #347 this arm called
+      // `acceptSetback` directly with no guard; now that a setback
+      // moves the player and returns a card, an unguarded call would
+      // let the active player teleport back along an old path.
+      const reduced = turnReducer(
+        { state },
+        {
+          kind: 'accept-setback',
+          sefirah: action.sefirah,
+          ...(action.shortcut !== undefined ? { shortcut: action.shortcut } : {}),
+        },
+        rng,
+      );
+      if (!reduced.ok) {
+        return { ok: false, error: { kind: 'prep', cause: reduced.reason } };
+      }
+      const next = reduced.value.next.state;
+      // The reducer lands in `'move'` (#298, hot-seat); the server
+      // lands in `'end'` directly (#502). This is also what closes
+      // the "react-retry on a passed challenge" exploit's alternate
+      // path: after a failed challenge an active player who calls
+      // `accept-setback` lands in 'end' with no sub-phase — and a
+      // subsequent `react-retry` will be rejected by `turnReducer`'s
+      // sub-phase guard.
       const newState: GameState = {
         ...next,
         pendingModifiers: EMPTY_PENDING_MODIFIERS,

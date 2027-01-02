@@ -165,6 +165,14 @@ describe('simulation — balance summary', () => {
  * in a frozen hand, every card the climber could leave on. The game
  * now ends there as a `stranded` loss. These were all nine stalls in
  * 6,000 two-player games (seeds 1–3000, both policies).
+ *
+ * #347 changed the rules (every accepted setback pushes the player
+ * back, and a non-shortcut setback returns the path card, locked for
+ * the turn), so games play out differently: explorer seed 1579 is now
+ * won and explorer seed 1498 strands. The list is again every
+ * `stranded` game in the same 6,000, with no stall and no rejected
+ * action among them, nor in 300 seeds each for one, three and four
+ * players.
  */
 const FORMER_DEADLOCKS: readonly SimulationKey[] = [
   ...[218, 775, 1050, 1167, 1244, 1280, 2593].map((seed) => ({
@@ -172,7 +180,7 @@ const FORMER_DEADLOCKS: readonly SimulationKey[] = [
     policy: 'greedy' as const,
     seed,
   })),
-  ...[1473, 1579].map((seed) => ({ playerCount: 2, policy: 'explorer' as const, seed })),
+  ...[1473, 1498].map((seed) => ({ playerCount: 2, policy: 'explorer' as const, seed })),
 ];
 
 describe('simulation — former deadlock seeds end as a stranded loss (#376)', () => {

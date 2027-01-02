@@ -1,5 +1,5 @@
 import { isKetherHeld } from './kether';
-import type { GameState } from './types';
+import type { GameState, PlayerState } from './types';
 
 /**
  * Advance `activePlayerId` to the next seat in `state.players` order.
@@ -108,7 +108,44 @@ export function endTurn(state: GameState): GameState {
     // #17: Paralysis (Shell of Chokmah) — clear per-turn draw log on
     // seat rotation so the restriction resets for the next player.
     drawnThisTurn: undefined,
+    // #347: a Sefirah the outgoing player was pushed off may be
+    // retried from their next turn on, with the card the setback
+    // returned.
+    setbackSefirotThisTurn: undefined,
+    setbackCardsThisTurn: undefined,
   };
+}
+
+/**
+ * How many copies of `arcanum` the player may play right now: the
+ * copies in hand, minus any a setback returned to the active player
+ * this turn (#347 — those wait for the player's next turn). Burn and
+ * gift checks read this instead of the raw hand.
+ *
+ * Travel as the path card needs no such check: a returned card opens
+ * one path only, and from where the player was pushed back it leads to
+ * the Sefirah `setbackSefirotThisTurn` already closes for the turn.
+ * Inertia's second card does read the playable hand (`engine/movement.ts`).
+ */
+export function playableCopies(state: GameState, player: PlayerState, arcanum: number): number {
+  return playableHand(state, player).filter((c) => c === arcanum).length;
+}
+
+/**
+ * The cards `player` may burn or give right now: the hand minus one
+ * copy per card in `setbackCardsThisTurn` (#347). Every rule that asks
+ * "has the player a card to spend" reads this, not `hand`: a burn gate
+ * that counted a locked card could never be met.
+ */
+export function playableHand(state: GameState, player: PlayerState): readonly number[] {
+  const locked = state.setbackCardsThisTurn ?? [];
+  if (player.id !== state.activePlayerId || locked.length === 0) return player.hand;
+  const rest = [...player.hand];
+  for (const card of locked) {
+    const idx = rest.indexOf(card);
+    if (idx >= 0) rest.splice(idx, 1);
+  }
+  return rest;
 }
 
 /**

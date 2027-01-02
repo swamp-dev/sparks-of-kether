@@ -16,7 +16,12 @@ import {
   HAND_CAP as ENGINE_HAND_CAP,
   STARTING_HAND_SIZE as ENGINE_STARTING_HAND_SIZE,
 } from '@/engine/setup';
-import { discard as discardReducer, endTurn as endTurnReducer } from '@/engine/turn';
+import {
+  discard as discardReducer,
+  endTurn as endTurnReducer,
+  playableCopies,
+  playableHand,
+} from '@/engine/turn';
 import { applyEvent } from '@/engine/counters';
 import { isHoardingActive } from '@/engine/shells';
 import {
@@ -223,8 +228,8 @@ export type TurnEvent =
        * phase → `'end'` and clear all challenge machinery
        * (`pendingModifiers`, `challengeSubPhase`, `lastOutcome`,
        * `encounter`). The fail path uses `accept-setback` (which
-       * additionally ticks Separation and rolls back position on a
-       * shortcut); the pass path has no extra cost — the win was
+       * additionally ticks Separation and pushes the player back one
+       * Sefirah); the pass path has no extra cost — the win was
        * recorded at `prep-confirm` (Sefirah cleared, +1 Illumination).
        *
        * Pre-#385 the engine had no event for this case: PlayScreen's
@@ -425,12 +430,15 @@ export type TurnReducerError =
       /**
        * #385: `react-continue` was dispatched on a non-pass `lastOutcome`.
        * Callers should route fail outcomes through `accept-setback`
-       * (which ticks Separation and handles shortcut rollback). This
+       * (which ticks Separation and pushes the player back). This
        * is also the rejection when `lastOutcome` is undefined — a
        * defensive guard against a misordered dispatch.
        */
       readonly kind: 'react-continue-on-fail';
     }
+  // #347: `accept-setback` was dispatched after a passed roll. A
+  // setback moves the player and returns a card, so it needs a failure.
+  | { readonly kind: 'accept-setback-on-pass' }
   | { readonly kind: 'move-rejected'; readonly cause: MoveRejection }
   | { readonly kind: 'challenge-rejected'; readonly cause: ChallengeRejection }
   | {
@@ -1130,7 +1138,8 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           // fabricated arcanum (never in hand) would slip through the
           // retry inference and silently inflate the d20 modifier.
           const arcanum = event.modifier.arcanum;
-          const heldCount = player.hand.filter((c) => c === arcanum).length;
+          // #347: a card a setback returned this turn is not playable yet.
+          const heldCount = playableCopies(state, player, arcanum);
           // #345: only this round's staged copies count against the
           // hand. A paid copy left the hand when it was consumed, so
           // counting it would lock out its twin in a multi-deck game.
@@ -1250,6 +1259,18 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           // #376: a Kether-held hand is frozen and takes no gifts.
           if (isKetherHeld(state, event.modifier.recipientId)) {
             return { ok: false, reason: { kind: 'gift-invalid-recipient' } };
+          }
+          // #347: the card must be in hand and playable — not one a
+          // setback returned this turn — and not already promised: each
+          // staged gift or unpaid burn of it takes one copy.
+          {
+            const arcanum = event.modifier.arcanum;
+            const promised =
+              pending.giftCards.filter((g) => g.arcanum === arcanum).length +
+              pending.cardBurns.slice(paidCardBurnCount(state)).filter((c) => c === arcanum).length;
+            if (promised >= playableCopies(state, player, arcanum)) {
+              return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
+            }
           }
           nextPending = {
             ...pending,
@@ -1461,7 +1482,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // so the rejection surfaces fast without doing unrelated work.
       if (
         state.encounter?.sefirah === 'gevurah' &&
-        player.hand.length > 0 &&
+        playableHand(state, player).length > 0 &&
         state.pendingModifiers.cardBurns.length === 0
       ) {
         return { ok: false, reason: { kind: 'gevurah-requires-burn' } };
@@ -1470,7 +1491,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // card-burn. Same pattern as Gevurah; empty-hand waiver applies.
       if (
         state.encounter?.sefirah === 'tiferet' &&
-        player.hand.length > 0 &&
+        playableHand(state, player).length > 0 &&
         state.pendingModifiers.cardBurns.length === 0
       ) {
         return { ok: false, reason: { kind: 'tiferet-requires-burn' } };
@@ -1480,7 +1501,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // at prep-add-modifier). Empty-hand waiver applies.
       if (
         state.encounter?.sefirah === 'binah' &&
-        player.hand.length > 0 &&
+        playableHand(state, player).length > 0 &&
         state.pendingModifiers.cardBurns.length === 0
       ) {
         return { ok: false, reason: { kind: 'binah-requires-burn' } };
@@ -1712,7 +1733,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       // react-only, so refuse the retry here while Accept is still
       // available. Mirrors PlayScreen's `availableCardBurns` /
       // `availableSparkBurns` (own hand, own Sparks).
-      if (player.hand.length === 0 && player.sparksHeld.size === 0) {
+      if (playableHand(state, player).length === 0 && player.sparksHeld.size === 0) {
         return { ok: false, reason: { kind: 'retry-nothing-to-burn' } };
       }
       // Loop back to prep. `pendingModifiers` is preserved because
@@ -1836,6 +1857,9 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
           },
         };
       }
+      if (state.lastOutcome?.pass === true) {
+        return { ok: false, reason: { kind: 'accept-setback-on-pass' } };
+      }
       // #332 — Chesed hoarding: route through the dedicated hoarding
       // setback function which applies +2 Separation (chesed-hoarding-fail
       // event) instead of the standard +1. Use state.encounter.sefirah
@@ -1845,7 +1869,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
         ? acceptHoardingSetback(state, player.id, state.encounter.sefirah)
         : acceptSetback(state, {
             playerId: player.id,
-            sefirah: event.sefirah,
+            sefirah: state.encounter?.sefirah ?? event.sefirah,
             shortcut: event.shortcut ?? false,
           });
       // Phase leaves 'challenge' → clear prep machinery and the
@@ -1887,7 +1911,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       if (isHoardingActive(state)) {
         return { ok: false, reason: { kind: 'gift-hoarding-shell-active' } };
       }
-      if (!player.hand.includes(event.arcanum)) {
+      if (playableCopies(state, player, event.arcanum) === 0) {
         return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
       }
       const recipient = state.players.find((p) => p.id === event.recipientId && p.id !== player.id);
@@ -1928,7 +1952,7 @@ export function turnReducer(snapshot: TurnSnapshot, event: TurnEvent, rng: Rng):
       if (isHoardingActive(state)) {
         return { ok: false, reason: { kind: 'gift-hoarding-shell-active' } };
       }
-      if (!player.hand.includes(event.arcanum)) {
+      if (playableCopies(state, player, event.arcanum) === 0) {
         return { ok: false, reason: { kind: 'gift-card-not-in-hand' } };
       }
       const recipient = state.players.find((p) => p.id === event.recipientId && p.id !== player.id);

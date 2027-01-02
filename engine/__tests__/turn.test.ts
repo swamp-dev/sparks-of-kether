@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discard, endTurn } from '../turn';
+import { discard, endTurn, playableCopies, playableHand } from '../turn';
 import { makePlayer, makeState } from '@/test/fixtures';
 
 describe('endTurn', () => {
@@ -7,6 +7,32 @@ describe('endTurn', () => {
     const players = [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' }), makePlayer({ id: 'p3' })];
     const state = makeState({}, { players, activePlayerId: 'p1' });
     expect(endTurn(state).activePlayerId).toBe('p2');
+  });
+
+  it('clears the setback record so the next turn may retry (#347)', () => {
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1' }), makePlayer({ id: 'p2' })],
+        activePlayerId: 'p1',
+        setbackSefirotThisTurn: ['yesod'],
+      },
+    );
+    expect(endTurn(state).setbackSefirotThisTurn).toBeUndefined();
+  });
+
+  it('clears the list of cards a setback returned, so they are playable next turn (#347)', () => {
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1', hand: [19] }), makePlayer({ id: 'p2' })],
+        activePlayerId: 'p1',
+        setbackCardsThisTurn: [19],
+      },
+    );
+    const next = endTurn(state);
+    expect(next.setbackCardsThisTurn).toBeUndefined();
+    expect(next.players[0]?.hand).toEqual([19]);
   });
 
   it('wraps from the last seat back to the first', () => {
@@ -286,5 +312,59 @@ describe('discard', () => {
     );
     const after = discard(state, 'p1', 1);
     expect(after).toBe(state);
+  });
+});
+
+describe('playableCopies (#347)', () => {
+  const state = makeState(
+    {},
+    {
+      players: [makePlayer({ id: 'p1', hand: [19, 19, 3] }), makePlayer({ id: 'p2', hand: [19] })],
+      activePlayerId: 'p1',
+      setbackCardsThisTurn: [19],
+    },
+  );
+  const [p1, p2] = state.players;
+
+  it('leaves out a copy a setback returned to the active player this turn', () => {
+    expect(playableCopies(state, p1!, 19)).toBe(1);
+  });
+
+  it('counts every copy of a card no setback returned', () => {
+    expect(playableCopies(state, p1!, 3)).toBe(1);
+    expect(playableCopies(state, p1!, 7)).toBe(0);
+  });
+
+  it('does not touch another player holding the same card', () => {
+    expect(playableCopies(state, p2!, 19)).toBe(1);
+  });
+
+  it('counts every copy once the list is cleared', () => {
+    expect(playableCopies({ ...state, setbackCardsThisTurn: undefined }, p1!, 19)).toBe(2);
+  });
+});
+
+describe('playableHand (#347)', () => {
+  it('leaves out one copy per card a setback returned this turn', () => {
+    const state = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', hand: [19, 3, 19] }),
+          makePlayer({ id: 'p2', hand: [19] }),
+        ],
+        activePlayerId: 'p1',
+        setbackCardsThisTurn: [19],
+      },
+    );
+    const [p1, p2] = state.players;
+    expect(playableHand(state, p1!)).toEqual([3, 19]);
+    expect(playableHand(state, p2!)).toEqual([19]);
+  });
+
+  it('is the whole hand when no setback returned a card', () => {
+    const player = makePlayer({ id: 'p1', hand: [19, 3] });
+    const state = makeState({}, { players: [player], activePlayerId: 'p1' });
+    expect(playableHand(state, player)).toEqual([19, 3]);
   });
 });

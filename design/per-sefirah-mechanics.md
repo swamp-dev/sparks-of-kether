@@ -616,7 +616,7 @@ Lovingkindness stat.
 cards whose paths together touch *both* the Mercy and Severity
 pillars. Each Major Arcanum's pillar membership is already encoded
 by its path's `pillarsCrossed` (per `reference/paths.md`, repeated in
-`engine/checks.ts:rollbackPosition` — the existing data is reused).
+`data/index.ts:isPathShortcut` — the existing data is reused).
 
 The check, applied at `prep-confirm`, is on the **set union** of all
 pillars touched across all staged card-burns:

@@ -162,6 +162,21 @@ describe('playthrough — win path (2 players)', () => {
   });
 });
 
+// A failed roll waiting for the player's choice: the only state in
+// which `accept-setback` is taken (#347).
+const FAILED_REACT = {
+  phase: 'challenge',
+  challengeSubPhase: 'react',
+  lastOutcome: {
+    rolled: 1,
+    statContribution: 1,
+    modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+    total: 2,
+    effectiveDC: 12,
+    pass: false,
+  },
+} as const;
+
 describe('playthrough — loss path (2 players)', () => {
   it('drives separation to 15 via accept-setback', () => {
     // One step from the loss threshold; one accepted setback tips
@@ -176,6 +191,7 @@ describe('playthrough — loss path (2 players)', () => {
       players: base.players.map((p) => ({ ...p, position: 'gevurah' })),
       separation: 14,
       shells: allBanished,
+      ...FAILED_REACT,
     };
     const p1 = initial.players[0]!.id;
 
@@ -202,6 +218,7 @@ describe('playthrough — loss path (2 players)', () => {
       players: base.players.map((p) => ({ ...p, position: 'tiferet' })),
       separation: 13,
       shells: allBanished,
+      ...FAILED_REACT,
     };
     const p1 = initial.players[0]!.id;
 

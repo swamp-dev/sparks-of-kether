@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adjacentSefirot, canTravelPath, applyMove, adjacentPaths } from '../movement';
 import { makePlayer, makeState } from '@/test/fixtures';
+import { EMPTY_SHELL_STATE } from '../types';
 import type { GameState } from '../types';
 
 // ──────────────── adjacentSefirot ────────────────
@@ -88,6 +89,30 @@ describe('canTravelPath', () => {
 });
 
 // ──────────────── applyMove ────────────────
+
+describe('canTravelPath — retry next turn after a setback (#347)', () => {
+  // design/mechanics.md § On failure: "You are pushed back one Sefirah
+  // along the path you just took. You may retry next turn." The Sun
+  // (arcanum 19) = path 30 = Hod ↔ Yesod.
+  it('rejects a move back onto the Sefirah the player was pushed off this turn', () => {
+    const state = makeState({ position: 'hod', hand: [19] }, { setbackSefirotThisTurn: ['yesod'] });
+    const result = canTravelPath(state, 'p1', 30);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason).toEqual({ kind: 'setback-retry-next-turn', sefirah: 'yesod' });
+  });
+
+  it('still allows a move to any other Sefirah', () => {
+    // The Tower (arcanum 16) = path 27 = Netzach ↔ Hod.
+    const state = makeState({ position: 'hod', hand: [16] }, { setbackSefirotThisTurn: ['yesod'] });
+    expect(canTravelPath(state, 'p1', 27).ok).toBe(true);
+  });
+
+  it('allows the move once the record is cleared', () => {
+    const state = makeState({ position: 'hod', hand: [19] });
+    expect(canTravelPath(state, 'p1', 30).ok).toBe(true);
+  });
+});
 
 describe('applyMove', () => {
   it('on success: updates position, removes card from hand, adds card to discard', () => {
@@ -213,6 +238,23 @@ describe('applyMove', () => {
 
 // ──────────────── adjacentPaths ────────────────
 
+describe('applyMove — Shell of Yesod (Illusion) and the arrival record (#347)', () => {
+  it('keeps the earlier arrival path when the illusory path leads nowhere', () => {
+    // The player reached Hod by path 27 (from Netzach). Path 30 is
+    // illusory: the card is spent and they stay at Hod. A setback
+    // pushes back along the arrival record, so it must still say 27.
+    const state = makeState(
+      { position: 'hod', hand: [19], lastArrivalPathNumber: 27 },
+      { shells: { ...EMPTY_SHELL_STATE, yesod: 'active' }, illusoryPath: 30 },
+    );
+    const result = applyMove(state, 'p1', 30);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.players[0]?.position).toBe('hod');
+    expect(result.value.players[0]?.lastArrivalPathNumber).toBe(27);
+  });
+});
+
 describe('adjacentPaths', () => {
   it('returns only paths the player can actually travel', () => {
     // At Malkuth, playable paths are 29 (Moon), 31 (Judgement), 32 (World).
@@ -230,6 +272,16 @@ describe('adjacentPaths', () => {
     // At Malkuth but holding only cards for non-Malkuth paths.
     const state = makeState({ position: 'malkuth', hand: [0, 1, 2] }); // Fool, Magician, HP
     expect(adjacentPaths(state, 'p1')).toEqual([]);
+  });
+
+  it('leaves out a path back onto a Sefirah the player was pushed off this turn (#347)', () => {
+    // At Hod holding The Sun (19, path 30 → Yesod) and The Tower
+    // (16, path 27 → Netzach) after a setback at Yesod.
+    const state = makeState(
+      { position: 'hod', hand: [19, 16] },
+      { setbackSefirotThisTurn: ['yesod'] },
+    );
+    expect(adjacentPaths(state, 'p1')).toEqual([27]);
   });
 
   it('throws on unknown player id (programmer error)', () => {

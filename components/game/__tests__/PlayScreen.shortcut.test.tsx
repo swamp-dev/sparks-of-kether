@@ -232,7 +232,7 @@ describe('PlayScreen — shortcut accept-setback applies +2 Separation', () => {
     }
   });
 
-  it('does NOT roll back the active player on a non-shortcut failure', () => {
+  it('pushes the active player back on a non-shortcut failure too (#347)', () => {
     vi.useFakeTimers();
     try {
       const initial = makePrepState({
@@ -272,13 +272,15 @@ describe('PlayScreen — shortcut accept-setback applies +2 Separation', () => {
         fireEvent.click(acceptBtn as HTMLButtonElement);
       });
 
-      // Non-shortcut: the player stays at Yesod (Foundation).
+      // Non-shortcut: pushed back along path 30 to Hod (Splendor),
+      // per design/mechanics.md § On failure.
       // Query via the accessible role + name so the assertion
       // couples to semantics rather than DOM structure.
       const activeToken = screen.getByRole('img', {
         name: /\(active turn\)/,
       });
-      expect(activeToken.getAttribute('aria-label')).toMatch(/at Foundation/);
+      expect(activeToken.getAttribute('aria-label')).toMatch(/at Splendor/);
+      expect(activeToken.getAttribute('aria-label')).not.toMatch(/at Foundation/);
     } finally {
       vi.useRealTimers();
     }

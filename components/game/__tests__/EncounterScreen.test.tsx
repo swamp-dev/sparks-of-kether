@@ -2093,6 +2093,61 @@ describe('EncounterScreen — Chesed gift prep UI (#332)', () => {
     expect(screen.getByText(/Chesed asks nothing/i)).toBeInTheDocument();
   });
 
+  it('does not offer a card a setback returned this turn as a gift (#347)', () => {
+    const base = makeChesedChallengeState();
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: { ...base, setbackCardsThisTurn: [2] },
+      context: { ...chesedContext, availableCardBurns: 2 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /add a gift/i }));
+    const picker = screen.getByLabelText('Select a card to gift');
+    expect(picker.querySelectorAll('[data-card-slot]')).toHaveLength(2);
+    expect(picker.querySelector('[data-arcanum="2"]')).toBeNull();
+  });
+
+  it('shows the empty-hand message when the only card is one a setback returned (#347)', () => {
+    const base = makeChesedChallengeState();
+    const activeIdx = base.players.findIndex((p) => p.id === base.activePlayerId);
+    const players = base.players.map((p, idx) =>
+      idx === activeIdx ? { ...p, hand: [2] as readonly number[] } : p,
+    );
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: { ...base, players, setbackCardsThisTurn: [2] },
+      context: { ...chesedContext, availableCardBurns: 0 },
+    });
+    expect(screen.getByText(/Chesed asks nothing/i)).toBeInTheDocument();
+  });
+
+  it('does not offer a card already staged as a gift, and keeps the staged list (#347)', () => {
+    // The only card is promised to the ally: nothing left to pick, but
+    // the staged gift must stay visible and removable.
+    const base = makeChesedChallengeState();
+    const activeIdx = base.players.findIndex((p) => p.id === base.activePlayerId);
+    const ally = base.players.find((_, idx) => idx !== activeIdx);
+    const players = base.players.map((p, idx) =>
+      idx === activeIdx ? { ...p, hand: [1] as readonly number[] } : p,
+    );
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: {
+        ...base,
+        players,
+        pendingModifiers: {
+          ...EMPTY_PENDING_MODIFIERS,
+          giftCards: [{ arcanum: 1, recipientId: ally?.id ?? '' }],
+        },
+      },
+      context: { ...chesedContext, availableCardBurns: 1 },
+    });
+    expect(screen.queryByText(/Chesed asks nothing/i)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /add a gift/i }));
+    const picker = screen.getByLabelText('Select a card to gift');
+    expect(picker.querySelectorAll('[data-card-slot]')).toHaveLength(0);
+  });
+
   it('shows shell-blocked message when Shell of Chesed (Hoarding) is active', () => {
     const base = makeChesedChallengeState();
     renderEncounter({
@@ -2176,6 +2231,41 @@ describe('EncounterScreen — Chesed hoarding-fail react UI (#332)', () => {
       const acceptBtn = document.querySelector('[data-fail-choice="accept"]');
       expect(acceptBtn).not.toBeNull();
       expect(acceptBtn?.textContent).toMatch(/\+2/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows a pass, not a setback, when a staged gift makes Chesed unfold (#347)', () => {
+    // The engine forces pass on an unfolding roll whatever the total.
+    // The screen used to show its own numeric fail and offer "Accept
+    // setback", which the engine now rejects after a pass.
+    vi.useFakeTimers();
+    try {
+      const base = makeChesedChallengeState();
+      const ally = base.players.find((p) => p.id !== base.activePlayerId);
+      const { rerender } = renderEncounter({
+        mode: 'hot-seat',
+        initialState: {
+          ...base,
+          pendingModifiers: {
+            ...EMPTY_PENDING_MODIFIERS,
+            giftCards: [{ arcanum: 1, recipientId: ally?.id ?? '' }],
+          },
+        },
+        context: hoardingContext,
+        seed: 7, // d20 = 1 → numeric fail
+      });
+      act(() => {
+        fireEvent.click(screen.getByRole('button', { name: /^Roll$/ }));
+      });
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+      rerender();
+      expect(document.querySelector('[data-fail-choice="accept"]')).toBeNull();
+      expect(document.querySelector('[data-fail-choice="retry"]')).toBeNull();
+      expect(screen.getByRole('button', { name: /continue/i })).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

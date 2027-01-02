@@ -692,14 +692,73 @@ describe('applyClientAction — react-continue (#390)', () => {
   });
 });
 
+// A failed roll waiting for the player's choice: the only state in
+// which the server takes `accept-setback` (#347).
+const FAILED_REACT = {
+  phase: 'challenge',
+  challengeSubPhase: 'react',
+  lastOutcome: {
+    rolled: 1,
+    statContribution: 1,
+    modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+    total: 2,
+    effectiveDC: 12,
+    pass: false,
+  },
+} as const;
+
 describe('applyClientAction — accept-setback', () => {
+  it('rejects a setback when no failed roll is waiting, and moves nobody (#347)', () => {
+    // The active player moved earlier (path 30, card in the discard
+    // pile) and no challenge is open. Without the guard this call
+    // would push them back to Hod and hand the card back.
+    const player = makePlayer({ id: 'p1', position: 'yesod', hand: [], lastArrivalPathNumber: 30 });
+    const state = makeState({}, { players: [player], discardPile: [19], phase: 'move' });
+    const result = applyClientAction(
+      state,
+      { kind: 'accept-setback', playerId: 'p1', sefirah: 'yesod' },
+      seededRng(1),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toEqual({
+      kind: 'prep',
+      cause: { kind: 'wrong-phase', expected: 'challenge', actual: 'move' },
+    });
+  });
+
+  it('a non-shortcut failure pushes back, returns the card and lands in end (#347)', () => {
+    const player = makePlayer({ id: 'p1', position: 'yesod', hand: [], lastArrivalPathNumber: 30 });
+    const state = makeState(
+      {},
+      { players: [player], separation: 0, discardPile: [19], ...FAILED_REACT },
+    );
+    const result = applyClientAction(
+      state,
+      { kind: 'accept-setback', playerId: 'p1', sefirah: 'yesod' },
+      seededRng(1),
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.newState.separation).toBe(1);
+    expect(result.newState.players[0]?.position).toBe('hod');
+    expect(result.newState.players[0]?.hand).toEqual([19]);
+    expect(result.newState.phase).toBe('end');
+    expect(result.newState.lastOutcome).toBeUndefined();
+  });
+
   it('ticks separation +1 on a regular failure', () => {
     const player = makePlayer({ id: 'p1', position: 'gevurah', hand: [] });
     // Pre-banish 1 shell: a real game at sep=3 would have already
     // activated the first shell, so the maybeActivateShell hook is a no-op.
     const state = makeState(
       {},
-      { players: [player], separation: 3, shells: { ...EMPTY_SHELL_STATE, malkuth: 'banished' } },
+      {
+        players: [player],
+        separation: 3,
+        shells: { ...EMPTY_SHELL_STATE, malkuth: 'banished' },
+        ...FAILED_REACT,
+      },
     );
     const result = applyClientAction(
       state,
@@ -729,7 +788,7 @@ describe('applyClientAction — accept-setback', () => {
       hand: [],
       lastArrivalPathNumber: 25,
     });
-    const state = makeState({}, { players: [player], separation: 0 });
+    const state = makeState({}, { players: [player], separation: 0, ...FAILED_REACT });
     const result = applyClientAction(
       state,
       {

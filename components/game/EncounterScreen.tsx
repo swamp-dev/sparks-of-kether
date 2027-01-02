@@ -25,6 +25,7 @@ import {
   type CheckOutcome,
 } from '@/engine/checks';
 import { isHoardingActive } from '@/engine/shells';
+import { playableHand } from '@/engine/turn';
 import type { Rng } from '@/engine/rng';
 import type { PlayerState } from '@/engine/types';
 import { StatSheet } from '@/components/player/StatSheet';
@@ -566,8 +567,8 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
   // the player has cards. We read from `turn.state.encounter` (not just
   // `context.sefirah`) to match the engine condition exactly — test fixtures
   // that manually construct challenge states without setting `encounter` are
-  // unaffected. `maxCardBurns > 0` proxies `player.hand.length > 0` because
-  // PlayScreen sets `availableCardBurns = player.hand.length`; if that
+  // unaffected. `maxCardBurns > 0` proxies a non-empty playable hand because
+  // PlayScreen sets `availableCardBurns = playableHand(...).length`; if that
   // contract ever changes, revisit these gates.
   const requiresBurnSefirah = (['gevurah', 'tiferet', 'binah'] as const).find(
     (s) => s === turn.state.encounter?.sefirah,
@@ -645,7 +646,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
       // Synthesize add/remove events for the diff. Card-burn modifiers
       // need an arcanum; we take from the head of the player's hand
       // (deterministic; matches the hot-seat wrapper).
-      const playerHand = player?.hand ?? [];
+      const playerHand = player ? playableHand(turn.state, player) : [];
       if (clamped > stagedCardBurns) {
         for (let i = stagedCardBurns; i < clamped; i++) {
           const arcanum = playerHand[i];
@@ -728,12 +729,18 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
     // Pre-roll the d20 with the same modifiers the engine will use.
     // The engine treats `outcome` as authoritative when supplied, so
     // the displayed face matches state.
-    const outcome = rollCheck({
+    const rolled = rollCheck({
       stat: context.stat,
       dc: baseDC,
       modifiers,
       rng,
     });
+    // Chesed with a gift staged unfolds: the engine forces a pass
+    // whatever the total (`resolveChallenge`). Show the same verdict,
+    // or the screen offers "Accept setback" for a roll the engine
+    // passed, which the reducer rejects (#347).
+    const unfolds = isChesed && stagedGiftCards.length > 0;
+    const outcome = unfolds && !rolled.pass ? { ...rolled, pass: true } : rolled;
 
     // Hot-seat: collapse the staging into one shot via the
     // `submitChallenge` wrapper. The wrapper synthesizes per-step
@@ -1138,7 +1145,14 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
             {...(isChesed
               ? {
                   sefirah: context.sefirah,
-                  playerHand: player?.hand ?? [],
+                  // #347: a card a setback returned this turn is not a gift,
+                  // and neither is one already staged for an ally.
+                  playerHand: player
+                    ? withoutEach(
+                        playableHand(turn.state, player),
+                        stagedGiftCards.map((g) => g.arcanum),
+                      )
+                    : [],
                   chesedShellActive,
                   stagedGiftCards,
                   giftPickStep,
@@ -1174,7 +1188,7 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
                 This card burns for +3 — select it below, then confirm your choice.
               </p>
               <Hand
-                hand={withoutEach(player.hand, burnDiscardChosen)}
+                hand={withoutEach(playableHand(turn.state, player), burnDiscardChosen)}
                 visible={true}
                 layout="inline"
                 onCardSelect={(n) => setBurnDiscardSelected(n)}
@@ -1407,7 +1421,7 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
             <p data-shell-blocked className="mt-1 text-xs opacity-70">
               The Hoarding seals the exchange. No gifts flow.
             </p>
-          ) : (playerHand ?? []).length === 0 ? (
+          ) : (playerHand ?? []).length === 0 && (stagedGiftCards ?? []).length === 0 ? (
             <p data-empty-hand className="mt-1 text-xs opacity-70">
               Chesed asks nothing. Pass freely.
             </p>

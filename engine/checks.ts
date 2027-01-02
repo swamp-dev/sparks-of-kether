@@ -1,4 +1,4 @@
-import { sefirahByKey, tryPathByNumber, zodiacSignByKey } from '@/data';
+import { isPathShortcut, sefirahByKey, tryPathByNumber, zodiacSignByKey } from '@/data';
 import type { Pillar, SefirahKey } from '@/data';
 import { pathByArcanum } from '@/data';
 import { applyEvent } from './counters';
@@ -11,6 +11,7 @@ import {
   maybeActivateShell,
 } from './shells';
 import { soulDoorDcDelta } from './soul-door-bonus';
+import { playableHand } from './turn';
 import type { CheckOutcome, GameState, PlayerState, Result } from './types';
 
 // Re-exported so existing callers keep importing `CheckOutcome` from
@@ -996,7 +997,8 @@ export function resolveChallenge(
   if (!effectiveOutcome.pass) {
     // #332 — Chesed Hoarding. Mark hoardingFail on the encounter envelope
     // when: failed at Chesed, no gifts staged (not unfolding), and the
-    // player had cards in hand they could have given. The turn-machine
+    // player had cards in hand they could have given (a card a setback
+    // returned this turn cannot be given, so it does not count). The turn-machine
     // reads this to block react-retry and route accept-setback to +2 Sep.
     // Gated on encounter being present and at Chesed so test fixtures
     // that omit an envelope pass through unchanged (same reference).
@@ -1004,7 +1006,7 @@ export function resolveChallenge(
     const chesedHoardingFail =
       sefirah === 'chesed' &&
       !chesedUnfolding &&
-      player.hand.length > 0 &&
+      playableHand(state, player).length > 0 &&
       hoardingEncounter !== undefined &&
       hoardingEncounter.sefirah === 'chesed';
     const stateAfterHoardingMark =
@@ -1279,41 +1281,24 @@ export interface SetbackInput {
  *   1. Counter tick — emits a `check-failed-accepted` event so the
  *      Separation bump (+1, or +2 on shortcut failures) goes through
  *      `applyEvent`. Counter rules stay in `events.ts`.
- *   2. Position rollback (#280) — on a shortcut failure
- *      (`shortcut === true`) the player is pushed back one Sefirah,
- *      per `design/mechanics.md` § Shortcuts. The origin Sefirah is
- *      the other endpoint of the path the player just travelled, read
- *      from `player.lastArrivalPathNumber` (set by `applyMove` in #275).
- *      Cleared after the rollback so a subsequent challenge at the
- *      origin doesn't silently re-read as a shortcut from the old
- *      path's perspective.
+ *   2. Push-back (#280, widened by #347) — the player is pushed back
+ *      one Sefirah along the path they just took, per
+ *      `design/mechanics.md` § On failure. See `pushBackAfterSetback`.
  *
- * The rollback is deliberately NOT routed through `applyMove`. A
- * forced setback push must not consume a card from hand, push to
- * the discard pile, or trigger move-downward / pillar-streak side
- * effects — those are properties of a player-driven, card-played
- * arrival.
- *
- * Defensive: if `shortcut` is true but `lastArrivalPathNumber` is
- * absent (transitional snapshot, externally-injected state), the
- * position is left unchanged. The +2 Separation tick still applies.
+ * `shortcut` decides the Separation tick only. The push-back happens
+ * on every accepted setback, whatever the flag says.
  */
 export function acceptSetback(state: GameState, input: SetbackInput): GameState {
-  const shortcut = input.shortcut ?? false;
   const afterCounterTick = applyEvent(state, {
     kind: 'check-failed-accepted',
     playerId: input.playerId,
     sefirah: input.sefirah,
-    shortcut,
+    shortcut: input.shortcut ?? false,
   });
   // #17: Run Shell awakening after every Separation increase.
   const afterShells = maybeActivateShell(afterCounterTick);
 
-  if (!shortcut) {
-    return afterShells;
-  }
-
-  return rollbackPosition(afterShells, input.playerId);
+  return pushBackAfterSetback(afterShells, input.playerId);
 }
 
 /**
@@ -1325,10 +1310,9 @@ export function acceptSetback(state: GameState, input: SetbackInput): GameState 
  * standard `check-failed-accepted` event, so the counter log shows
  * the hoarding penalty as its own category.
  *
- * No position rollback — Chesed (path 16) is a non-shortcut path, and
- * non-shortcut setbacks leave position unchanged (same as `acceptSetback`
- * with `shortcut === false`). Only the Separation tick (+2 instead of +1)
- * differs from a standard accepted setback.
+ * The player is pushed back like any accepted setback
+ * (`design/per-sefirah-mechanics.md` § Chesed: "player rolls back per
+ * chassis"); only the Separation tick differs.
  *
  * No retry allowed — the turn-machine blocks `react-retry` when
  * `encounter.hoardingFail` is set.
@@ -1343,30 +1327,43 @@ export function acceptHoardingSetback(
     playerId,
     sefirah,
   });
-  return maybeActivateShell(afterCounterTick);
+  return pushBackAfterSetback(maybeActivateShell(afterCounterTick), playerId);
 }
 
 /**
- * Push a player back to the Sefirah they came from, deriving the
- * origin from `player.lastArrivalPathNumber` and clearing that field.
- * Other players are untouched. Returns the input state unchanged when
- * the target player is missing or has no recorded arrival path —
- * callers (`acceptSetback`) treat the position-update as best-effort
- * so the +2 Separation tick still lands on a malformed snapshot.
+ * Push a player back to the Sefirah they came from after an accepted
+ * setback (`design/mechanics.md` § On failure). This is the one place
+ * that decides what a setback does to the player beyond the counter
+ * tick: position, the retry-next-turn record, and the path card they
+ * travelled on.
  *
- * **#303 retro-review fix.** This helper does NOT trust the caller's
- * `shortcut` flag — it independently verifies the recorded arrival
- * path's `pillarsCrossed` is `['balance', 'balance']` (the central-
- * pillar shortcut signature) before moving the player. Without that
- * check, a buggy/malicious multiplayer client could pass
- * `{ kind: 'accept-setback', shortcut: true }` after arriving via a
- * non-shortcut path (e.g. path 27 Netzach↔Hod) and get silently
- * teleported. The +2 Separation tick from `acceptSetback` still
- * fires on a no-op — the player chose to accept setback per
- * `design/mechanics.md` § Shortcuts; only the position change is
- * gated on the path actually being a shortcut.
+ * The origin is the other endpoint of `player.lastArrivalPathNumber`
+ * (set by `applyMove`). The field is cleared afterwards: the push-back
+ * is not a player-driven arrival, so a later challenge at the origin
+ * must not read it for the shortcut derivation.
+ *
+ * Not routed through `applyMove`: a forced push must not consume a
+ * card or trigger move-downward / pillar-streak effects.
+ *
+ * The Sefirah left behind is appended to `setbackSefirotThisTurn` so
+ * `canTravelPath` holds the retry until the player's next turn.
+ *
+ * Path card: unless the path is a central-pillar shortcut, the card
+ * the player travelled on goes from the discard pile back to their
+ * hand, and is listed in `setbackCardsThisTurn` so it cannot be burned
+ * or gifted before their next turn (`playableCopies`). It stays in the
+ * hand, so everything that counts hands (endgame reachability, the
+ * hand cap, a Kether hold) sees it. The shortcut test reads the path
+ * itself, never the caller's flag. Only the most recent copy is taken
+ * (the Inertia extra card stays discarded), and nothing is returned
+ * if the card is no longer in the discard pile.
+ *
+ * Returns the input state unchanged when the player is missing, has no
+ * recorded arrival path, or the recorded path does not touch their
+ * position (transitional or injected snapshot — `applyMove` always
+ * lands on an endpoint). The Separation tick has already landed.
  */
-function rollbackPosition(state: GameState, playerId: string): GameState {
+function pushBackAfterSetback(state: GameState, playerId: string): GameState {
   const player = state.players.find((p) => p.id === playerId);
   if (!player) return state;
 
@@ -1376,21 +1373,7 @@ function rollbackPosition(state: GameState, playerId: string): GameState {
   const path = tryPathByNumber(arrivalPathNumber);
   if (!path) return state;
 
-  // Defense-in-depth (#303 retro): independently verify the path is a
-  // central-pillar shortcut before honouring the rollback. A non-
-  // shortcut path here means the caller's `shortcut` flag was wrong
-  // (client bug, malicious payload, or transitional snapshot). No-op
-  // the position change; the Separation tick already happened upstream.
-  if (path.pillarsCrossed[0] !== 'balance' || path.pillarsCrossed[1] !== 'balance') {
-    return state;
-  }
-
-  // The origin is the OTHER endpoint of the path. Path is bidirectional
-  // and `from`/`to` follow traditional top-down numbering, but the
-  // player could have travelled either direction. If the recorded
-  // arrival path doesn't actually touch the player's current position
-  // (a corrupted/injected state — `applyMove` always lands on an
-  // endpoint), no-op the position change rather than guess.
+  // Paths are bidirectional; the player could have travelled either way.
   let origin: SefirahKey;
   if (path.from === player.position) {
     origin = path.to;
@@ -1400,18 +1383,28 @@ function rollbackPosition(state: GameState, playerId: string): GameState {
     return state;
   }
 
+  const discardIndex = isPathShortcut(arrivalPathNumber)
+    ? -1
+    : state.discardPile.lastIndexOf(path.arcanumNumber);
+  const cardReturned = discardIndex !== -1;
+
   const updatedPlayer: PlayerState = {
     ...player,
     position: origin,
-    // Clear: the rollback is not a player-driven arrival, so the
-    // next challenge at `origin` should NOT consult this field for
-    // shortcut derivation. Future moves will re-set it via applyMove.
     lastArrivalPathNumber: undefined,
+    hand: cardReturned ? [...player.hand, path.arcanumNumber] : player.hand,
   };
 
   return {
     ...state,
     players: state.players.map((p) => (p.id === playerId ? updatedPlayer : p)),
+    ...(cardReturned
+      ? {
+          discardPile: state.discardPile.filter((_, i) => i !== discardIndex),
+          setbackCardsThisTurn: [...(state.setbackCardsThisTurn ?? []), path.arcanumNumber],
+        }
+      : {}),
+    setbackSefirotThisTurn: [...(state.setbackSefirotThisTurn ?? []), player.position],
   };
 }
 

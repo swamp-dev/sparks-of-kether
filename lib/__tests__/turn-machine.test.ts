@@ -999,6 +999,217 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
     expect(setback.value.next.state.phase).toBe('move');
     expect(setback.value.next.state.challengeSubPhase).toBeUndefined();
   });
+
+  it('non-shortcut failure → accept-setback pushes back, and the same turn cannot re-enter the challenge (#347)', () => {
+    // Path 30 (Hod ↔ Yesod) is not a shortcut. The player holds a
+    // second copy of The Sun (arcanum 19), so only the retry-next-turn
+    // rule stops an immediate second attempt: accept-setback lands in
+    // 'move' (#298), which has no once-per-turn limit.
+    const player = makePlayer({
+      id: 'p1',
+      position: 'yesod',
+      hand: [19],
+      lastArrivalPathNumber: 30,
+    });
+    const state = makeState(
+      {},
+      {
+        players: [player, makePlayer({ id: 'p2', position: 'malkuth' })],
+        activePlayerId: 'p1',
+        separation: 0,
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+        lastOutcome: {
+          rolled: 1,
+          statContribution: 1,
+          modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+          total: 2,
+          effectiveDC: 12,
+          pass: false,
+        },
+      },
+    );
+    const setback = turnReducer(
+      { state },
+      { kind: 'accept-setback', sefirah: 'yesod' },
+      seededRng(1),
+    );
+    expect(setback.ok).toBe(true);
+    if (!setback.ok) return;
+    const after = setback.value.next.state;
+    expect(after.separation).toBe(1);
+    expect(after.players[0]?.position).toBe('hod');
+    expect(after.phase).toBe('move');
+
+    const retry = turnReducer(setback.value.next, { kind: 'move', pathNumber: 30 }, seededRng(1));
+    expect(retry.ok).toBe(false);
+    if (retry.ok) return;
+    expect(retry.reason).toEqual({
+      kind: 'move-rejected',
+      cause: { kind: 'setback-retry-next-turn', sefirah: 'yesod' },
+    });
+  });
+
+  it('the path card of a non-shortcut setback is back in hand after end-turn, and the retry is open on the next turn (#347)', () => {
+    // No second copy: the only way back onto Yesod is the returned
+    // card (The Sun, arcanum 19, path 30).
+    const failed = {
+      rolled: 1,
+      statContribution: 1,
+      modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+      total: 2,
+      effectiveDC: 12,
+      pass: false,
+    };
+    const state = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', position: 'yesod', hand: [], lastArrivalPathNumber: 30 }),
+          makePlayer({ id: 'p2', position: 'malkuth', hand: [0, 1, 2, 3] }),
+        ],
+        activePlayerId: 'p1',
+        discardPile: [19],
+        movedThisTurn: true,
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+        lastOutcome: failed,
+      },
+    );
+    const rng = seededRng(1);
+    const setback = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, rng);
+    expect(setback.ok).toBe(true);
+    if (!setback.ok) return;
+    // Same turn: the card is back in hand but listed as returned, and
+    // the path it opens leads to the Sefirah closed for this turn.
+    expect(setback.value.next.state.players[0]?.hand).toEqual([19]);
+    expect(setback.value.next.state.setbackCardsThisTurn).toEqual([19]);
+    expect(setback.value.next.state.discardPile).toEqual([]);
+    const sameTurn = turnReducer(setback.value.next, { kind: 'move', pathNumber: 30 }, rng);
+    expect(sameTurn.ok).toBe(false);
+
+    const p1Done = turnReducer(setback.value.next, { kind: 'end-turn' }, rng);
+    expect(p1Done.ok).toBe(true);
+    if (!p1Done.ok) return;
+    expect(p1Done.value.next.state.players[0]?.hand).toContain(19);
+
+    // p2 meditates (a full turn-action) and passes the turn back.
+    const p2Meditated = turnReducer(p1Done.value.next, { kind: 'meditate' }, rng);
+    expect(p2Meditated.ok).toBe(true);
+    if (!p2Meditated.ok) return;
+    const p2Done = turnReducer(p2Meditated.value.next, { kind: 'end-turn' }, rng);
+    expect(p2Done.ok).toBe(true);
+    if (!p2Done.ok) return;
+    expect(p2Done.value.next.state.activePlayerId).toBe('p1');
+
+    const retry = turnReducer(p2Done.value.next, { kind: 'move', pathNumber: 30 }, rng);
+    expect(retry.ok).toBe(true);
+    if (!retry.ok) return;
+    expect(retry.value.next.state.players[0]?.position).toBe('yesod');
+    expect(retry.value.next.state.phase).toBe('challenge');
+  });
+
+  it('a card returned by a setback cannot be burned in another challenge the same turn (#347)', () => {
+    // After the setback the player moved on to another uncleared
+    // Sefirah. The returned Sun (19) is in hand but not playable yet;
+    // the Chariot (7) is.
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1', position: 'gevurah', hand: [19, 7] })],
+        setbackCardsThisTurn: [19],
+        phase: 'challenge',
+        challengeSubPhase: 'prep',
+      },
+    );
+    const locked = turnReducer(
+      { state },
+      { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 19 } },
+      RNG,
+    );
+    expect(locked.ok).toBe(false);
+    if (locked.ok) return;
+    expect(locked.reason.kind).toBe('card-not-in-hand');
+
+    const free = turnReducer(
+      { state },
+      { kind: 'prep-add-modifier', modifier: { kind: 'card-burn', arcanum: 7 } },
+      RNG,
+    );
+    expect(free.ok).toBe(true);
+  });
+
+  it.each(['gevurah', 'tiferet', 'binah'] as const)(
+    'waives the %s burn gate when the only card in hand is one a setback returned (#347)',
+    (sefirah) => {
+      // The returned Sun (19) cannot be staged, so the gate must not
+      // ask for it: the player could never confirm.
+      const state = makeState(
+        {},
+        {
+          players: [makePlayer({ id: 'p1', position: sefirah, hand: [19] })],
+          setbackCardsThisTurn: [19],
+          encounter: { sefirah, seed: 1, retryCount: 0 },
+          phase: 'challenge',
+          challengeSubPhase: 'prep',
+        },
+      );
+      const confirm = turnReducer({ state }, { kind: 'prep-confirm', sefirah }, RNG);
+      if (!confirm.ok) expect(confirm.reason.kind).not.toBe(`${sefirah}-requires-burn`);
+      expect(confirm.ok).toBe(true);
+    },
+  );
+
+  it('rejects react-retry when the only card in hand is one a setback returned (#347)', () => {
+    // Nothing can be burned, so the retried prep could never confirm.
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1', position: 'hod', hand: [19] })],
+        setbackCardsThisTurn: [19],
+        encounter: { sefirah: 'hod', seed: 1, retryCount: 0 },
+        lastOutcome: {
+          rolled: 1,
+          statContribution: 1,
+          modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+          total: 2,
+          effectiveDC: 12,
+          pass: false,
+        },
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+      },
+    );
+    const retry = turnReducer({ state }, { kind: 'react-retry' }, RNG);
+    expect(retry.ok).toBe(false);
+    if (retry.ok) return;
+    expect(retry.reason.kind).toBe('retry-nothing-to-burn');
+  });
+
+  it('rejects accept-setback after a passed roll (#347)', () => {
+    // A setback moves the player and returns a card; it needs a failure.
+    const state = makeState(
+      {},
+      {
+        players: [makePlayer({ id: 'p1', position: 'yesod', lastArrivalPathNumber: 30 })],
+        discardPile: [19],
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+        lastOutcome: {
+          rolled: 20,
+          statContribution: 1,
+          modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+          total: 21,
+          effectiveDC: 12,
+          pass: true,
+        },
+      },
+    );
+    const result = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, RNG);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason.kind).toBe('accept-setback-on-pass');
+  });
 });
 
 describe('turnReducer — prep-confirm: burn consumption (#281)', () => {
@@ -2487,14 +2698,14 @@ describe('turnReducer — edge cases: react-retry preserves prep state on top of
   });
 });
 
-describe('turnReducer — edge cases: full pass → accept-setback teardown is idempotent', () => {
+describe('turnReducer — edge cases: full pass → teardown goes through react-continue', () => {
   // After a successful prep-confirm the snapshot is at
-  // (phase=challenge, sub-phase=react, lastOutcome=pass). Hot-seat /
-  // multiplayer code typically advances directly to 'draw' next, but
-  // an accept-setback dispatched from this state should still tear
-  // down both the sub-phase and the pendingModifiers cleanly. This
-  // is the "pin every teardown path" test.
-  it('clears challengeSubPhase, pendingModifiers, and lastOutcome even after a passed challenge', () => {
+  // (phase=challenge, sub-phase=react, lastOutcome=pass). The pass
+  // path out is `react-continue` (#385). `accept-setback` from this
+  // state is rejected since #347: a setback moves the player and
+  // returns a card, so it needs a failed roll. Before #347 it was
+  // accepted and only tore the sub-phase down.
+  it('rejects accept-setback after a passed challenge; react-continue clears the challenge machinery', () => {
     const player = makePlayer({
       id: 'p1',
       position: 'gevurah',
@@ -2537,16 +2748,19 @@ describe('turnReducer — edge cases: full pass → accept-setback teardown is i
     expect(confirm.ok).toBe(true);
     if (!confirm.ok) return;
     snap = confirm.value.next;
-    // Now in react with pass. accept-setback at this point is
-    // unusual but the teardown still has to do its job.
+    // Now in react with pass.
     const setback = turnReducer(snap, { kind: 'accept-setback', sefirah: 'gevurah' }, RNG);
-    expect(setback.ok).toBe(true);
-    if (!setback.ok) return;
-    // #298: returns to 'move' instead of 'end'.
-    expect(setback.value.next.state.phase).toBe('move');
-    expect(setback.value.next.state.challengeSubPhase).toBeUndefined();
-    expect(setback.value.next.state.lastOutcome).toBeUndefined();
-    expect(setback.value.next.state.pendingModifiers).toEqual({
+    expect(setback.ok).toBe(false);
+    if (setback.ok) return;
+    expect(setback.reason.kind).toBe('accept-setback-on-pass');
+
+    const done = turnReducer(snap, { kind: 'react-continue' }, RNG);
+    expect(done.ok).toBe(true);
+    if (!done.ok) return;
+    expect(done.value.next.state.phase).not.toBe('challenge');
+    expect(done.value.next.state.challengeSubPhase).toBeUndefined();
+    expect(done.value.next.state.lastOutcome).toBeUndefined();
+    expect(done.value.next.state.pendingModifiers).toEqual({
       cardBurns: [],
       sparkBurns: [],
       assistRequests: [],
@@ -3369,6 +3583,86 @@ describe('turnReducer — new PrepModifier variants (#334)', () => {
       expect(result.value.next.state.pendingModifiers.giftCards).toEqual([
         { arcanum: 4, recipientId: 'p2' },
       ]);
+    });
+
+    it('add: rejects a gift of a card a setback returned this turn (#347)', () => {
+      // The Sun (19) is in hand but locked until the next turn; the
+      // Emperor (4) can be given.
+      const ally = makePlayer({ id: 'p2', position: 'chesed' });
+      const player = makePlayer({ id: 'p1', position: 'chesed', hand: [19, 4] });
+      const state = makeState(
+        {},
+        {
+          players: [player, ally],
+          setbackCardsThisTurn: [19],
+          phase: 'challenge',
+          challengeSubPhase: 'prep',
+        },
+      );
+      const locked = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 19, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(locked.ok).toBe(false);
+      if (locked.ok) return;
+      expect(locked.reason.kind).toBe('gift-card-not-in-hand');
+
+      const free = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 4, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(free.ok).toBe(true);
+    });
+
+    it('add: rejects a gift of a card not in hand, or of more copies than are held (#347)', () => {
+      const ally = makePlayer({ id: 'p2', position: 'chesed' });
+      const third = makePlayer({ id: 'p3', position: 'chesed' });
+      const player = makePlayer({ id: 'p1', position: 'chesed', hand: [4] });
+      const state = makeState(
+        {},
+        { players: [player, ally, third], phase: 'challenge', challengeSubPhase: 'prep' },
+      );
+      const absent = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 7, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(absent.ok).toBe(false);
+      if (absent.ok) return;
+      expect(absent.reason.kind).toBe('gift-card-not-in-hand');
+
+      const first = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 4, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      const second = turnReducer(
+        first.value.next,
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 4, recipientId: 'p3' },
+        },
+        RNG,
+      );
+      expect(second.ok).toBe(false);
+      if (second.ok) return;
+      expect(second.reason.kind).toBe('gift-card-not-in-hand');
     });
 
     it('remove: un-stages by arcanum AND recipientId equality', () => {

@@ -3,6 +3,7 @@ import type { SefirahKey } from '@/data';
 import { REQUIRED_ILLUMINATION_MARGIN } from '@/engine/endgame';
 import { currentTrialPlayerId } from '@/engine/kether';
 import { adjacentPaths, canTravelPath } from '@/engine/movement';
+import { playableHand } from '@/engine/turn';
 import type { GameState, PlayerState } from '@/engine/types';
 import { MAX_ASSIST_REQUESTS, partitionPendingBurns } from '@/lib/turn-machine';
 import type { TurnEvent } from '@/lib/turn-machine';
@@ -224,8 +225,11 @@ function choosePrep(state: GameState, player: PlayerState, policy: BotPolicy): B
   const sefirah = state.encounter?.sefirah ?? player.position;
   const pending = state.pendingModifiers;
   const { cardsToConsume, sparksToConsume } = partitionPendingBurns(state, player);
+  // Burns and gifts come from the playable hand: a card a setback
+  // returned this turn is locked until the next one (#347).
+  const playable = playableHand(state, player);
   const free = without(
-    without(player.hand, cardsToConsume),
+    without(playable, cardsToConsume),
     pending.giftCards.map((g) => g.arcanum),
   );
 
@@ -233,7 +237,7 @@ function choosePrep(state: GameState, player: PlayerState, policy: BotPolicy): B
   //    and a new burn for every retry (#345).
   const isRetry = (state.encounter?.retryCount ?? 0) > 0;
   const gateUnmet =
-    BURN_GATED.has(sefirah) && player.hand.length > 0 && pending.cardBurns.length === 0;
+    BURN_GATED.has(sefirah) && playable.length > 0 && pending.cardBurns.length === 0;
   const retryUnpaid = isRetry && cardsToConsume.length === 0 && sparksToConsume.length === 0;
   if (gateUnmet || retryUnpaid) {
     const card = spareCard(state, player, policy, free);
@@ -291,7 +295,7 @@ function choosePrep(state: GameState, player: PlayerState, policy: BotPolicy): B
 function chooseReact(state: GameState, player: PlayerState): BotAction {
   if (state.lastOutcome?.pass === true) return turn({ kind: 'react-continue' });
   const encounter = state.encounter;
-  const canPayRetry = player.hand.length > 0 || player.sparksHeld.size > 0;
+  const canPayRetry = playableHand(state, player).length > 0 || player.sparksHeld.size > 0;
   if (
     encounter !== undefined &&
     encounter.hoardingFail !== true &&
