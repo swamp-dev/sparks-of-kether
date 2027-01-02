@@ -15,7 +15,7 @@ import type { TreeSkin } from './types';
 export const CLASSIC_PATH = { stroke: VEIL, opacity: 0.45, width: 1.5 } as const;
 export const CLASSIC_NODE_RING = { stroke: VEIL, opacity: 0.6 } as const;
 
-export const classic: TreeSkin = {
+export const classic: TreeSkin & { readonly id: 'classic' } = {
   id: 'classic',
   kind: 'tree',
   name: 'Classic',

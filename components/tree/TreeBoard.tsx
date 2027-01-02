@@ -10,6 +10,7 @@ import {
 import { GROUND, VEIL } from '@/data/colors';
 import { resolveTreeSkinFields, type TreeSkin } from '@/data/skins/tree';
 import { classic } from '@/data/skins/tree/classic';
+import { CARD_LIT_HALO } from '@/data/skins/tree/contrast';
 import type { SefirahKey } from '@/data';
 import type { GameState } from '@/engine/types';
 import { contrastTextColour } from './contrast-text-colour';
@@ -511,9 +512,9 @@ export function TreeBoard({
                     y1={a.y}
                     x2={b.x}
                     y2={b.y}
-                    stroke="#d4a017"
+                    stroke={CARD_LIT_HALO.stroke}
                     strokeWidth={6}
-                    strokeOpacity={0.45}
+                    strokeOpacity={CARD_LIT_HALO.opacity}
                     strokeLinecap="round"
                     pointerEvents="none"
                     style={{ transition: 'stroke-opacity 300ms ease-out' }}

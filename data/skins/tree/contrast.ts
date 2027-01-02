@@ -12,7 +12,7 @@ import type { TreeSkin } from './types';
 /** The page's `Substrate` colour, under a board that paints no ground. Mirrors `tailwind.config.ts:void`. */
 export const VOID_GROUND = '#0b0a1f';
 
-/** The gold halo `TreeBoard` draws behind a card-lit path. Not a skin's to change. */
+/** The gold halo behind a card-lit path; `TreeBoard` draws it from this. Not a skin's to change. */
 export const CARD_LIT_HALO = { stroke: '#d4a017', opacity: 0.45 } as const;
 
 /** WCAG 2.2 SC 1.4.11, non-text contrast. */
@@ -33,8 +33,13 @@ function over(stroke: string, opacity: number, ground: string): string {
   return `#${channel(fg.r, bg.r)}${channel(fg.g, bg.g)}${channel(fg.b, bg.b)}`;
 }
 
+/** SVG clamps an opacity to 0..1; the check refuses one outside it instead of guessing. */
+const isOpacity = (opacity: number): boolean => opacity >= 0 && opacity <= 1;
+
 function ratioOver(stroke: string, opacity: number, ground: string): number {
-  if (!HEX_COLOUR.test(stroke) || !HEX_COLOUR.test(ground)) return Number.NaN;
+  if (!HEX_COLOUR.test(stroke) || !HEX_COLOUR.test(ground) || !isOpacity(opacity)) {
+    return Number.NaN;
+  }
   return contrastRatio(over(stroke, opacity, ground), ground);
 }
 
@@ -50,7 +55,7 @@ export interface TreeSkinContrast {
 /**
  * The three contrast ratios of a skin. The ground is `tokens.ground`, or
  * the page's `void` when the skin sets none. A ratio is `NaN` when one of
- * its colours is not a hex colour.
+ * its colours is not a hex colour or its opacity is outside 0..1.
  */
 export function treeSkinContrast(skin: TreeSkin): TreeSkinContrast {
   const { ground = VOID_GROUND, path, nodeRing } = resolveTreeSkinFields(skin);
@@ -63,8 +68,9 @@ export function treeSkinContrast(skin: TreeSkin): TreeSkinContrast {
 
 /**
  * Checks a skin against the contrast rules. Returns a list of problems;
- * empty when the skin meets them. A colour that is not a hex colour is a
- * problem: the check cannot read it, so it cannot pass it.
+ * empty when the skin meets them. A colour that is not a hex colour, or an
+ * opacity outside 0..1, is a problem: the check cannot read it, so it
+ * cannot pass it.
  */
 export function checkTreeSkinContrast(skin: TreeSkin): string[] {
   const { ground = VOID_GROUND, path, nodeRing } = resolveTreeSkinFields(skin);
@@ -74,15 +80,22 @@ export function checkTreeSkinContrast(skin: TreeSkin): string[] {
 
   const ratios = treeSkinContrast(skin);
   const problems: string[] = [];
-  const check = (label: string, colour: string, ratio: number, min: number): void => {
-    if (!HEX_COLOUR.test(colour)) {
-      problems.push(`${label} ${JSON.stringify(colour)} is not a hex colour`);
+  const check = (
+    label: string,
+    { stroke, opacity }: { readonly stroke: string; readonly opacity: number },
+    ratio: number,
+    min: number,
+  ): void => {
+    if (!HEX_COLOUR.test(stroke)) {
+      problems.push(`${label} ${JSON.stringify(stroke)} is not a hex colour`);
+    } else if (!isOpacity(opacity)) {
+      problems.push(`${label} opacity ${opacity} must be between 0 and 1`);
     } else if (!(ratio >= min)) {
       problems.push(`${label} is ${ratio.toFixed(2)}:1 against ${ground}; it needs ${min}:1`);
     }
   };
-  check('path stroke', path.stroke, ratios.path, MIN_STROKE_CONTRAST);
-  check('node ring', nodeRing.stroke, ratios.nodeRing, MIN_STROKE_CONTRAST);
-  check('card-lit halo', CARD_LIT_HALO.stroke, ratios.halo, MIN_HALO_CONTRAST);
+  check('path stroke', path, ratios.path, MIN_STROKE_CONTRAST);
+  check('node ring', nodeRing, ratios.nodeRing, MIN_STROKE_CONTRAST);
+  check('card-lit halo', CARD_LIT_HALO, ratios.halo, MIN_HALO_CONTRAST);
   return problems;
 }

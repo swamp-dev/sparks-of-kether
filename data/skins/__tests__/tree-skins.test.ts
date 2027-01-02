@@ -1,9 +1,13 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import { VEIL } from '@/data/colors';
 
 import { DEFAULT_TREE_SKIN_ID, TREE_SKINS, resolveTreeSkin, resolveTreeSkinFields } from '../tree';
-import { checkTreeSkinContrast, treeSkinContrast } from '../tree/contrast';
+import { classic } from '../tree/classic';
+import { VOID_GROUND, checkTreeSkinContrast, treeSkinContrast } from '../tree/contrast';
 import type { TreeSkin } from '../tree/types';
 import { validateTreeSkin } from '../tree/validate';
 
@@ -144,6 +148,21 @@ describe('tree skin contrast', () => {
       ]),
     );
 
+    // An opacity SVG would clamp: 45 meant as a percentage draws a solid
+    // dark stroke, so the check must not read it as a bright one.
+    const percent: TreeSkin = {
+      ...bareSkin,
+      tokens: {
+        path: { stroke: '#101030', opacity: 45 },
+        nodeRing: { stroke: '#101030', opacity: -1 },
+      },
+    };
+    expect(treeSkinContrast(percent).path).toBeNaN();
+    expect(checkTreeSkinContrast(percent)).toEqual([
+      expect.stringContaining('path stroke opacity 45'),
+      expect.stringContaining('node ring opacity -1'),
+    ]);
+
     // A stroke too faint for its own dark ground fails too.
     const faint: TreeSkin = { ...bareSkin, tokens: { path: { opacity: 0.1 } } };
     expect(checkTreeSkinContrast(faint)).toEqual([expect.stringContaining('path stroke')]);
@@ -154,13 +173,20 @@ describe('tree skin contrast', () => {
       expect(treeSkinContrast(skin).halo, skin.id).toBeGreaterThanOrEqual(2);
     }
     // Today's board: the gold halo on the page's void.
-    expect(treeSkinContrast(resolveAsSkin('classic')).halo).toBeCloseTo(2.46, 1);
+    expect(treeSkinContrast(classic).halo).toBeCloseTo(2.46, 1);
     expect(treeSkinContrast(fixtureSkin).halo).toBeGreaterThanOrEqual(2);
 
     expect(treeSkinContrast(lightGround).halo).toBeLessThan(2);
     expect(checkTreeSkinContrast(lightGround)).toEqual(
       expect.arrayContaining([expect.stringContaining('card-lit halo')]),
     );
+  });
+
+  it("falls back to the page's void, the colour tailwind paints the Substrate", () => {
+    // Read as text: importing the config would pull the repo root into
+    // data's import closure (tests/ci/path-filters.test.ts).
+    const config = readFileSync(path.join(process.cwd(), 'tailwind.config.ts'), 'utf8');
+    expect(/\bvoid: '(#[0-9a-f]{6})'/.exec(config)?.[1]).toBe(VOID_GROUND);
   });
 
   it('reports a colour it cannot read instead of passing it', () => {
@@ -170,9 +196,3 @@ describe('tree skin contrast', () => {
     expect(checkTreeSkinContrast(badGround)).toEqual([expect.stringContaining('ground')]);
   });
 });
-
-function resolveAsSkin(id: string): TreeSkin {
-  const skin = TREE_SKINS.find((entry) => entry.id === id);
-  if (!skin) throw new Error(`no registered tree skin ${id}`);
-  return skin;
-}

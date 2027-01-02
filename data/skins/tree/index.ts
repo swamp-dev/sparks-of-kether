@@ -14,7 +14,8 @@ export type { ResolvedTreeSkin, TreeSkin, TreeSkinId } from './types';
 
 export const DEFAULT_TREE_SKIN_ID: TreeSkinId = 'classic';
 
-export const TREE_SKINS: readonly TreeSkin[] = [classic];
+/** Every entry's id must be in `TreeSkinId`. */
+export const TREE_SKINS: readonly (TreeSkin & { readonly id: TreeSkinId })[] = [classic];
 
 /** URL path of a skin's layer file. */
 const layerUrl = (skin: TreeSkin, file: string | undefined): string | undefined =>
