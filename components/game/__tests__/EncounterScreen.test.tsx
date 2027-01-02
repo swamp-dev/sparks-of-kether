@@ -2180,6 +2180,41 @@ describe('EncounterScreen — Chesed hoarding-fail react UI (#332)', () => {
       vi.useRealTimers();
     }
   });
+
+  it('shows a pass, not a setback, when a staged gift makes Chesed unfold (#347)', () => {
+    // The engine forces pass on an unfolding roll whatever the total.
+    // The screen used to show its own numeric fail and offer "Accept
+    // setback", which the engine now rejects after a pass.
+    vi.useFakeTimers();
+    try {
+      const base = makeChesedChallengeState();
+      const ally = base.players.find((p) => p.id !== base.activePlayerId);
+      const { rerender } = renderEncounter({
+        mode: 'hot-seat',
+        initialState: {
+          ...base,
+          pendingModifiers: {
+            ...EMPTY_PENDING_MODIFIERS,
+            giftCards: [{ arcanum: 1, recipientId: ally?.id ?? '' }],
+          },
+        },
+        context: hoardingContext,
+        seed: 7, // d20 = 1 → numeric fail
+      });
+      act(() => {
+        fireEvent.click(screen.getByRole('button', { name: /^Roll$/ }));
+      });
+      act(() => {
+        vi.advanceTimersByTime(800);
+      });
+      rerender();
+      expect(document.querySelector('[data-fail-choice="accept"]')).toBeNull();
+      expect(document.querySelector('[data-fail-choice="retry"]')).toBeNull();
+      expect(screen.getByRole('button', { name: /continue/i })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('EncounterScreen — burn picker consumes exactly the chosen cards (#344)', () => {
