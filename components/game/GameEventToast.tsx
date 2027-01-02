@@ -56,9 +56,14 @@ export function GameEventToast({
       aria-live="polite"
       aria-atomic="true"
       data-testid="game-event-toast-region"
-      className={`pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center${
-        belowActionBar ? 'md:top-[6.25rem]' : ''
-      }`}
+      // Two whole literals, not a template with a spliced suffix: the
+      // Tailwind Prettier plugin trims a fragment's leading space and
+      // fuses it with the class before it.
+      className={
+        belowActionBar
+          ? 'pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center md:top-[6.25rem]'
+          : 'pointer-events-none fixed inset-x-0 top-4 z-50 flex justify-center'
+      }
     >
       {event !== null ? (
         <div
