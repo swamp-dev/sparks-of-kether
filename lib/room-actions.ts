@@ -362,6 +362,10 @@ export function applyClientAction(
       // #357: a turn may be passed, so end-turn from a fresh `'move'`
       // phase rotates the seat, as `turnReducer` does. The #522 guard
       // that refused it is gone with the rule it enforced.
+      //
+      // Not full parity: `turnReducer` refuses end-turn from
+      // `'challenge'` and `'kether'`, and this dispatcher does not.
+      // That gap is older than #522 and integration tests lean on it.
       // #503 (post-meditate cap check): if the active player is over
       // HAND_CAP at end-turn time, set `pendingDiscard` and return
       // *without* rotating the seat. Mirrors the engine reducer's arm

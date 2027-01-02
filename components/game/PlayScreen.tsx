@@ -154,6 +154,15 @@ type GiftStep =
  */
 export const AUTO_ADVANCE_DELAY_MS = 1500;
 
+/**
+ * #357: how long End turn stays unavailable after the seat changes.
+ * End turn is open from the first moment of a turn, in the spot the
+ * last player just pressed, so a double-click or a click that lands
+ * as the auto-advance fires would pass the next player's turn too.
+ * Long enough to swallow those, short enough not to be felt.
+ */
+export const END_TURN_GUARD_MS = 600;
+
 export function PlayScreen({
   initialState,
   rng,
@@ -434,6 +443,18 @@ export function PlayScreen({
       ? turn.state.players.find((p) => p.id === currentPlayerId)
       : activePlayer;
   const isMyTurn = currentPlayerId === undefined || currentPlayerId === activePlayer?.id;
+
+  // #357: End turn guard, see END_TURN_GUARD_MS. Not armed on mount:
+  // only a seat change during play starts the window.
+  const [endTurnGuarded, setEndTurnGuarded] = useState(false);
+  const guardedSeatRef = useRef(activePlayerId);
+  useEffect(() => {
+    if (guardedSeatRef.current === activePlayerId) return;
+    guardedSeatRef.current = activePlayerId;
+    setEndTurnGuarded(true);
+    const timer = setTimeout(() => setEndTurnGuarded(false), END_TURN_GUARD_MS);
+    return () => clearTimeout(timer);
+  }, [activePlayerId]);
   const hoardingActive = isHoardingActive(turn.state);
   const endgame = checkEndgame(turn.state);
   // #349: who waits at the Crown, for the line beside the turn indicator.
@@ -894,15 +915,11 @@ export function PlayScreen({
                  * While a shed is owed the button is disabled (#355).
                  */}
                 {turn.phase === 'end' || turn.phase === 'move' ? (
-                  <button
-                    type="button"
-                    onClick={() => turn.endTurn()}
+                  <EndTurnButton
+                    onEndTurn={() => turn.endTurn()}
                     disabled={!isMyTurn || pendingDiscardCount > 0}
-                    data-action="end-turn"
-                    className="min-h-11 rounded bg-illumination px-3 py-2 text-xs text-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80 disabled:opacity-40"
-                  >
-                    End turn
-                  </button>
+                    guarded={endTurnGuarded}
+                  />
                 ) : null}
               </div>
             </div>
@@ -1140,15 +1157,11 @@ export function PlayScreen({
                     />
                   ) : null}
                   {turn.phase === 'end' || turn.phase === 'move' ? (
-                    <button
-                      type="button"
-                      onClick={() => turn.endTurn()}
+                    <EndTurnButton
+                      onEndTurn={() => turn.endTurn()}
                       disabled={!isMyTurn || pendingDiscardCount > 0}
-                      data-action="end-turn"
-                      className="min-h-11 rounded bg-illumination px-3 py-2 text-xs text-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80 disabled:opacity-40"
-                    >
-                      End turn
-                    </button>
+                      guarded={endTurnGuarded}
+                    />
                   ) : null}
                 </div>
               </div>
@@ -1419,6 +1432,43 @@ function buildChallengeContext(state: GameState, playerId: string): ChallengeCon
     ...(doorDelta !== 0 ? { soulDoorDelta: doorDelta } : {}),
     ...(isShortcut ? { shortcut: true } : {}),
   };
+}
+
+/**
+ * End turn button, shared by the desktop action bar and the mobile
+ * one. `disabled` is the hard rule (not your turn, or a shed is owed).
+ * `guarded` is the short window after a seat change (#357,
+ * END_TURN_GUARD_MS): the button keeps focus and says `aria-disabled`,
+ * and a click does nothing. The second click of a double-click and
+ * key repeat are ignored as well, so one press ends one turn.
+ */
+function EndTurnButton({
+  onEndTurn,
+  disabled,
+  guarded,
+}: {
+  onEndTurn: () => void;
+  disabled: boolean;
+  guarded: boolean;
+}): JSX.Element {
+  return (
+    <button
+      type="button"
+      onClick={(event) => {
+        if (guarded || event.detail > 1) return;
+        onEndTurn();
+      }}
+      onKeyDown={(event) => {
+        if (event.repeat) event.preventDefault();
+      }}
+      disabled={disabled}
+      aria-disabled={guarded ? true : undefined}
+      data-action="end-turn"
+      className="min-h-11 rounded bg-illumination px-3 py-2 text-xs text-ground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-illumination/80 disabled:opacity-40 aria-disabled:cursor-default aria-disabled:opacity-40"
+    >
+      End turn
+    </button>
+  );
 }
 
 /**
