@@ -38,4 +38,10 @@ arrival (#442).
   worktree: two older entries from other branches sit there. Do not
   `stash pop` without checking which entry is on top.
 
-**Commit(s):** `bd4b0aa`
+- Review (code-reviewer, on `ca7dc21`): ship, three minors. Fixed here:
+  the comment said the ritual also lags the token (it does not; only the
+  banner does), and a missing banner would have been reported as "the
+  token is not at kether" although it is. The third asks for the
+  reproduction command in the PR body.
+
+**Commit(s):** `bd4b0aa..HEAD` of this push
