@@ -42,3 +42,21 @@ envelope field stays `name`: the tree tickets already use it. The bodies
 of #422–#426 were updated to match. This session resumed from a handoff;
 round-1 reviewers were not reachable, so round 2 uses new reviewers.
 **Commit(s):** `2646c83`
+
+---
+
+## 2027-01-02T02:11:05-05:00 — push 1 (continued): review round 2 fixes
+
+**Pushed:** a second revision of the plan, still before the first push.
+**Why:** #410. Round 2 found that #424 could not meet its own baseline
+criterion (it rewrites the `/demo/cards` intro text, which is on a
+visual-regression route), and that Q1's recommendation contradicted the
+pantheon plan's question 2 without saying so.
+**Notes:** The envelope now has a shared `validateSkinEnvelope` and an
+optional `licenceFile`: the tree's token-only `classic` skin (#415)
+ships no files. A phone player cannot open settings during play
+(`PlayScreen` hides the button), so the card skin is picked on the
+setup screens. #416 asks for the pantheon-style "SSR-safe initial read"
+that this plan rejects for cards; the orchestrator was told. Bodies of
+#422–#425 were updated.
+**Commit(s):** `a64c302`
