@@ -226,6 +226,67 @@ describe('initializeGame — zodiacSign persisted to PlayerState (#244)', () => 
   });
 });
 
+describe('initializeGame — every opening hand holds a Malkuth exit (#357)', () => {
+  // The three paths out of Malkuth: The Moon (18), Judgement (20),
+  // The World (21). Written out here on purpose, so the test does
+  // not read the list it checks from the code under test.
+  const MALKUTH_EXITS = [18, 20, 21];
+  const SEEDS = Array.from({ length: 300 }, (_, i) => i + 1);
+  const holdsExit = (hand: readonly number[]): boolean =>
+    hand.some((card) => MALKUTH_EXITS.includes(card));
+
+  it.each([1, 2, 3, 4, 5, 6])('%i players: no seed deals a hand without an exit', (count) => {
+    for (const seed of SEEDS) {
+      const state = initializeGame({ players: setup(count), rng: seededRng(seed) });
+      for (const player of state.players) {
+        expect(holdsExit(player.hand), `seed ${seed}, ${player.id}: ${player.hand.join(',')}`).toBe(
+          true,
+        );
+        expect(player.hand).toHaveLength(STARTING_HAND_SIZE);
+      }
+    }
+  });
+
+  it.each([1, 2, 3, 4, 5, 6])('%i players: hands plus draw pile are still the full deck', (count) => {
+    const fullDeck = Array.from({ length: deckCountFor(count) * 22 }, (_, i) => i % 22).sort(
+      (a, b) => a - b,
+    );
+    for (const seed of SEEDS) {
+      const state = initializeGame({ players: setup(count), rng: seededRng(seed) });
+      const dealt = [...state.players.flatMap((p) => p.hand), ...state.deck].sort((a, b) => a - b);
+      expect(dealt, `seed ${seed}`).toEqual(fullDeck);
+    }
+  });
+
+  it('leaves a deal alone when every hand already holds an exit', () => {
+    // A seed whose plain shuffle gives both players an exit must deal
+    // exactly the shuffle order: the guarantee only moves cards when
+    // it has to. The plain order is rebuilt here with the same
+    // Fisher–Yates walk `initializeGame` uses.
+    const plainDeal = (seed: number): number[] => {
+      const rng = seededRng(seed);
+      const deck = Array.from({ length: 22 }, (_, i) => i);
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = rng.int(0, i);
+        const a = deck[i]!;
+        deck[i] = deck[j]!;
+        deck[j] = a;
+      }
+      return deck;
+    };
+    const untouched = SEEDS.filter((seed) => {
+      const deck = plainDeal(seed);
+      return holdsExit(deck.slice(0, 3)) && holdsExit(deck.slice(3, 6));
+    });
+    expect(untouched.length).toBeGreaterThan(0);
+    for (const seed of untouched) {
+      const deck = plainDeal(seed);
+      const state = initializeGame({ players: setup(2), rng: seededRng(seed) });
+      expect([...state.players.flatMap((p) => p.hand), ...state.deck]).toEqual(deck);
+    }
+  });
+});
+
 describe('initializeGame — determinism', () => {
   it('same seed produces same deal', () => {
     const a = initializeGame({

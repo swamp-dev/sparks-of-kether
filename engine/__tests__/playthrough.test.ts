@@ -3,6 +3,9 @@ import type { SefirahKey } from '@/data';
 import { checkEndgame, resolveFinalThreshold } from '@/engine/endgame';
 import { EMPTY_SHELL_STATE } from '@/engine/types';
 import type { GameState, PlayerState } from '@/engine/types';
+import { adjacentPaths } from '@/engine/movement';
+import { seededRng } from '@/engine/rng';
+import { applyClientAction } from '@/lib/room-actions';
 import { makeFullGame } from '@/test/fixtures';
 import { scenario } from '@/test/scenario';
 
@@ -226,5 +229,80 @@ describe('playthrough — loss path (2 players)', () => {
 
     expect(final.separation).toBe(15);
     expect(checkEndgame(final).status).toBe('lost');
+  });
+});
+
+describe('playthrough — nobody is stranded at Malkuth (#357, 2 players)', () => {
+  // One deck holds three Malkuth exits (The Moon 18, Judgement 20,
+  // The World 21) for two players. Before #357 a player whose opening
+  // hand missed all three could sit at Malkuth for the whole game,
+  // forced to Meditate and shed every turn.
+  const SEEDS = Array.from({ length: 200 }, (_, i) => i + 1);
+
+  it('every player can leave Malkuth on their first turn, for every seed', () => {
+    for (const seed of SEEDS) {
+      let state = makeFullGame({ playerCount: 2, seed });
+      const rng = seededRng(seed);
+      // Round one: each player in seat order. A turn that cannot move
+      // is passed, so the round always completes; the assertion is
+      // that no turn has to be.
+      for (const player of state.players) {
+        expect(state.activePlayerId, `seed ${seed}`).toBe(player.id);
+        const exits = adjacentPaths(state, player.id);
+        expect(exits.length, `seed ${seed}, ${player.id} holds no Malkuth exit`).toBeGreaterThan(0);
+        const path = exits[0];
+        if (path === undefined) return;
+        const moved = applyClientAction(
+          state,
+          { kind: 'move', playerId: player.id, pathNumber: path },
+          rng,
+        );
+        expect(moved.ok, `seed ${seed}, ${player.id} move on path ${path}`).toBe(true);
+        if (!moved.ok) return;
+        const after = moved.newState.players.find((p) => p.id === player.id);
+        expect(after?.position, `seed ${seed}, ${player.id}`).not.toBe('malkuth');
+        // Hand the turn on from a copy of the pre-move state: the
+        // arrival's challenge is not what this test is about.
+        const passed = applyClientAction(state, { kind: 'end-turn', playerId: player.id }, rng);
+        expect(passed.ok, `seed ${seed}, ${player.id} pass`).toBe(true);
+        if (!passed.ok) return;
+        state = passed.newState;
+      }
+    }
+  });
+
+  it('a player who later holds no exit passes the turn without Meditating, and the game goes on', () => {
+    // The opening guarantee is spent with the card. A setback, a gift
+    // or a discard can leave a player at Malkuth without an exit; the
+    // way out is then Meditate and the discard recycle. Passing must
+    // never be blocked meanwhile: the other player keeps taking turns.
+    const base = makeFullGame({ playerCount: 2, seed: 7 });
+    const [p1, p2] = base.players;
+    if (!p1 || !p2) throw new Error('expected two players');
+    const MALKUTH_EXITS = [18, 20, 21];
+    const noExits = (cards: readonly number[]): number[] =>
+      cards.filter((card) => !MALKUTH_EXITS.includes(card));
+    let state: GameState = {
+      ...base,
+      players: base.players.map((p) => (p.id === p2.id ? { ...p, hand: [0, 1, 2] } : p)),
+      // Bury every exit: p2 cannot draw one for the length of the test.
+      deck: noExits(base.deck),
+    };
+    const rng = seededRng(7);
+    const ROUNDS = 6;
+    for (let round = 0; round < ROUNDS; round++) {
+      for (const id of [p1.id, p2.id]) {
+        expect(state.activePlayerId).toBe(id);
+        expect(state.meditatedThisTurn).not.toBe(true);
+        const result = applyClientAction(state, { kind: 'end-turn', playerId: id }, rng);
+        expect(result.ok, `round ${round}, ${id}`).toBe(true);
+        if (!result.ok) return;
+        state = result.newState;
+        // No shed is owed: a passed turn never pushes a hand over the cap.
+        expect(state.pendingDiscard?.count ?? 0).toBe(0);
+      }
+    }
+    expect(state.players.find((p) => p.id === p2.id)?.position).toBe('malkuth');
+    expect(checkEndgame(state).status).toBe('ongoing');
   });
 });
