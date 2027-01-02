@@ -14,6 +14,7 @@ import type { PlayerState } from '@/engine/types';
 import { StatIcon } from '@/components/icons/StatIcon';
 import { StatSheet } from '@/components/player/StatSheet';
 import type { ChallengeContext, ChallengeResolution } from '@/lib/challenge-types';
+import { dcHeadline, dcSum, type DcAdjustment } from '@/lib/dc-breakdown';
 import { D20Roll } from './D20Roll';
 
 // Re-exported for back-compat with the `/demo/challenge` route and
@@ -109,6 +110,12 @@ export function ChallengeModal({
   // semantically wrong to render under "Soul Door open here", so the
   // guard is tighter than `!== 0`.
   const showSoulDoor = soulDoorDelta < 0;
+  // #352 — the adjustments behind `effectiveDC`, for the header and the
+  // Soul Door callout.
+  const dcAdjustments: readonly DcAdjustment[] = [
+    { label: 'shortcut', delta: context.shortcut ? SHORTCUT_DC_PENALTY : 0 },
+    { label: 'Soul Door', delta: soulDoorDelta },
+  ];
 
   const [assistIds, setAssistIds] = useState<ReadonlySet<string>>(new Set());
   const [cardBurns, setCardBurns] = useState(0);
@@ -217,29 +224,23 @@ export function ChallengeModal({
         Challenge: {sefirahData.englishName}
       </h2>
       <p className="mt-1 text-sm opacity-70">
-        {sefirahData.hebrewName} · DC {effectiveDC}
-        {context.shortcut ? ` (shortcut +${SHORTCUT_DC_PENALTY})` : ''}
+        {sefirahData.hebrewName} ·{' '}
+        {showSoulDoor ? `DC ${effectiveDC}` : dcHeadline(baseDC, dcAdjustments)}
       </p>
 
       {showSoulDoor ? (
         // #245 / Epic #240: surface the per-class Door discount when
-        // the arriving player is at one of their Doors. Verbatim copy
-        // per `design/soul-doors.md` § 6 — colon, U+2192 arrow, no
-        // period. The "from" is the base DC; the "to" is the final
-        // effective DC. When a central-pillar shortcut also applies,
-        // append a parenthetical breakdown per § 6's worked example
-        // ("DC 14 → 15 (shortcut +3, Door −2)") so the player can see
-        // both modifiers at once. U+2212 minus sign in "Door −2"
-        // matches the design doc's typography.
+        // the arriving player is at one of their Doors. Copy per
+        // `design/soul-doors.md` § 6: "DC 14 → 12" when the Door is the
+        // only adjustment, the whole sum when a central-pillar shortcut
+        // also applies ("DC 14 + 3 (shortcut) − 2 (Soul Door) = 15",
+        // #352), with the U+2212 minus sign.
         <p
           data-soul-door
           className="mt-2 rounded border border-illumination/40 bg-illumination/5 px-3 py-1 text-sm"
           style={{ borderColor: sefirahData.color }}
         >
-          Soul Door open here: DC {baseDC} → {effectiveDC}
-          {context.shortcut
-            ? ` (shortcut +${SHORTCUT_DC_PENALTY}, Door −${Math.abs(soulDoorDelta)})`
-            : ''}
+          Soul Door open here: {dcSum(baseDC, dcAdjustments)}
         </p>
       ) : null}
 

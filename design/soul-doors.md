@@ -195,7 +195,7 @@ When a player arrives at one of their Doors, the Challenge UI **must call out th
 
 > Soul Door open here: DC `X` → `X−2`
 
-T5 may render the Sefirah-name and the literal numeric DC values inline (so the player sees e.g. `"Soul Door open here: DC 14 → 12"`), but the *form* of the callout — the phrase "Soul Door open here", the colon separator, the `→` arrow, and the `DC X → X−2` template — is the contract. When a central-pillar shortcut also applies at Tiferet, surface both deltas in the readout (e.g. `"Soul Door open here: DC 14 → 15 (shortcut +3, Door −2)"`); the headline phrase is unchanged.
+T5 may render the Sefirah-name and the literal numeric DC values inline (so the player sees e.g. `"Soul Door open here: DC 14 → 12"`), but the *form* of the callout — the phrase "Soul Door open here", the colon separator, the `→` arrow, and the `DC X → X−2` template — is the contract. When another DC-side adjustment also applies (the central-pillar shortcut at Tiferet, Chesed's gifts once the die is cast), the arrow gives way to the whole sum, so the player can work the DC out from the text: `"Soul Door open here: DC 14 + 3 (shortcut) − 2 (Soul Door) = 15"`. An arrow from 14 to 15 read as if the Door had raised the DC (#352). The headline phrase is unchanged.
 
 The callout appears in the challenge-modal header (or equivalent prep-phase surface), distinct from the modifier ledger that already shows card-burn / Spark / assist contributions. The Door is **not** an action the player takes — it is a passive that's simply *true* about this challenge — so it must not appear in the modifier-spend toolbar; only in the *what's the DC* readout.
 

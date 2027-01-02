@@ -435,7 +435,7 @@ The challenge UI surfaces the Door explicitly:
 
 When a shortcut also applies, the breakdown is appended:
 
-> Soul Door open here: DC 12 → 13 (shortcut +3, Door −2)
+> Soul Door open here: DC 12 + 3 (shortcut) − 2 (Soul Door) = 13
 
 ### Sign uniqueness
 
