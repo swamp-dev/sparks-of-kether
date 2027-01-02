@@ -39,3 +39,33 @@ gives to a held player, so it was dead code outside the demo route.
   on arrival.
 
 **Commit(s):** `745cc01..5af4fa6`
+
+## 2027-01-02T02:48:40-05:00 — push 1 (continued): review round 1 fixes
+
+**Pushed:** (same push as the entry above; nothing had been pushed when the
+review came back)
+
+- The hold view keeps the settings cog (sound, Leave) and the peer toasts
+  beside it. Before, a held player in a room had no way to leave.
+- The Chesed picker no longer says allies wait at the Crown in a solo
+  game; solo keeps its old behaviour.
+- The stranded loss copy names only held players who still hold cards.
+- The arrival overlay keeps Tab on its one button.
+- `usePeerEvents`: comment and ordering tidy-up for the `kether-arrival`
+  event.
+- Tests for each of the above, written first (`1481d76`).
+
+**Why:** `code-reviewer` round 1 on `6cc4e09` returned **fix** with two
+significant findings (the first two bullets) and a few minors.
+
+**Notes:**
+
+- The session rotated between the fix and this entry. The first reviewer
+  is not reachable from the new session, so round 2 is a new reviewer on
+  the whole diff.
+- Deferred, in the PR body: focus returns to `body` after the overlay
+  closes; no test that `PlayScreen` passes `crownWaiting` to the mobile
+  surface; live rooms cannot show the hold view or the arrival toast until
+  #373 sends `move` to the server.
+
+**Commit(s):** `1481d76..ee0bfdb`
