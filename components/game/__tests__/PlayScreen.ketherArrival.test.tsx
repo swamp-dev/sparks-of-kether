@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render } from '@testing-library/react';
 import { PlayScreen } from '../PlayScreen';
+import { GameEventToast } from '../GameEventToast';
 import { seededRng } from '@/engine/rng';
 import { makePlayer, makeState } from '@/test/fixtures';
 import type { GameState } from '@/engine/types';
@@ -91,6 +92,59 @@ describe('PlayScreen — Kether arrival feedback in hot-seat (#349)', () => {
     expect(container.querySelector('[data-testid="turn-banner"]')?.textContent).toContain('Bea');
   });
 
+  it('moves focus to the pass button and keeps Tab on it', () => {
+    const { container } = render(
+      <PlayScreen initialState={buildBeforeArrival()} rng={seededRng(1)} />,
+    );
+    stepIntoKether(container);
+    const pass = container.querySelector(
+      '[data-action="kether-arrival-continue"]',
+    ) as HTMLButtonElement;
+    expect(document.activeElement).toBe(pass);
+    // One focusable control: Tab must not reach the play surface behind.
+    expect(fireEvent.keyDown(pass, { key: 'Tab' })).toBe(false);
+  });
+
+  it('shows no overlay for the last arrival, which opens the ritual', () => {
+    const lastClimber = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', name: 'Alex', position: 'kether', hand: [] }),
+          makePlayer({ id: 'p2', name: 'Bea', position: 'tiferet', hand: [2], zodiacSign: 'leo' }),
+        ],
+        activePlayerId: 'p2',
+        deck: DECK,
+      },
+    );
+    const { container } = render(<PlayScreen initialState={lastClimber} rng={seededRng(1)} />);
+    stepIntoKether(container);
+    expect(container.querySelector('[data-kether-arrival]')).toBeNull();
+    expect(
+      container.querySelector('[data-final-threshold-screen]')?.getAttribute('data-sub-phase'),
+    ).toBe('trial');
+  });
+
+  it('explains the loss when the arrival strands the team', () => {
+    // No deck: once Alex's High Priestess is the only discard, Bea (no
+    // cards, at Malkuth) cannot reach Tiferet, let alone Kether.
+    const strands = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', name: 'Alex', position: 'tiferet', hand: [2, 21] }),
+          makePlayer({ id: 'p2', name: 'Bea', position: 'malkuth', hand: [], zodiacSign: 'leo' }),
+        ],
+        activePlayerId: 'p1',
+      },
+    );
+    const { container } = render(<PlayScreen initialState={strands} rng={seededRng(1)} />);
+    stepIntoKether(container);
+    expect(container.querySelector('[data-kether-arrival]')).toBeNull();
+    const lost = container.querySelector('[data-play-screen][data-status="lost"]');
+    expect(lost?.textContent).toContain('Alex waits at the Crown with a frozen hand');
+  });
+
   it('shows no overlay on mount when a player already waits', () => {
     const { container } = render(<PlayScreen initialState={buildHeld()} rng={seededRng(1)} />);
     expect(container.querySelector('[data-kether-arrival]')).toBeNull();
@@ -123,6 +177,62 @@ describe('PlayScreen — hold view by local seat in multiplayer (#349)', () => {
     expect(hold).not.toBeNull();
     expect(hold?.textContent).toContain('You stand at the Crown');
     expect(container.querySelector('main[data-play-screen]')).toBeNull();
+  });
+
+  it('gives the arriving player the hold view, not the hot-seat overlay', () => {
+    const { container } = render(
+      <PlayScreen initialState={buildBeforeArrival()} rng={seededRng(1)} currentPlayerId="p1" />,
+    );
+    stepIntoKether(container);
+    expect(container.querySelector('[data-kether-arrival]')).toBeNull();
+    expect(
+      container.querySelector('[data-final-threshold-screen][data-sub-phase="hold"]'),
+    ).not.toBeNull();
+  });
+
+  it('keeps settings, Leave and peer toasts beside the hold view', () => {
+    const { container } = render(
+      <PlayScreen
+        initialState={buildHeld()}
+        rng={seededRng(1)}
+        currentPlayerId="p1"
+        onQuit={vi.fn()}
+      />,
+    );
+    expect(container.querySelector('[data-action="open-settings"]')).not.toBeNull();
+    expect(container.querySelector('[data-testid="game-event-toast-region"]')).not.toBeNull();
+  });
+
+  it('moves the viewer to the hold view when the server reports their arrival', () => {
+    const before = buildBeforeArrival();
+    const after: GameState = {
+      ...before,
+      players: before.players.map((p) =>
+        p.id === 'p1' ? { ...p, position: 'kether' as const, hand: [] } : p,
+      ),
+      activePlayerId: 'p2',
+      discardPile: [2],
+    };
+    const { container, rerender } = render(
+      <PlayScreen
+        initialState={before}
+        rng={seededRng(1)}
+        currentPlayerId="p1"
+        remoteState={before}
+      />,
+    );
+    expect(container.querySelector('main[data-play-screen]')).not.toBeNull();
+    rerender(
+      <PlayScreen
+        initialState={before}
+        rng={seededRng(1)}
+        currentPlayerId="p1"
+        remoteState={after}
+      />,
+    );
+    expect(
+      container.querySelector('[data-final-threshold-screen][data-sub-phase="hold"]'),
+    ).not.toBeNull();
   });
 
   it('keeps the climbing player on the play surface, with the waiting line', () => {
@@ -188,5 +298,18 @@ describe('PlayScreen — gifts and Kether-held players (#349)', () => {
       .filter((b) => b.getAttribute('aria-label') !== 'Close')
       .map((b) => b.textContent);
     expect(names).toEqual(['Cy']);
+  });
+});
+
+describe('GameEventToast — Kether arrival (#349)', () => {
+  it('tells peers who reached the Crown', () => {
+    const { getByTestId } = render(
+      <GameEventToast
+        event={{ kind: 'kether-arrival', playerName: 'Alex', sefirahKey: 'kether', ts: 0 }}
+      />,
+    );
+    expect(getByTestId('game-event-toast').textContent).toBe(
+      'Alex reaches the Crown and waits for the team',
+    );
   });
 });

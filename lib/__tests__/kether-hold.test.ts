@@ -107,6 +107,35 @@ describe('strandedLossCopy', () => {
     );
   });
 
+  it('says "frozen hands" when more than one held player holds cards', () => {
+    const state = makeState(
+      {},
+      {
+        players: [atCrown({ ...alex, hand: [2] }), bea, atCrown({ ...cy, hand: [3] })],
+        activePlayerId: 'p2',
+      },
+    );
+    expect(strandedLossCopy(state)).toBe(
+      'The team is stranded. Alex and Cy wait at the Crown with frozen hands, and the cards left in play cannot carry everyone else there.',
+    );
+  });
+
+  it('names only the held players who hold cards', () => {
+    const state = makeState(
+      {},
+      {
+        players: [atCrown({ ...alex, hand: [2] }), bea, atCrown({ ...cy, hand: [] })],
+        activePlayerId: 'p2',
+      },
+    );
+    expect(strandedLossCopy(state)).toContain('Alex waits at the Crown with a frozen hand');
+  });
+
+  it('keeps the plain line when the held hands are empty', () => {
+    const state = makeState({}, { players: [atCrown({ ...alex, hand: [] }), bea] });
+    expect(strandedLossCopy(state)).toBe('The team is stranded.');
+  });
+
   it('keeps the plain line when nobody waits at the Crown', () => {
     expect(strandedLossCopy(makeState({}, { players: [alex, bea] }))).toBe('The team is stranded.');
   });

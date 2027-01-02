@@ -70,4 +70,14 @@ describe('EncounterScreen — Chesed gifts and Kether-held allies (#349)', () =>
       'waits at the Crown',
     );
   });
+
+  it('does not claim anyone waits at the Crown in a solo game', () => {
+    const two = makeChesedState('malkuth');
+    const solo: GameState = {
+      ...two,
+      players: two.players.filter((p) => p.id === two.activePlayerId),
+    };
+    const { container } = render(<Harness state={solo} />);
+    expect(container.querySelector('[data-no-gift-recipient]')).toBeNull();
+  });
 });
