@@ -721,12 +721,18 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
     // Pre-roll the d20 with the same modifiers the engine will use.
     // The engine treats `outcome` as authoritative when supplied, so
     // the displayed face matches state.
-    const outcome = rollCheck({
+    const rolled = rollCheck({
       stat: context.stat,
       dc: baseDC,
       modifiers,
       rng,
     });
+    // Chesed with a gift staged unfolds: the engine forces a pass
+    // whatever the total (`resolveChallenge`). Show the same verdict,
+    // or the screen offers "Accept setback" for a roll the engine
+    // passed, which the reducer rejects (#347).
+    const unfolds = isChesed && stagedGiftCards.length > 0;
+    const outcome = unfolds && !rolled.pass ? { ...rolled, pass: true } : rolled;
 
     if (mode === 'hot-seat') {
       // Hot-seat: collapse the staging into one shot via the
