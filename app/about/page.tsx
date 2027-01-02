@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { CardArtCredits } from '@/components/about/CardArtCredits';
 import { ColorBloom } from '@/components/atmosphere/ColorBloom';
 import homeShot from '@/assets/marketing/home-desktop.png';
 import ritualShot from '@/assets/marketing/play-desktop.png';
@@ -116,6 +117,10 @@ export default function AboutPage(): JSX.Element {
           />
         </div>
       </section>
+
+      <div className="mt-16">
+        <CardArtCredits />
+      </div>
 
       <footer className="mb-4 mt-16 flex flex-col items-center gap-3 sm:flex-row sm:justify-center sm:gap-6">
         <Link
