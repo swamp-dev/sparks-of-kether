@@ -2093,6 +2093,33 @@ describe('EncounterScreen — Chesed gift prep UI (#332)', () => {
     expect(screen.getByText(/Chesed asks nothing/i)).toBeInTheDocument();
   });
 
+  it('does not offer a card a setback returned this turn as a gift (#347)', () => {
+    const base = makeChesedChallengeState();
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: { ...base, setbackCardsThisTurn: [2] },
+      context: { ...chesedContext, availableCardBurns: 2 },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /add a gift/i }));
+    const picker = screen.getByLabelText('Select a card to gift');
+    expect(picker.querySelectorAll('[data-card-slot]')).toHaveLength(2);
+    expect(picker.querySelector('[data-arcanum="2"]')).toBeNull();
+  });
+
+  it('shows the empty-hand message when the only card is one a setback returned (#347)', () => {
+    const base = makeChesedChallengeState();
+    const activeIdx = base.players.findIndex((p) => p.id === base.activePlayerId);
+    const players = base.players.map((p, idx) =>
+      idx === activeIdx ? { ...p, hand: [2] as readonly number[] } : p,
+    );
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: { ...base, players, setbackCardsThisTurn: [2] },
+      context: { ...chesedContext, availableCardBurns: 0 },
+    });
+    expect(screen.getByText(/Chesed asks nothing/i)).toBeInTheDocument();
+  });
+
   it('shows shell-blocked message when Shell of Chesed (Hoarding) is active', () => {
     const base = makeChesedChallengeState();
     renderEncounter({

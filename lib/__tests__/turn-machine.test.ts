@@ -3585,6 +3585,86 @@ describe('turnReducer — new PrepModifier variants (#334)', () => {
       ]);
     });
 
+    it('add: rejects a gift of a card a setback returned this turn (#347)', () => {
+      // The Sun (19) is in hand but locked until the next turn; the
+      // Emperor (4) can be given.
+      const ally = makePlayer({ id: 'p2', position: 'chesed' });
+      const player = makePlayer({ id: 'p1', position: 'chesed', hand: [19, 4] });
+      const state = makeState(
+        {},
+        {
+          players: [player, ally],
+          setbackCardsThisTurn: [19],
+          phase: 'challenge',
+          challengeSubPhase: 'prep',
+        },
+      );
+      const locked = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 19, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(locked.ok).toBe(false);
+      if (locked.ok) return;
+      expect(locked.reason.kind).toBe('gift-card-not-in-hand');
+
+      const free = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 4, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(free.ok).toBe(true);
+    });
+
+    it('add: rejects a gift of a card not in hand, or of more copies than are held (#347)', () => {
+      const ally = makePlayer({ id: 'p2', position: 'chesed' });
+      const third = makePlayer({ id: 'p3', position: 'chesed' });
+      const player = makePlayer({ id: 'p1', position: 'chesed', hand: [4] });
+      const state = makeState(
+        {},
+        { players: [player, ally, third], phase: 'challenge', challengeSubPhase: 'prep' },
+      );
+      const absent = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 7, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(absent.ok).toBe(false);
+      if (absent.ok) return;
+      expect(absent.reason.kind).toBe('gift-card-not-in-hand');
+
+      const first = turnReducer(
+        { state },
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 4, recipientId: 'p2' },
+        },
+        RNG,
+      );
+      expect(first.ok).toBe(true);
+      if (!first.ok) return;
+      const second = turnReducer(
+        first.value.next,
+        {
+          kind: 'prep-add-modifier',
+          modifier: { kind: 'gift-card', arcanum: 4, recipientId: 'p3' },
+        },
+        RNG,
+      );
+      expect(second.ok).toBe(false);
+      if (second.ok) return;
+      expect(second.reason.kind).toBe('gift-card-not-in-hand');
+    });
+
     it('remove: un-stages by arcanum AND recipientId equality', () => {
       // Two staged gifts of the same arcanum to different recipients
       // remove independently — equality is the (arcanum, recipientId)

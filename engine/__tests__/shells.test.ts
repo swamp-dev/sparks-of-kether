@@ -409,6 +409,33 @@ describe('Shell of Malkuth — Inertia', () => {
     expect(result.value.discardPile).toContain(5);
     expect(result.value.players[0]?.hand).toHaveLength(0);
   });
+
+  it('does not count a card a setback returned this turn as the second card (#347)', () => {
+    // The Sun (19) came back locked; only the path card (2) is playable.
+    const state = makeState(
+      { position: 'tiferet', hand: [2, 19] },
+      { shells: { ...EMPTY_SHELL_STATE, malkuth: 'active' }, setbackCardsThisTurn: [19] },
+    );
+    const result = canTravelPath(state, 'p1', 13);
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.reason.kind).toBe('inertia-one-card');
+  });
+
+  it('takes the extra card from the playable hand, not the card a setback returned (#347)', () => {
+    // The returned Sun (19) sits last in hand, where the extra cost
+    // used to be taken from. The Hierophant (5) pays instead.
+    const state = makeState(
+      { position: 'tiferet', hand: [2, 5, 19] },
+      { shells: { ...EMPTY_SHELL_STATE, malkuth: 'active' }, setbackCardsThisTurn: [19] },
+    );
+    const result = applyMove(state, 'p1', 13);
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.players[0]?.hand).toEqual([19]);
+    expect(result.value.discardPile).toEqual(expect.arrayContaining([2, 5]));
+    expect(result.value.discardPile).not.toContain(19);
+  });
 });
 
 describe('Shell of Chesed — Hoarding', () => {
