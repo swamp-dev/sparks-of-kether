@@ -727,6 +727,32 @@ describe('applyClientAction — accept-setback', () => {
     });
   });
 
+  it('rejects a setback after a passed roll, and adds no Separation (#408)', () => {
+    // The room path a client reaches: same guard as the reducer's,
+    // surfaced through the dispatcher.
+    const player = makePlayer({ id: 'p1', position: 'yesod', hand: [], lastArrivalPathNumber: 30 });
+    const state = makeState(
+      {},
+      {
+        players: [player],
+        separation: 3,
+        discardPile: [19],
+        ...FAILED_REACT,
+        lastOutcome: { ...FAILED_REACT.lastOutcome, rolled: 20, total: 21, pass: true },
+      },
+    );
+    const before = structuredClone(state);
+    const result = applyClientAction(
+      state,
+      { kind: 'accept-setback', playerId: 'p1', sefirah: 'yesod' },
+      seededRng(1),
+    );
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.error).toEqual({ kind: 'prep', cause: { kind: 'accept-setback-on-pass' } });
+    expect(state).toEqual(before);
+  });
+
   it('a non-shortcut failure pushes back, returns the card and lands in end (#347)', () => {
     const player = makePlayer({ id: 'p1', position: 'yesod', hand: [], lastArrivalPathNumber: 30 });
     const state = makeState(
