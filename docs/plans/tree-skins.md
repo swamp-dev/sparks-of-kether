@@ -22,11 +22,11 @@ Sefirot, 22 paths, their adjacency) and the rules stay as `design/` and
 and 320 (Mercy), ten `{x, y}` positions in `treeNodeLayout`, and
 `NODE_RADIUS = 28`. Three components draw from it:
 
-| Component                                 | Where it shows                     | What it draws                                            |
-| ----------------------------------------- | ---------------------------------- | -------------------------------------------------------- |
-| `components/tree/TreeBoard.tsx`           | `/play` (two mounts), `/demo/tree` | The interactive board                                    |
-| `components/home/Hero.tsx`                | `/`                                | A decorative tree with halos and the Middle Pillar surge |
-| `components/atmosphere/LobbyBackdrop.tsx` | Behind the lobby                   | A silhouette at 12% opacity                              |
+| Component                                 | Where it shows                                                              | What it draws                                            |
+| ----------------------------------------- | --------------------------------------------------------------------------- | -------------------------------------------------------- |
+| `components/tree/TreeBoard.tsx`           | `/play` and `/rooms/[code]/play` (two mounts in `PlayScreen`), `/demo/tree` | The interactive board                                    |
+| `components/home/Hero.tsx`                | `/`                                                                         | A decorative tree with halos and the Middle Pillar surge |
+| `components/atmosphere/LobbyBackdrop.tsx` | Behind the lobby                                                            | A silhouette at 12% opacity                              |
 
 `components/game/PlayScreen.tsx` also reads `NODE_RADIUS` and
 `TREE_VIEW_W`: when a card is dropped on a node, it scales a set of
@@ -200,8 +200,8 @@ Rules:
   `generatorRecord` and no `SHA1SUMS`, as in the tarot plan.
 - **Layer files follow the tarot plan's SVG rules**, because they load
   the same way: no `<text>`, no scripts, no reference that leaves the
-  file. #425 adds a check for card skins (`checkSkinSvg`); each tree
-  skin's asset test runs it over the skin's layers once it has merged.
+  file. #425 adds a check for card skins (`checkSkinSvg`); the tree
+  skins' asset test (#417) runs it over every layer, so #417 needs #425.
 - **No labels.** A skin carries no node names or captions. See
   [Open questions](#open-questions) Q4.
 - **Fallback.** Every tree-specific field is optional and falls back to the `classic`
@@ -343,7 +343,7 @@ a `rooms.tree_skin text` column and a migration; it is not recommended
 #417, #418 and #419 each change the three `about` baselines.
 
 **Alignment with #410.** The tarot plan names the same key
-(`sok.treeSkinId`), the same `/demo/tree?skin=<id>` route and the same
+(`sok.treeSkinId`), the same `?skin=<id>` demo parameter and the same
 fallback. #422 gives the envelope type and `validateSkinEnvelope`,
 #425 the SVG check, #426 the card art credits that the tree art
 credits sit beside. Its tickets are #422 to #426.
@@ -397,17 +397,17 @@ Each is the owner's to answer. The tickets below are written to the
 recommendations; a different answer changes the ticket in the Affects
 column.
 
-| #   | Question                                                   | Options                                                                                                      | Recommendation                                                                                                                 | Affects     |
-| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------- |
-| Q1  | May a skin move the nodes?                                 | A: fixed layout. B: per-skin layout.                                                                         | A. `layout` stays reserved.                                                                                                    | #415        |
-| Q2  | Is the tree skin chosen per player or per room?            | Per player, local storage. Per room, host picks, `rooms.tree_skin` column.                                   | Per player. No schema change.                                                                                                  | #416        |
-| Q3  | Do the home Hero and the lobby silhouette follow the skin? | Board only. Board, Hero and lobby.                                                                           | Board only at first. Hero is the brand image, and a first-time visitor has chosen no skin.                                     | New ticket  |
-| Q4  | May a skin show its own captions on nodes?                 | None. Flavour captions written per skin.                                                                     | None. A caption beside a Sefirah reads as a correspondence, and `reference/correspondences.md` has none for another tradition. | #415        |
-| Q5  | Nordic skin: how much Norse content?                       | Ash tree and the named creatures from the Eddas. A plain ash, no creatures. Add runes or the nine worlds.    | Ash and the named creatures. No runes, no worlds on nodes.                                                                     | #418        |
-| Q6  | Should the nine worlds or runes ever map to the graph?     | Never. Later, as a sourced addition to `reference/correspondences.md`.                                       | Never, unless the owner writes the correspondence into `reference/` first.                                                     | #418        |
-| Q7  | African tree: which tree, which tradition?                 | Botanical baobab, no symbols. A named tradition (Akan adinkra, Yoruba iroko, other) with sources and review. | Botanical baobab, named "Baobab".                                                                                              | #419        |
-| Q8  | Who makes the artwork?                                     | Hand-authored SVG by an agent. Generated on the home server (#409) and traced to SVG. Commissioned.          | Hand-authored SVG for the oak; revisit when #409 lands.                                                                        | #417–#419   |
-| Q9  | Which of the other proposed skins are wanted?              | Pomegranate, olive, constellation, banyan: any or none.                                                      | Constellation and pomegranate next; file tickets when the first three ship.                                                    | New tickets |
+| #   | Question                                                   | Options                                                                                                            | Recommendation                                                                                                                 | Affects     |
+| --- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| Q1  | May a skin move the nodes?                                 | A: fixed layout. B: per-skin layout.                                                                               | A. `layout` stays reserved.                                                                                                    | #415        |
+| Q2  | Is the tree skin chosen per player or per room?            | Per player, local storage. Per room, host picks, `rooms.tree_skin` column.                                         | Per player. No schema change.                                                                                                  | #416        |
+| Q3  | Do the home Hero and the lobby silhouette follow the skin? | Board only. Board, Hero and lobby.                                                                                 | Board only at first. Hero is the brand image, and a first-time visitor has chosen no skin.                                     | New ticket  |
+| Q4  | May a skin show its own captions on nodes?                 | None. Flavour captions written per skin.                                                                           | None. A caption beside a Sefirah reads as a correspondence, and `reference/correspondences.md` has none for another tradition. | #415        |
+| Q5  | Nordic skin: how much Norse content?                       | Ash tree and the named creatures from the Eddas. A plain ash, no creatures. Add runes or the nine worlds.          | Ash and the named creatures. No runes, no worlds on nodes.                                                                     | #418        |
+| Q6  | Should the nine worlds or runes ever map to the graph?     | Never. Later, as a sourced addition to `reference/correspondences.md`.                                             | Never, unless the owner writes the correspondence into `reference/` first.                                                     | #418        |
+| Q7  | African tree: which tree, which tradition?                 | Botanical baobab, no symbols. A named tradition (Akan adinkra, Yoruba iroko, other) with sources and review.       | Botanical baobab, named "Baobab".                                                                                              | #419        |
+| Q8  | Who makes the artwork?                                     | Hand-authored SVG by an agent. Generated on the home server (pantheon plan, #409) and traced to SVG. Commissioned. | Hand-authored SVG for the oak; revisit once a generation pipeline exists (#409 planned one and built none).                    | #417–#419   |
+| Q9  | Which of the other proposed skins are wanted?              | Pomegranate, olive, constellation, banyan: any or none.                                                            | Constellation and pomegranate next; file tickets when the first three ship.                                                    | New tickets |
 
 ## Filed tickets
 
@@ -420,7 +420,7 @@ filed here; the shared envelope and the card skins are #410's tickets
 | ---- | ------------------------------------------------- | ------------------------ |
 | #415 | Tree skin contract, registry and the classic skin | #422                     |
 | #416 | Choose a tree skin, stored per player             | #415                     |
-| #417 | Oak tree skin                                     | #415, #416, #426         |
+| #417 | Oak tree skin                                     | #415, #416, #425, #426   |
 | #418 | Nordic tree skin (Yggdrasil)                      | #417, and the owner's Q5 |
 | #419 | Baobab tree skin (the African tree)               | #417, and the owner's Q7 |
 
