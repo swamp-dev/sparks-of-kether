@@ -157,8 +157,9 @@ describe('PlayScreen — pass + Continue advances phase out of challenge (#385)'
     // Regression guard for the floating Hand z-index bug: the Hand's
     // inner div (pointer-events: auto, z-30 fixed) overlapped the
     // action bar in the viewport, swallowing clicks on End Turn.
-    // The fix adds `relative z-40` to the action bar so it stacks
-    // above the Hand. This test verifies the button is not disabled
+    // The first fix stacked the bar above the Hand (`relative z-40`);
+    // #428 moved the bar above the Tree, out of the Hand's footprint.
+    // This test verifies the button is not disabled
     // #298: phase after Continue is now 'move', not 'end'.
     // and that clicking it advances the phase out of 'end'.
     vi.useFakeTimers();

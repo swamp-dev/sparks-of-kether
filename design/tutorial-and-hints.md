@@ -77,7 +77,7 @@ The `NamedRegion` values map to DOM anchors. The anchor DOM attribute is the one
 | `NamedRegion` | DOM anchor | Notes |
 |---|---|---|
 | `'hand'` | `[data-hand]` | `Hand.tsx` root element. |
-| `'action-bar'` | `[data-action-bar]` | Must be added to the `<div>` in `PlayScreen.tsx` that directly contains `[data-phase-hint]` (the phase indicator span), the active-player name span, and the Meditate/End-Turn button group. This is the flex-row action bar, NOT the enclosing `<section aria-label="Tree of Life board">`. |
+| `'action-bar'` | `[data-action-bar]` | On the `<div>` in `PlayScreen.tsx` that directly contains `[data-phase-hint]` (the phase indicator span), the active-player name span, and the Meditate/End-Turn button group. This is the flex-row action bar, NOT the enclosing `<section aria-label="Tree of Life board">`. |
 | `'board'` | `[aria-label="Tree of Life board"]` | TreeBoard wrapper. |
 | `'meters'` | `[aria-label="Game status"]` | Status sidebar. |
 | `'encounter-modal'` | `[aria-labelledby^="encounter-"]` | EncounterScreen dialog root. |
@@ -356,7 +356,7 @@ Hint overlays use the project's existing Tailwind token vocabulary. Follow `docs
 
 ### Z-index stack (hint layer)
 
-The project's z-index convention (action-bar z-40, Hand z-30, status z-50) must not be broken. Hint layers sit above everything:
+The project's z-index convention (Hand z-30, status z-50; the action bar sits above the Tree in normal flow since #428 and has no z-index) must not be broken. Hint layers sit above everything:
 
 | Layer | z-index | Tailwind |
 |---|---|---|
