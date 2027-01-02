@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { discard, endTurn } from '../turn';
+import { discard, endTurn, handSizeAtTurnEnd } from '../turn';
 import { makePlayer, makeState } from '@/test/fixtures';
 
 describe('endTurn', () => {
@@ -19,6 +19,28 @@ describe('endTurn', () => {
       },
     );
     expect(endTurn(state).setbackSefirotThisTurn).toBeUndefined();
+  });
+
+  it('returns cards set aside by a setback to the outgoing player at the end of their turn (#347)', () => {
+    const state = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', hand: [3], setbackCards: [19] }),
+          makePlayer({ id: 'p2', hand: [4] }),
+        ],
+        activePlayerId: 'p1',
+      },
+    );
+    const next = endTurn(state);
+    expect(next.players[0]?.hand).toEqual([3, 19]);
+    expect(next.players[0]?.setbackCards).toBeUndefined();
+    expect(next.players[1]?.hand).toEqual([4]);
+  });
+
+  it('handSizeAtTurnEnd counts the cards set aside by a setback (#347)', () => {
+    expect(handSizeAtTurnEnd(makePlayer({ hand: [1, 2], setbackCards: [19] }))).toBe(3);
+    expect(handSizeAtTurnEnd(makePlayer({ hand: [1, 2] }))).toBe(2);
   });
 
   it('wraps from the last seat back to the first', () => {

@@ -1049,6 +1049,81 @@ describe('turnReducer — prep sub-phase: prep-confirm', () => {
       cause: { kind: 'setback-retry-next-turn', sefirah: 'yesod' },
     });
   });
+
+  it('the path card of a non-shortcut setback is back in hand after end-turn, and the retry is open on the next turn (#347)', () => {
+    // No second copy: the only way back onto Yesod is the returned
+    // card (The Sun, arcanum 19, path 30).
+    const failed = {
+      rolled: 1,
+      statContribution: 1,
+      modifierBreakdown: { assist: 0, cardBurn: 0, sparkBurn: 0 },
+      total: 2,
+      effectiveDC: 12,
+      pass: false,
+    };
+    const state = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', position: 'yesod', hand: [], lastArrivalPathNumber: 30 }),
+          makePlayer({ id: 'p2', position: 'malkuth', hand: [0, 1, 2, 3] }),
+        ],
+        activePlayerId: 'p1',
+        discardPile: [19],
+        movedThisTurn: true,
+        phase: 'challenge',
+        challengeSubPhase: 'react',
+        lastOutcome: failed,
+      },
+    );
+    const rng = seededRng(1);
+    const setback = turnReducer({ state }, { kind: 'accept-setback', sefirah: 'yesod' }, rng);
+    expect(setback.ok).toBe(true);
+    if (!setback.ok) return;
+    // Same turn: the card is not in hand, so it cannot be played.
+    expect(setback.value.next.state.players[0]?.hand).toEqual([]);
+
+    const p1Done = turnReducer(setback.value.next, { kind: 'end-turn' }, rng);
+    expect(p1Done.ok).toBe(true);
+    if (!p1Done.ok) return;
+    expect(p1Done.value.next.state.players[0]?.hand).toContain(19);
+
+    // p2 meditates (a full turn-action) and passes the turn back.
+    const p2Meditated = turnReducer(p1Done.value.next, { kind: 'meditate' }, rng);
+    expect(p2Meditated.ok).toBe(true);
+    if (!p2Meditated.ok) return;
+    const p2Done = turnReducer(p2Meditated.value.next, { kind: 'end-turn' }, rng);
+    expect(p2Done.ok).toBe(true);
+    if (!p2Done.ok) return;
+    expect(p2Done.value.next.state.activePlayerId).toBe('p1');
+
+    const retry = turnReducer(p2Done.value.next, { kind: 'move', pathNumber: 30 }, rng);
+    expect(retry.ok).toBe(true);
+    if (!retry.ok) return;
+    expect(retry.value.next.state.players[0]?.position).toBe('yesod');
+    expect(retry.value.next.state.phase).toBe('challenge');
+  });
+
+  it('end-turn asks for a discard when the returned setback card would put the hand over the cap (#347)', () => {
+    const state = makeState(
+      {},
+      {
+        players: [
+          makePlayer({ id: 'p1', hand: [0, 1, 2, 3, 4, 5], setbackCards: [19] }),
+          makePlayer({ id: 'p2' }),
+        ],
+        activePlayerId: 'p1',
+        phase: 'move',
+        movedThisTurn: true,
+      },
+    );
+    expect(state.players[0]?.hand.length).toBe(HAND_CAP);
+    const result = turnReducer({ state }, { kind: 'end-turn' }, seededRng(1));
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.next.state.pendingDiscard).toEqual({ count: 1, requiredBy: 'end-of-turn' });
+    expect(result.value.next.state.activePlayerId).toBe('p1');
+  });
 });
 
 describe('turnReducer — prep-confirm: burn consumption (#281)', () => {

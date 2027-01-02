@@ -567,6 +567,67 @@ describe('acceptSetback', () => {
     expect(next.setbackSefirotThisTurn).toBeUndefined();
   });
 
+  // ──────── #347: the travelled path card on a setback ────────
+  //
+  // design/mechanics.md § On failure: on a non-shortcut setback the
+  // path card comes back, set aside until the end of the turn. A
+  // shortcut setback keeps the card in the discard pile.
+
+  it('non-shortcut setback sets the travelled path card aside, out of the discard pile', () => {
+    // The Sun (arcanum 19) = path 30. Arcanum 7 was discarded earlier.
+    const state = makeState(
+      { position: 'yesod', hand: [3], lastArrivalPathNumber: 30 },
+      { discardPile: [7, 19] },
+    );
+    const next = acceptSetback(state, { playerId: 'p1', sefirah: 'yesod' });
+    expect(next.players[0]?.setbackCards).toEqual([19]);
+    expect(next.discardPile).toEqual([7]);
+    // Not in hand yet: it cannot be played before the next turn.
+    expect(next.players[0]?.hand).toEqual([3]);
+  });
+
+  it('takes back one copy only, the most recent, and leaves the Inertia extra card discarded', () => {
+    // Under Inertia the move discards the path card and one extra
+    // card ([19, 5] here). An older copy of The Sun sits below them.
+    const state = makeState(
+      { position: 'yesod', lastArrivalPathNumber: 30 },
+      { discardPile: [19, 2, 19, 5] },
+    );
+    const next = acceptSetback(state, { playerId: 'p1', sefirah: 'yesod' });
+    expect(next.players[0]?.setbackCards).toEqual([19]);
+    expect(next.discardPile).toEqual([19, 2, 5]);
+  });
+
+  it('shortcut setback does not return the card, whatever the flag says', () => {
+    // Temperance (arcanum 14) = path 25, Tiferet ↔ Yesod, a shortcut.
+    const state = makeState(
+      { position: 'yesod', lastArrivalPathNumber: 25 },
+      { discardPile: [14] },
+    );
+    const next = acceptSetback(state, { playerId: 'p1', sefirah: 'yesod', shortcut: false });
+    expect(next.players[0]?.position).toBe('tiferet');
+    expect(next.players[0]?.setbackCards).toBeUndefined();
+    expect(next.discardPile).toEqual([14]);
+  });
+
+  it('pushes back without a card when the path card is no longer in the discard pile', () => {
+    const state = makeState({ position: 'yesod', lastArrivalPathNumber: 30 }, { discardPile: [7] });
+    const next = acceptSetback(state, { playerId: 'p1', sefirah: 'yesod' });
+    expect(next.players[0]?.position).toBe('hod');
+    expect(next.players[0]?.setbackCards).toBeUndefined();
+    expect(next.discardPile).toEqual([7]);
+  });
+
+  it('a second setback in the same turn adds to the cards set aside', () => {
+    // The Tower (arcanum 16) = path 27, Netzach ↔ Hod.
+    const state = makeState(
+      { position: 'hod', lastArrivalPathNumber: 27, setbackCards: [19] },
+      { discardPile: [16] },
+    );
+    const next = acceptSetback(state, { playerId: 'p1', sefirah: 'hod' });
+    expect(next.players[0]?.setbackCards).toEqual([19, 16]);
+  });
+
   it('shortcut failure with no recorded arrival path leaves position untouched (defensive)', () => {
     // PlayerState.lastArrivalPathNumber is optional; if a snapshot
     // somehow lands in challenge phase without it (transitional
@@ -2895,6 +2956,17 @@ describe('acceptHoardingSetback (#332)', () => {
     expect(after.players[0]?.lastArrivalPathNumber).toBeUndefined();
     expect(after.setbackSefirotThisTurn).toEqual(['chesed']);
     expect(after.separation).toBe(2);
+  });
+
+  it('sets the travelled path card aside: path 21 is not a shortcut (#347)', () => {
+    // Wheel of Fortune (arcanum 10) = path 21.
+    const state = makeState(
+      { position: 'chesed', id: 'p1', lastArrivalPathNumber: 21 },
+      { discardPile: [10] },
+    );
+    const after = acceptHoardingSetback(state, 'p1', 'chesed');
+    expect(after.players[0]?.setbackCards).toEqual([10]);
+    expect(after.discardPile).toEqual([]);
   });
 });
 
