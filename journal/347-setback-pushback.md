@@ -84,3 +84,20 @@ Review round 2 on `0fdfabd` said fix: round-1 findings closed, two new ways to s
 - Simulation sweep after the change (3,000 seeds, one to four players, both policies): no stall, no rejected action; the pinned stranded seeds still strand. The full stranded list was not re-derived.
 
 **Commit(s):** `953c3ff..HEAD`
+
+---
+
+## 2027-01-02T02:45:00-05:00 — push 1 (re-review): the gift picker leaves out cards already staged
+
+The re-review on `f510371` said ship, with two minors. One is done here; the other is deferred and listed in the PR body.
+
+**Pushed:**
+- The Chesed gift picker (`components/game/EncounterScreen.tsx`) leaves out a card already staged as a gift, and the staged list stays visible when that empties the picker. Component test added.
+
+**Why:** since the gift arm checks the hand, picking a staged card for a second ally was refused with no message.
+
+**Notes:**
+- Deferred: the card-burn arm does not count staged gifts, and the release picker at Roll still offers a gifted card. With one copy, gift then burn consumes the card, drops the transfer and Chesed still passes (predates this branch). Fixing it touches the burn count in `PlayScreen.tsx`, the release picker and `submitChallenge`; more than a follow-up-sized change.
+- The `agent-proposed` ticket cap was reached (10 of 10), so deferred minors go in the PR body, not in new tickets.
+
+**Commit(s):** `HEAD`

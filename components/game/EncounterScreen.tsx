@@ -1132,8 +1132,14 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
             {...(isChesed
               ? {
                   sefirah: context.sefirah,
-                  // #347: a card a setback returned this turn is not a gift.
-                  playerHand: player ? playableHand(turn.state, player) : [],
+                  // #347: a card a setback returned this turn is not a gift,
+                  // and neither is one already staged for an ally.
+                  playerHand: player
+                    ? withoutEach(
+                        playableHand(turn.state, player),
+                        stagedGiftCards.map((g) => g.arcanum),
+                      )
+                    : [],
                   chesedShellActive,
                   stagedGiftCards,
                   giftPickStep,
@@ -1393,7 +1399,7 @@ function PrepPanel(props: PrepPanelProps): JSX.Element {
             <p data-shell-blocked className="mt-1 text-xs opacity-70">
               The Hoarding seals the exchange. No gifts flow.
             </p>
-          ) : (playerHand ?? []).length === 0 ? (
+          ) : (playerHand ?? []).length === 0 && (stagedGiftCards ?? []).length === 0 ? (
             <p data-empty-hand className="mt-1 text-xs opacity-70">
               Chesed asks nothing. Pass freely.
             </p>
