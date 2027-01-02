@@ -254,8 +254,8 @@ describe('POST /api/rooms/[code]/events — authorization gate (#35)', () => {
     // Pre-#357, end-turn required phase 'end' (or 'move' + meditated);
     // a fresh 'move' is accepted now, the 'end' shape is kept.
     // Override the shared snapshot (which uses default phase 'move')
-    // to a legitimate end-of-turn shape so this test exercises the
-    // authorization+success path, not the new wrong-phase guard.
+    // with an end-of-turn shape; the test's subject is the
+    // authorization+success path.
     const endPhaseState = makeState(
       {},
       {
