@@ -139,15 +139,15 @@ describe('ChallengeModal — Soul Door callout (#245)', () => {
     const subtitle = container.querySelector('h2')?.nextElementSibling;
     // Yesod base DC 12, +3 shortcut, -2 Door = 13.
     expect(subtitle?.textContent).toMatch(/DC 13\b/);
-    // Both adjustments are surfaced to the player. The header keeps
-    // its existing `(shortcut +3)` annotation; the Soul Door callout
-    // adds the breakdown per `design/soul-doors.md` § 6.
-    expect(subtitle?.textContent).toMatch(/shortcut \+3/);
+    // #352: the callout writes the whole sum, so the player can work
+    // the DC out from the text. "DC 12 → 13 (shortcut +3, Door −2)"
+    // read as if the Door had raised the DC. The header gives the
+    // number the sum ends on and leaves the causes to the callout.
+    expect(subtitle?.textContent).not.toMatch(/shortcut/);
     const callout = container.querySelector('[data-soul-door]');
-    // Per design doc § 6 worked example: "DC X → X−2" template plus
-    // the (shortcut +N, Door −M) breakdown when the shortcut is also
-    // active. `12` is base DC; `13` is final after both modifiers.
-    expect(callout?.textContent).toBe('Soul Door open here: DC 12 → 13 (shortcut +3, Door −2)');
+    expect(callout?.textContent).toBe(
+      'Soul Door open here: DC 12 + 3 (shortcut) − 2 (Soul Door) = 13',
+    );
   });
 
   it('does not render the callout when soulDoorDelta is 0', () => {

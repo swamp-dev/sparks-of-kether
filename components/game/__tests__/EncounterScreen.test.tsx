@@ -781,6 +781,34 @@ describe('EncounterScreen — Soul Door callout', () => {
     // Per design/soul-doors.md § 6: "DC X → X−2" template.
     expect(callout?.textContent).toBe('Soul Door open here: DC 15 → 13');
   });
+
+  it('writes the whole sum when a shortcut and the Door both apply (#352)', () => {
+    // "DC 15 → 16 (shortcut +3, Door −2)" read as if the Door had cost
+    // the player a point. The sum shows the Door softening the shortcut.
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: makeChallengeState(),
+      context: { ...baseContext, shortcut: true, soulDoorDelta: -2 },
+    });
+    expect(document.querySelector('[data-soul-door]')?.textContent).toBe(
+      'Soul Door open here: DC 15 + 3 (shortcut) − 2 (Soul Door) = 16',
+    );
+    // The header gives the number the sum ends on, and leaves the
+    // causes to the banner under it.
+    const subtitle = document.querySelector('h2')?.nextElementSibling;
+    expect(subtitle?.textContent).toMatch(/· DC 16$/);
+  });
+
+  it('names the shortcut in the header when no Door applies', () => {
+    renderEncounter({
+      mode: 'hot-seat',
+      initialState: makeChallengeState(),
+      context: { ...baseContext, shortcut: true },
+    });
+    const subtitle = document.querySelector('h2')?.nextElementSibling;
+    expect(subtitle?.textContent).toMatch(/· DC 18 \(shortcut \+3\)$/);
+    expect(document.querySelector('[data-soul-door]')).toBeNull();
+  });
 });
 
 describe('EncounterScreen — cumulative card-burn display', () => {
@@ -2276,6 +2304,58 @@ describe('EncounterScreen — Chesed hoarding-fail react UI (#332)', () => {
       expect(document.querySelector('[data-fail-choice="accept"]')).toBeNull();
       expect(document.querySelector('[data-fail-choice="retry"]')).toBeNull();
       expect(screen.getByRole('button', { name: /continue/i })).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  /** Roll at Chesed with one gift staged, and wait out the resolve beat. */
+  function rollWithOneGift(context: ChallengeContext): void {
+    const base = makeChesedChallengeState();
+    const ally = base.players.find((p) => p.id !== base.activePlayerId);
+    const { rerender } = renderEncounter({
+      mode: 'hot-seat',
+      initialState: {
+        ...base,
+        pendingModifiers: {
+          ...EMPTY_PENDING_MODIFIERS,
+          giftCards: [{ arcanum: 1, recipientId: ally?.id ?? '' }],
+        },
+      },
+      context,
+      seed: 7,
+    });
+    act(() => {
+      fireEvent.click(screen.getByRole('button', { name: /^Roll$/ }));
+    });
+    act(() => {
+      vi.advanceTimersByTime(800);
+    });
+    rerender();
+  }
+
+  it('keeps the Soul Door banner in step with the header once gifts lower the DC (#352)', () => {
+    // Playtest 2027-01-02: after the roll the header said "DC 8" and
+    // the banner still said "DC 13 → 11".
+    vi.useFakeTimers();
+    try {
+      rollWithOneGift({ ...hoardingContext, soulDoorDelta: -2 });
+      expect(document.querySelector('[data-soul-door]')?.textContent).toBe(
+        'Soul Door open here: DC 13 − 2 (Soul Door) − 2 (gift) = 9',
+      );
+      const subtitle = document.querySelector('h2')?.nextElementSibling;
+      expect(subtitle?.textContent).toMatch(/· DC 9$/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says why the header DC dropped when gifts are the only adjustment (#352)', () => {
+    vi.useFakeTimers();
+    try {
+      rollWithOneGift(hoardingContext);
+      const subtitle = document.querySelector('h2')?.nextElementSibling;
+      expect(subtitle?.textContent).toMatch(/· DC 11 \(gift −2\)$/);
     } finally {
       vi.useRealTimers();
     }
