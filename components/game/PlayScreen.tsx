@@ -846,7 +846,10 @@ export function PlayScreen({
           lets the Hand's peek zone receive clicks. Only the button group
           restores pointer-events-auto — the label spans are display-only.
         */}
-            <div className="pointer-events-none relative z-40 flex w-full max-w-xl flex-col items-stretch gap-2 rounded border border-veil/20 bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-0">
+            <div
+              data-action-bar
+              className="pointer-events-none relative z-40 flex w-full max-w-xl flex-col items-stretch gap-2 rounded border border-veil/20 bg-ground/40 px-4 py-3 text-sm sm:flex-row sm:items-center sm:justify-between sm:gap-0"
+            >
               <span className="text-xs uppercase tracking-widest opacity-60" data-phase-hint>
                 {phaseHint(turn.phase)}
               </span>
