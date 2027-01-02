@@ -923,12 +923,11 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
     // it without the listener cleanup overhead.
   }, [uiSubPhase]);
 
-  // Avatar caption: in pass/fail react state, the verdict line shown
-  // beneath the (small) header portrait. The prep portrait carries no
-  // caption — that text is now in the DialogueLine bar. The portrait
-  // itself stays mounted across all three sub-states so its position /
-  // breath halo don't reset between them.
-  const avatarCaption = verdictLine !== undefined && avatarHasCopy ? verdictLine : undefined;
+  // The header portrait carries no caption in any sub-state: the
+  // player line (prep) and the verdict (pass / fail) are each said
+  // once, in the DialogueLine bar, with the speaker name and colour
+  // (#354). The portrait itself stays mounted across all three
+  // sub-states so its position / breath halo don't reset between them.
   const avatarState: 'prep' | 'pass' | 'fail' =
     uiSubPhase === 'prep' ? 'prep' : resolvedOutcome?.pass === true ? 'pass' : 'fail';
   const avatarNameLabel =
@@ -1001,7 +1000,6 @@ export function EncounterScreen(props: EncounterScreenProps): JSX.Element {
             pose={pose}
             reducedMotion={reducedMotion}
             {...(avatarNameLabel !== undefined ? { avatarName: avatarNameLabel } : {})}
-            {...(avatarCaption !== undefined ? { caption: avatarCaption } : {})}
           />
         ) : null}
         <div className="flex-1">

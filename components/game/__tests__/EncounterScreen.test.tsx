@@ -955,6 +955,14 @@ describe('EncounterScreen — avatar verdict + player-response (#277)', () => {
     };
   }
 
+  // #354: the verdict is spoken once, in the DialogueLine. The portrait
+  // carries no caption in the result state.
+  function expectVerdictShownOnce(fragment: string): void {
+    const text = document.body.textContent ?? '';
+    expect(text.split(fragment).length - 1).toBe(1);
+    expect(document.querySelector('[data-avatar-caption]')).toBeNull();
+  }
+
   it('renders Hermes verdict for Hod × Aries pass', () => {
     vi.useFakeTimers();
     try {
@@ -1003,6 +1011,7 @@ describe('EncounterScreen — avatar verdict + player-response (#277)', () => {
       const avatarName = document.querySelector('[data-avatar-name]');
       expect(avatarName?.textContent).toBe('Hermes:');
       expect(verdict?.textContent).toContain('You charged the answer like a ram');
+      expectVerdictShownOnce('You charged the answer like a ram');
     } finally {
       vi.useRealTimers();
     }
@@ -1118,6 +1127,7 @@ describe('EncounterScreen — avatar verdict + player-response (#277)', () => {
       const avatarName = document.querySelector('[data-avatar-name]');
       expect(avatarName?.textContent).toBe('Ares:');
       expect(verdict?.textContent).toContain('You planned the discipline.');
+      expectVerdictShownOnce('You planned the discipline.');
     } finally {
       vi.useRealTimers();
     }
