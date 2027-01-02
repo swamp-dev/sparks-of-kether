@@ -17,4 +17,4 @@ on this branch.
 - The plan leaves the server's hostname, paths and ports out: this repo is public.
 - Card and tree art are deferred to the skin formats #410 and #412 are planning; their plan files did not exist yet.
 
-**Commit(s):** the single docs commit on this branch
+**Commit(s):** `7fb8577`
