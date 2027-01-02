@@ -270,9 +270,11 @@ Illumination **+1**.
   nothing left to burn, the only option is to accept the setback.
 - *Accept the setback.* Separation **+1**. You are pushed back one Sefirah
   along the path you just took. You may retry next turn: the card you
-  travelled on comes back to your hand when your turn ends, and you
-  cannot re-enter that Sefirah before your next turn. (A shortcut
-  failure does not return the card — see § Shortcuts.)
+  travelled on comes back to your hand, but for the rest of this turn
+  you cannot burn it or give it away, it does not count as a card in
+  hand for a burn requirement, a retry or Chesed hoarding, and you
+  cannot re-enter that Sefirah. (A shortcut failure does not return
+  the card — see § Shortcuts.)
 
 ---
 
